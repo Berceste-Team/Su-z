@@ -20,12 +20,12 @@
 | :--- | :--- |
 | **Platform** | Arduino® UNO™ Q (STM32U585 MCU + Qualcomm® Dragonwing™ QRB2210 MPU) |
 | **Kategori** | Yapay Zekâ *(ikincil: Sosyal ve Çevresel Etki)* |
-| **Fiziksel prototip ölçeği** | 2 adet 0,24 m² test yatağı (60 × 40 cm), toplam 0,48 m² |
+| **Fiziksel prototip ölçeği** | 2 adet ≈ 0,17 m² test yatağı (iç ölçü 47 × 36 cm), toplam ≈ 0,34 m² |
 | **Örnek tarla ölçeği** | 1 dekar (1000 m²), mm tabanlı dijital ikiz / senaryo motoru ile |
 | **Geliştirme dönemi** | 15 Ekim – 30 Aralık 2026 |
 | **Doğrulama** | A/B deneyi: Suİz ve zamanlayıcı tabanlı geleneksel sulama; hızlı döngülü model bitki: roka (3–4 hafta) |
 | **Yayın** | GitHub, Arduino Project Hub ve maker.robotistan.com (yayın penceresi: 30 Aralık 2026 – 15 Ocak 2027) |
-| **Durum** | 23 Kasım 2026: parçalar teslim alındı, MOSFET kartları lehimlendi ve devrenin elektrik bağlantıları kuruldu; henüz güç verilmedi, testler yapılmadı. Yataklar hazırlanıyor, roka tohumu alındı. Tek ekim yapılır; deney takvimi 15 Ocak 2027'de biter (§9.2, §11) |
+| **Durum** | 28 Kasım 2026: parçalar teslim alındı, MOSFET kartları lehimlendi ve devrenin elektrik bağlantıları kuruldu; henüz güç verilmedi, testler yapılmadı. Kasalar (iç ölçü ≈ 47 × 36 cm), 12 L kovalar ve roka tohumu alındı; yataklar hazırlanıyor. Tek ekim yapılır; deney takvimi 15 Ocak 2027'de biter (§9.2, §11) |
 | **Güncel takip** | [Proje sitesi](https://berceste-team.github.io/Su-z/) tek veri kaynağıdır; görevler GitHub issue'larında tutulur, bkz. yukarıdaki not ve [AGENTS.md](AGENTS.md) |
 
 ## 📑 İçindekiler
@@ -67,11 +67,11 @@ Sulamada klasik yaklaşım, toprak nemi bir eşiğin altına düştüğünde pom
 
 Sistem; kuru çalışmayı, tıkanıklığı, sensör arızasını ve bağlantı kaybını fiziksel olarak tespit eder ve güvenli duruma geçer. Ek olarak, FAO yöntemlerine dayanan bir **ürün uygunluk ve senaryo (what-if) motoru**, kullanıcıya "su bütçem %20 azalırsa hangi kararlar değişir?" sorusunun yanıtını sunar.
 
-Doğrulama, tohumdan hasada 3–4 hafta süren hızlı döngülü bir model bitkiyle (roka), 0,24 m²'lik iki kontrollü test yatağında **zamanlayıcı tabanlı geleneksel sulamaya karşı** A/B testiyle yapılır. Karar katmanı bütçeyi **mm (L/m²)** biriminde tuttuğu için ölçekten bağımsızdır; aynı motor 1 dekarlık örnek bir tarla için de çalıştırılabilir.
+Doğrulama, tohumdan hasada 3–4 hafta süren hızlı döngülü bir model bitkiyle (roka), ≈ 0,17 m²'lik iki kontrollü test yatağında **zamanlayıcı tabanlı geleneksel sulamaya karşı** A/B testiyle yapılır. Karar katmanı bütçeyi **mm (L/m²)** biriminde tuttuğu için ölçekten bağımsızdır; aynı motor 1 dekarlık örnek bir tarla için de çalıştırılabilir.
 
 ### English Summary
 
-**Suİz** is a closed-loop, water-budget-aware irrigation decision system running on the **Arduino UNO Q**. The real-time **STM32 MCU** handles sensing, pump control and hardware-level safety interlocks; the **Linux MPU** runs a lightweight on-device ML model that forecasts root-zone soil moisture, a residual-based anomaly detector for sensor trust, and a budget-aware decision policy. Every irrigation decision is verified physically through flow measurement, tank level and post-irrigation soil response. A FAO-based crop-suitability and what-if engine works in millimetres of water, so it is scale-independent. The prototype is validated on two controlled 0.24 m² test beds with a fast-cycle model crop (rocket) in an A/B test (Suİz vs. a tuned timer baseline) and evaluated with a 1-decare virtual field. All results, including negative ones, will be reported transparently on Arduino Project Hub.
+**Suİz** is a closed-loop, water-budget-aware irrigation decision system running on the **Arduino UNO Q**. The real-time **STM32 MCU** handles sensing, pump control and hardware-level safety interlocks; the **Linux MPU** runs a lightweight on-device ML model that forecasts root-zone soil moisture, a residual-based anomaly detector for sensor trust, and a budget-aware decision policy. Every irrigation decision is verified physically through flow measurement, tank level and post-irrigation soil response. A FAO-based crop-suitability and what-if engine works in millimetres of water, so it is scale-independent. The prototype is validated on two controlled ≈ 0.17 m² test beds with a fast-cycle model crop (rocket) in an A/B test (Suİz vs. a tuned timer baseline) and evaluated with a 1-decare virtual field. All results, including negative ones, will be reported transparently on Arduino Project Hub.
 
 ---
 
@@ -110,7 +110,7 @@ Bu üç çekirdek katkının üzerine, aynı bütçe mantığını kullanan bir 
 
 Suİz'in ne olmadığını açıkça belirtmek, iddiaların doğrulanabilir kalması için önemlidir:
 
-- Gerçek bir tarlada denenmiş bir ürün **değildir**; prototip 0,24 m²'lik test yataklarında doğrulanır (bkz. [Bölüm 4](#4-ölçek-ve-test-düzeni)).
+- Gerçek bir tarlada denenmiş bir ürün **değildir**; prototip ≈ 0,17 m²'lik test yataklarında doğrulanır (bkz. [Bölüm 4](#4-ölçek-ve-test-düzeni)).
 - Ürün uygunluk skoru **verim garantisi** değildir; sezonluk, yaklaşık bir su-verim ilişkisine dayanır.
 - Kamera tabanlı bitki analizi, uydu verisi ve çok tarlalı yönetim çekirdek kapsamın dışındadır (bkz. [Bölüm 13](#13-sosyal-ve-çevresel-etki)).
 
@@ -128,24 +128,24 @@ Tarımsal su bütçesi litre yerine **mm** cinsinden ifade edilir:
 1 mm su = 1 L/m²
 ```
 
-Kök bölgesindeki su dengesi birim alan başına belirlenir. Bu yüzden 0,24 m²'lik bir yatakla 1000 m²'lik bir tarlanın bütçesi aynı birimde karşılaştırılabilir. Litre karşılığı yalnızca alan çarpılarak bulunur.
+Kök bölgesindeki su dengesi birim alan başına belirlenir. Bu yüzden 0,17 m²'lik bir yatakla 1000 m²'lik bir tarlanın bütçesi aynı birimde karşılaştırılabilir. Litre karşılığı yalnızca alan çarpılarak bulunur.
 
 | | Fiziksel prototip (yatak başına) | Örnek tarla (dijital ikiz) |
 | :--- | :--- | :--- |
-| **Alan** | 0,24 m² (60 × 40 cm) | 1 dekar = 1000 m² |
-| **1 mm su** | 0,24 L | 1000 L |
+| **Alan** | ≈ 0,17 m² (iç ölçü 47 × 36 cm) | 1 dekar = 1000 m² |
+| **1 mm su** | ≈ 0,17 L | 1000 L |
 | **Rolü** | Kapalı döngüyü fiziksel olarak doğrulamak | Karar ve senaryo motorunu tarla ölçeğinde göstermek |
-| **Ölçek oranı** | Örnek tarlanın yaklaşık 1/4000'i | — |
+| **Ölçek oranı** | Örnek tarlanın yaklaşık 1/6000'i | — |
 
 ### 4.2 Fiziksel test yatakları
 
 | Özellik | Değer |
 | :--- | :--- |
 | **Yatak sayısı** | 2 (Yatak A: kontrol, Yatak B: Suİz). Bütçe ve zaman elverirse 3. yatak: Yatak C (kısıtlı bütçe) |
-| **Kasa boyutu** | 60 × 40 cm, derinlik ≈ 20 cm, toprak derinliği ≈ 15 cm |
+| **Kasa boyutu** | İç ölçü yaklaşık 47 × 36 cm, derinlik 25 cm, toprak derinliği ≈ 15 cm (28 Kasım 2026'da alındı; ilk plan 60 × 40 cm, 0,24 m² idi) |
 | **Bitki** | Roka (*Eruca vesicaria*): tohumdan hasada 3–4 hafta süren hızlı döngülü model bitki. İki yatakta aynı ekim yoğunluğu |
 | **Sulama hattı** | Yatak başına bir gözenekli / damlatıcılı sulama hattı, ayrı pompa ve ayrı depo |
-| **Depo** | Yatak başına 20 L (bütçe hesabı ve kuru çalışma testleri için) |
+| **Depo** | Yatak başına bir 12 L kova (kapaklı, ışık geçirmeyen; bütçe hesabı ve kuru çalışma testleri için) |
 | **Sensörler (yatak başına)** | 2 korozyona dayanıklı kapasitif toprak nem sensörü (kök bölgesi ≈ 5 cm, süzülme bölgesi ≈ 10 cm), akış sensörü, şamandıra (depo hacmi akış sensöründen hesaplanır) |
 | **Ortam** | Kapalı alan, balkon veya cam önü; ışık yetersizse LED bitki lambası. Ortam sıcaklık/nem sensörü iki yatak için ortaktır; güneş radyasyonu Open-Meteo'dan alınır |
 
@@ -155,13 +155,13 @@ Kök bölgesindeki su dengesi birim alan başına belirlenir. Bu yüzden 0,24 m�
 
 Prototipte bütçe **A/B tam veri döneminin (E5) 20 günü** için tanımlanır (17 Aralık – 5 Ocak). İç mekânda bitki su tüketiminin yaklaşık 1–3 mm/gün aralığında olacağı varsayılmıştır; bu değer E2 (kuruma eğrisi) deneyleriyle kalibre edilecektir. Tutarlar önceki 24 günlük plandaki günlük ortalamalar korunarak 20 güne ölçeklendi (23 Kasım 2026); kesin değer E2 verisiyle belirlenir.
 
-| Senaryo | Bütçe (20 gün) | Litre (0,24 m² yatak) | Günlük ortalama |
+| Senaryo | Bütçe (20 gün) | Litre (0,17 m² yatak) | Günlük ortalama |
 | :--- | :--- | :--- | :--- |
-| Normal | 42 mm | 10,1 L | ≈ 2,1 mm/gün |
-| %20 kısıtlı | 34 mm | 8,2 L | ≈ 1,7 mm/gün |
-| %40 kısıtlı | 25 mm | 6,0 L | ≈ 1,3 mm/gün |
+| Normal | 42 mm | 7,1 L | ≈ 2,1 mm/gün |
+| %20 kısıtlı | 34 mm | 5,8 L | ≈ 1,7 mm/gün |
+| %40 kısıtlı | 25 mm | 4,2 L | ≈ 1,3 mm/gün |
 
-Tek bir sulama olayı yaklaşık 0,3–1,2 L (≈ 1,25–5 mm) hacmindedir; 1–2 L/dk debili bir mini pompa ile yaklaşık 10–50 saniyelik bir çalışmaya karşılık gelir. Kontrol yatağının (Yatak A) zamanlayıcı dozu (günde iki kez yaklaşık 1 mm), bitkiyi strese sokmayacak şekilde **normal bütçeye yakın** ayarlanır (adil bir kontrol, "kasıtlı kötü" bir baz çizgisi değildir). Suİz ise sabit takvime değil, gerçek tüketime göre daha seyrek ve daha büyük dozlarla sulama yapabilir.
+Tek bir sulama olayı yaklaşık 0,2–0,85 L (≈ 1,25–5 mm) hacmindedir; 1–2 L/dk debili bir mini pompa ile yaklaşık 6–50 saniyelik bir çalışmaya karşılık gelir. Kontrol yatağının (Yatak A) zamanlayıcı dozu (günde iki kez yaklaşık 1 mm), bitkiyi strese sokmayacak şekilde **normal bütçeye yakın** ayarlanır (adil bir kontrol, "kasıtlı kötü" bir baz çizgisi değildir). Suİz ise sabit takvime değil, gerçek tüketime göre daha seyrek ve daha büyük dozlarla sulama yapabilir.
 
 ### 4.4 Deney grupları
 
@@ -283,8 +283,8 @@ Aşağıdaki liste, iki yataklı çekirdek prototip içindir. Elektronik kalemle
 | **Şamandıra (float) anahtarı** (dik tip, Robotistan ürün kodu 18584) | 2 (+1 yedek) | Yazılımdan bağımsız, donanımsal düşük seviye kilidi. Su varken kontak kapalı olacak şekilde takılır: tel koparsa "su yok" okunur ve pompa kilitlenir |
 | **5 V 2 A DC adaptör** | 1 | Pompa ve akış sensörü hattı. UNO Q, USB-C şarj aletinden ayrı beslenir |
 | **1000 µF 16 V elektrolitik kondansatör** | 2 | 5 V pompa hattında, MOSFET kartlarının yanında; pompa açılışındaki gerilim düşüşünün analog nem okumalarını bozmasını önler |
-| **Depo, 20 L** (ışık geçirmeyen, kapaklı, litre işaretli) | 2 | Bütçeli su kaynağı |
-| **Bitki yatağı kasası** (≈ 60 × 40 × 20 cm, drenaj delikli), toprak, tohum | 2 | Test yatakları |
+| **Kova, 12 L** (ışık geçirmeyen, kapaklı, litre işaretli) | 2 | Bütçeli su kaynağı |
+| **Bitki yatağı kasası** (alınan: iç ölçü ≈ 47 × 36 cm, derinlik 25 cm, drenaj delikli), toprak, tohum | 2 | Test yatakları |
 | **Sulama hattı** (4×6 mm silikon hortum, çekvalf, T-parça, delikli hortum) | 2 set | Kontrollü su uygulaması |
 | Breadboard, pertinaks, klemens, jumper ve montaj kablosu, makaron, gerilim bölücü dirençler | — | Deneme, kalıcı kurulum ve bağlantı |
 | Şeffaf kapaklı termoplastik buat (280 × 210 × 74 mm) | 1 | Elektronik kutusu (ilk plandaki saklama kabının yerine) |
@@ -300,7 +300,7 @@ Aşağıdaki liste, iki yataklı çekirdek prototip içindir. Elektronik kalemle
 - UNO Q'nun MCU tarafı 3,3 V mantıktadır ve A0–A5 girişlerine 3,3 V üstü uygulanmaz. Robotistan'da seviye dönüştürücü bulunmadığından 5 V çıkışlı akış darbe sinyallerine dirençli gerilim bölücü (10k/20k) konur. Kapasitif sensörlerin çıkışı 0–3 V olduğundan bölücü gerekmez.
 - Kapasitif sensörler her yatak toprağı için **iki noktalı kalibrasyon** (kuru/doygun) ve gravimetrik kontrol ile kalibre edilir. Kart kenarları ve elektroniği nemden korunur.
 - YF-S401'in ölçüm aralığı (0,3–6 L/dk) pompa debisini kapsar. Litre başına darbe sayısı satıcıya göre değiştiğinden mezürle kalibre edilir ve E3 deneyinde doğrulanır.
-- **Hacim doğrulamasında akış sensörü birincildir.** Depo hacmi akıştan hesaplanır, her dolumda bidon işaretleriyle elle sıfırlanır; alt sınır kilidi şamandıradadır.
+- **Hacim doğrulamasında akış sensörü birincildir.** Depo hacmi akıştan hesaplanır, her dolumda kova işaretleriyle elle sıfırlanır; alt sınır kilidi şamandıradadır.
 - Prototip balkonda (Adana) çalışır. Yağmur ölçülmeyen bir su girdisi olduğundan yataklar ve depolar yağmurdan korunur (saçak, şeffaf örtü veya mini sera); elektronik kutusu (şeffaf kapaklı buat) yağmur ve doğrudan güneş almayan yere konur.
 
 ---
@@ -425,7 +425,7 @@ Toprak nemi (üst / alt)   : %27 / %31 (ort. %29)   Sulama eşiği : %30
 3 saat sonra tahmin      : %25                    Kritik eşik  : %22
 Sıcaklık / Hava nemi     : 24 °C / %41            Hedef nem    : %33
 Son sulama               : 31 saat önce           VPD          : yüksek
-Önerilen doz             : 4,0 mm (0,96 L)   [ (%33 − %29) × Z_r 100 mm ]
+Önerilen doz             : 4,0 mm (0,68 L)   [ (%33 − %29) × Z_r 100 mm ]
 Bütçe                    : 26,2 / 42 mm kaldı · bütçe hızı 1,6 mm/gün · hız normal
 Depo seviyesi            : %68
 Karar güveni             : %88
@@ -454,7 +454,7 @@ Bu katman, bütçe mantığını "hangi ürün bu su ile ne kadar verim verir?" 
 | Ürün B (orta) | 450 | 1,05 | %100 | %79 | %58 |
 | Ürün C (düşük) | 300 | 0,90 | %100 | %100 | %91 |
 
-Bütçe azaldıkça hiçbir ürünün göreli verim tahmini artmaz; sıralama ve kararlar ise değişir. Kullanıcı senaryo panelinde yalnızca su bütçesini değiştirerek **"Su miktarım azalırsa hangi kararlar değişir?"** sorusunu yanıtlar. Motor aynı zamanda mm biriminde çalıştığı için hem 0,24 m²'lik prototip yatağı hem de 1 dekarlık örnek tarla için çalıştırılabilir.
+Bütçe azaldıkça hiçbir ürünün göreli verim tahmini artmaz; sıralama ve kararlar ise değişir. Kullanıcı senaryo panelinde yalnızca su bütçesini değiştirerek **"Su miktarım azalırsa hangi kararlar değişir?"** sorusunu yanıtlar. Motor aynı zamanda mm biriminde çalıştığı için hem ≈ 0,17 m²'lik prototip yatağı hem de 1 dekarlık örnek tarla için çalıştırılabilir.
 
 **Sınırlılıklar:** İlişki sezonluk ve yaklaşıktır; büyüme evrelerine göre değişen su duyarlılığı ve toprak/iklim farkları hesaba katılmaz. Skor bir **karar destek göstergesidir**, verim garantisi değildir. Motorun su kullanımı tahmini, E5 deneyinde ölçülen gerçek su kullanımıyla karşılaştırılarak doğrulanır.
 
@@ -497,7 +497,7 @@ Prototipin başarısı yalnızca model doğruluğuyla değil, **kararın fizikse
 Pompa tetikleme → Akış darbesi (hacim) → Δ Toprak nemi tepkisi
 ```
 
-Depo hacmi akış sensörünün saydığı hacimden hesaplanır ve her dolumda bidon üzerindeki litre işaretleriyle elle doğrulanır. Depo alt sınırı şamandırayla donanımsal olarak korunur.
+Depo hacmi akış sensörünün saydığı hacimden hesaplanır ve her dolumda kova üzerindeki litre işaretleriyle elle doğrulanır. Depo alt sınırı şamandırayla donanımsal olarak korunur.
 
 ### 9.1 Deney seti
 
@@ -646,7 +646,7 @@ gantt
 | **Gerçek veri yetersiz kalır** | Orta / Orta | Sentetik veri ile ön eğitim; fizik tabanlı özellikler; model baz çizgisini geçemezse fizik/kural tabanlı politika kullanılır ve bu durum raporlanır |
 | **Bitki gelişmez / kış ışığı yetersiz** | Orta / Yüksek | LED bitki lambası; yedek ekim yok: yatak başına fazla tohum ekilip sonra seyreltilir; roka çimlenmezse yedek olarak tere |
 | **Sensör kayması ve kalibrasyon hatası** | Yüksek / Orta | İki noktalı + gravimetrik kalibrasyon; haftalık kontrol; iki derinlikte çapraz doğrulama; sıcaklık düzeltmesi |
-| **Akış sensörü düşük debide hatalı** | Orta / Orta | Düşük debiye uygun sensör; E3'te debi doğrulaması; her dolumda bidon işaretleriyle elle hacim kontrolü ve isteğe bağlı yük hücresi ile çapraz kontrol |
+| **Akış sensörü düşük debide hatalı** | Orta / Orta | Düşük debiye uygun sensör; E3'te debi doğrulaması; her dolumda kova işaretleriyle elle hacim kontrolü ve isteğe bağlı yük hücresi ile çapraz kontrol |
 | **Bütçe/zaman aşımı** | Orta / Orta | Kapsam kesme sırası (Bölüm 11); MVP'nin M2'de tamamlanması |
 | **Wi-Fi/bağlantı sorunu** | Düşük / Düşük | Tüm işlevler yerel; pano yerel ağ üzerinden erişilir. Open-Meteo'ya ulaşılamazsa ET₀ yerel sıcaklıkla (Hargreaves) hesaplanır |
 | **Elektrik/su güvenliği** | Düşük / Yüksek | 5 V DC, kaçak akım korumalı priz, su hattından ayrı kablolama |
