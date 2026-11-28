@@ -21,6 +21,20 @@
 6. Commit ve push yalnızca kullanıcı istediğinde yapılır.
 7. Şemanın kaynağı `tools/baglanti-semasi/gen2.py`'dir; çalıştırınca `tools/baglanti-semasi/index.html` ve `docs/sema/index.html` yazılır (ikisi aynı olmalı). Şema değişince PDF de (`Suiz-Baglanti-Semasi.pdf`) `out/b1…b8.svg` dosyalarından yeniden üretilir.
 
+## Kod kuralları
+
+Python kodu (`app/`, `simulation/`, `tests/`) için. Dal, PR, bitti tanımı ve kod dondurma kuralları [yazılım planı](docs/yazilim-plani.md) §9'dadır.
+
+1. **Önce başarısız test:** her değişiklikte önce başarısız test yazılır, sonra testi geçiren en küçük kod, sonra düzenleme.
+2. **Sözleşme:** MCU ile Python arasındaki mesajların tek kaynağı yazılım planı §4'tür; Python karşılığı `app/ingest/contract.py`'dir. Değişiklik önce belgeye, aynı işte koda işlenir.
+3. **Kartsız test:** testler kart olmadan, sahte (mock) veriyle ve sahte Bridge ile çalışır. Bridge (`arduino.app_utils`) yalnızca `app/ingest/bridge_adapter.py` ve `app/control/` içinde import edilir; diğer modüller kartsız çalışabilmelidir.
+4. **Sentetik veri:** her kayıt `is_synthetic` taşır; sentetik veri hiçbir analize, rapora ya da karara gerçek veri gibi girmez.
+5. **Pompa:** Python pompayı doğrudan açmaz, MCU'ya yalnızca istek gönderir. Güvenlik kuralları MCU'dadır; Python'daki kontroller ek katmandır.
+6. **Birim ve ayar:** bütçe ve doz mm cinsindedir (1 mm = 1 L/m²). Yatak alanı, eşikler, saatler ve limitler koda gömülmez, ayar dosyalarından okunur. Saklanan zaman damgaları UTC'dir ve saat dilimi bilgisi taşır.
+7. **Üslup:** tip ipuçları kullanılır; değer nesneleri `@dataclass(frozen=True)` ya da `NamedTuple` olur; hatalı girdi `ValueError` ile reddedilir. Kod, docstring ve commit mesajları İngilizce, belgeler Türkçedir.
+8. **Bağımlılık:** önce standart kütüphane. Yeni çalışma bağımlılığı gerekçesiyle ve sabit sürümle `requirements.txt`'e, test araçları `requirements-dev.txt`'e eklenir.
+9. **Deterministik testler:** sahte veri sabit seed ile üretilir; aynı test her çalıştırmada aynı sonucu verir.
+
 ## Güncel durum (28 Kasım 2026)
 
 - 28 Kasım 2026: PR #9 (test altyapısı ve CI) ve PR #10 (sözleşme v1 komut kuralları) merge edildi. Görev takibi Notion'dan GitHub issue'larına taşındı: PR #9 ve #10 incelemesinden çıkan kararlar ve düzeltmeler #11–#18'de, Notion'daki açık görevler dört issue'da toplandı: #20 (ekim), #21 (donanım, 7 Aralık), #27 (gerçek veri hattı, 7 Aralık), #34 (kural tabanlı sulama, 14 Aralık); Faz 3 görevleri 7 Aralık civarında eklenir.
