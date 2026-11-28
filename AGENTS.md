@@ -38,6 +38,7 @@ Python kodu (`app/`, `simulation/`, `tests/`) için. Dal, PR, bitti tanımı ve 
 ## Güncel durum (28 Kasım 2026)
 
 - 28 Kasım 2026: iki kasa alındı, iç ölçü yaklaşık 47 × 36 cm, derinlik 25 cm; yatak alanı ≈ 0,17 m² (eski plan 0,24 m²). README ve yazılım planındaki litre değerleri buna göre güncellendi. İki kova alındı, hacim tam 12 L. Roka tohumu elde.
+- 28 Kasım 2026: toprak 60 L alınacak; 50 L ile çöktükten sonra iki kasada ≈ 13 cm kalıyordu, hedef ≈ 15 cm. Belgelerde ve şemada yatak kabı için "saksı" değil "kasa" kullanılır.
 - 28 Kasım 2026: PR #9 (test altyapısı ve CI) ve PR #10 (sözleşme v1 komut kuralları) merge edildi. Görev takibi Notion'dan GitHub issue'larına taşındı: PR #9 ve #10 incelemesinden çıkan kararlar ve düzeltmeler #11–#18'de, Notion'daki açık görevler dört issue'da toplandı: #20 (ekim), #21 (donanım, 7 Aralık), #27 (gerçek veri hattı, 7 Aralık), #34 (kural tabanlı sulama, 14 Aralık); Faz 3 görevleri 7 Aralık civarında eklenir.
 
 - 21 Kasım 2026: MOSFET kartları lehimlendi, elektrik bağlantıları kuruldu; 5 V adaptörün fişi kesilip klemensle bağlandı (gelen klemensli jak erkek çıktı). Henüz güç verilmedi, hiçbir test yapılmadı. Yataklar hazırlanıyor; ekim 19 Kasım'da yapılmadı, takvim 23 Kasım'da tek ekime göre yeniden kuruldu. Roka tohumu alındı.

@@ -250,10 +250,14 @@ def layout(web=False):
          f'<rect x="170" y="416" width="12" height="130" fill="#c9b79a" stroke="#8f7f63"/><rect x="1018" y="416" width="12" height="130" fill="#c9b79a" stroke="#8f7f63"/>',
          t(600, 448, "balkon masası (duvar tarafı arkada)", 9, fill="#66716d", anchor="middle")]
     for nm, x0, kx, side in (("A", 210, 30, 1), ("B", 710, 1090, -1)):
-        # saksı
+        # kasa: çıtalı, iç ölçü 47 × 36 × 25 cm; toprak ≈ 15 cm, içi keçe astarlı, altında drenaj tepsisi
         o += [f'<rect x="{x0-10}" y="398" width="300" height="6" fill="#b9c4c0" stroke="#7d8a86"/>',
-              f'<path d="M{x0},290 H{x0+280} L{x0+270},398 H{x0+10} Z" fill="#eef2f0" stroke="#7d8a86"/>',
-              f'<path d="M{x0+1.5},306 H{x0+278.5} L{x0+270},398 H{x0+10} Z" fill="#b89b7a" opacity=".75"/>',
+              f'<rect x="{x0}" y="245" width="280" height="153" fill="#eef2f0"/>',
+              f'<rect x="{x0+2}" y="306" width="276" height="92" fill="#b89b7a" opacity=".75"/>',
+              f'<path d="M{x0+3},300 V395 H{x0+277} V300" fill="none" stroke="#5f6f78" stroke-width="1" stroke-dasharray="3 2"/>']
+        o += [f'<rect x="{wx}" y="{sy}" width="7" height="27" fill="#c9b79a" stroke="#8f7f63"/>'
+              for wx in (x0-5, x0+278) for sy in (245, 276.5, 308, 339.5, 371)]
+        o += [
               t(x0+140, 384, f"Yatak {nm} · {'zamanlayıcı (kontrol)' if nm == 'A' else 'Suİz'}", 10, "bold", "#fff", "middle")]
         for sx in range(x0+30, x0+260, 22):
             o.append(f'<path d="M{sx},305 q-5,-12 -9,-12 M{sx},305 q4,-14 9,-13" fill="none" stroke="#2b8a3e" stroke-width="1.6" stroke-linecap="round"/>')
@@ -274,7 +278,7 @@ def layout(web=False):
         ppx = bx + (14 if side == 1 else 36); fpx = bx + (54 if side == 1 else 14)
         o.append(grp(f"pompa{nm}", f'<rect x="{ppx}" y="474" width="30" height="22" rx="3" fill="#44506a" stroke="#222"/>' + t(ppx+15, 488, "P", 9, "bold", "#fff", "middle")))
         o.append(grp(f"sam{nm}", f'<rect x="{fpx}" y="464" width="12" height="20" rx="3" fill="#fff" stroke="#7a3fb5" stroke-width="1.6"/><line x1="{fpx+6}" y1="484" x2="{fpx+6}" y2="496" stroke="#7a3fb5" stroke-width="1.6"/>' + t(fpx+6, 458, "Ş", 8, "bold", "#7a3fb5", "middle")))
-        # hortum hattı: pompa → yukarı → yatay → saksı ortası
+        # hortum hattı: pompa → yukarı → yatay → kasa ortası
         hx = ppx + 15; tx = x0 + 140; hy = 200
         xs = sorted((hx, tx)); d = 1 if tx > hx else -1
         o += [f'<path d="M{hx},474 V{hy} H{tx} V300" fill="none" stroke="#3a7fc4" stroke-width="5" stroke-linejoin="round"/>',
@@ -297,13 +301,13 @@ def layout(web=False):
     o += [f'<path d="M600,404 V470 H690" fill="none" stroke="#1a211f" stroke-width="1.4"/>', f'<rect x="690" y="458" width="46" height="24" rx="3" fill="#fff" stroke="#1a211f"/>',
           t(713, 474, "priz", 8.5, "bold", anchor="middle"), t(744, 474, "USB-C adaptör + 5 V adaptör; topraklı, sudan uzak ve kuru", 8.5, fill="#66716d")]
     return "\n".join(o)
-LEGEND = ["Mini pompa: kovanın dibinde, tamamen suyun içinde.", "Hortum (4×6 mm silikon): pompa çıkışından akış sensörüne, oradan saksının üstüne kadar tek ölçü.",
-          "Akış sensörü (YF-S401): üzerindeki ok pompadan saksıya doğru bakar.",
-          "Çekvalf: oku pompadan saksıya doğru; pompa durunca hortumdaki su geri kaçmaz.",
-          "T-parça: hattı saksının ortasında ikiye ayırır.", "Delikli hortum: toprağın üstünde, iki ucu kapalı, iğneyle delinmiş."]
+LEGEND = ["Mini pompa: kovanın dibinde, tamamen suyun içinde.", "Hortum (4×6 mm silikon): pompa çıkışından akış sensörüne, oradan kasanın üstüne kadar tek ölçü.",
+          "Akış sensörü (YF-S401): üzerindeki ok pompadan kasaya doğru bakar.",
+          "Çekvalf: oku pompadan kasaya doğru; pompa durunca hortumdaki su geri kaçmaz.",
+          "T-parça: hattı kasanın ortasında ikiye ayırır.", "Delikli hortum: toprağın üstünde, iki ucu kapalı, iğneyle delinmiş."]
 LNOTES = ["Nem sensörleri beyaz çizgiye kadar toprağa girer; çizginin üstündeki elektronik kısım toprağın dışında ve kuru kalır. Toprağa girmeden önce kart kenarlarına şeffaf oje sürülür.",
           "Şamandıra kovanın dibine yakın durur: su onun altına inince pompa kilitlenir. Kovalar sandalyede, su seviyesi kesik mavi çizginin altında.",
-          "İki saksı eşit ışık alacak şekilde yan yana; buat ve DHT22 gölgede. Kesik gri çizgiler kablo demetlerini gösterir, ayrıntısı Elektrik görünümünde."]
+          "İki kasa eşit ışık alacak şekilde yan yana; kasalar çıtalıdır, içi jeotekstil keçeyle kaplanır (kesik çizgi), altlarında drenaj tepsisi durur; buat ve DHT22 gölgede. Kesik gri çizgiler kablo demetlerini gösterir, ayrıntısı Elektrik görünümünde."]
 
 out = f"{here}/out"; os.makedirs(out, exist_ok=True)
 
@@ -327,7 +331,7 @@ for i, s in enumerate(LEGEND, 1):
     leg.append(f'<circle cx="48" cy="{yy-3}" r="8" fill="#1a211f"/>' + t(48, yy, str(i), 8.5, "bold", "#fff", "middle") + t(64, yy, s, 9.5)); yy += 19
 yy += 6
 for s in LNOTES: leg.append(t(40, yy, s, 9.5)); yy += 15
-pages.append(pdfpage(2, TOT, "Yerleşim: saksılar, kovalar ve su hattı", "Yandan görünüm. Numaralar suyun izlediği yolu gösterir.", lay + "\n".join(leg), h=740))
+pages.append(pdfpage(2, TOT, "Yerleşim: kasalar, kovalar ve su hattı", "Yandan görünüm. Numaralar suyun izlediği yolu gösterir.", lay + "\n".join(leg), h=740))
 for s in range(1, 6):
     pages.append(pdfpage(s+2, TOT, f"Adım {s} · {STEPS[s]}", "Bu adımda takılacak kablolar. Diğer parçalar yerinde gösterilir, kabloları gizlidir.",
                          fig_g(s) + table(rows_for(s), NOTES[s], y0=712)))
@@ -348,7 +352,7 @@ for i, p in enumerate(pages, 1): open(f"{out}/b{i}.svg", "w", encoding="utf-8").
 
 # ================= Web =================
 fig = f'<svg id="fig" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" role="img" aria-label="Suİz elektrik bağlantıları"><rect width="{W}" height="{H}" fill="#fff"/>{parts()}{wires_svg(web=True)}</svg>'
-lfig = f'<svg id="lay" xmlns="http://www.w3.org/2000/svg" viewBox="0 {LY0} {LW} {LH-LY0}" role="img" aria-label="Suİz yerleşim: saksılar, kovalar ve su hattı">{layout(web=True)}</svg>'
+lfig = f'<svg id="lay" xmlns="http://www.w3.org/2000/svg" viewBox="0 {LY0} {LW} {LH-LY0}" role="img" aria-label="Suİz yerleşim: kasalar, kovalar ve su hattı">{layout(web=True)}</svg>'
 trs = []
 for s in range(1, 6):
     trs.append(f'<tr class="grp" data-s="{s}"><th colspan="6">Adım {s} · {STEPS[s]}</th></tr>')
