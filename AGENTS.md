@@ -21,6 +21,20 @@
 6. Commit ve push yalnızca kullanıcı istediğinde yapılır.
 7. Şemanın kaynağı `tools/baglanti-semasi/gen2.py`'dir; çalıştırınca `tools/baglanti-semasi/index.html` ve `docs/sema/index.html` yazılır (ikisi aynı olmalı). Şema değişince PDF de (`Suiz-Baglanti-Semasi.pdf`) `out/b1…b8.svg` dosyalarından yeniden üretilir.
 
+## Kod kuralları
+
+Python kodu (`app/`, `simulation/`, `tests/`) için. Dal, PR, bitti tanımı ve kod dondurma kuralları [yazılım planı](docs/yazilim-plani.md) §9'dadır.
+
+1. **Önce başarısız test:** her değişiklikte önce başarısız test yazılır, sonra testi geçiren en küçük kod, sonra düzenleme.
+2. **Sözleşme:** MCU ile Python arasındaki mesajların tek kaynağı yazılım planı §4'tür; Python karşılığı `app/ingest/contract.py`'dir. Değişiklik önce belgeye, aynı işte koda işlenir.
+3. **Kartsız test:** testler kart olmadan, sahte (mock) veriyle ve sahte Bridge ile çalışır. Bridge (`arduino.app_utils`) yalnızca `app/ingest/bridge_adapter.py` ve `app/control/` içinde import edilir; diğer modüller kartsız çalışabilmelidir.
+4. **Sentetik veri:** her kayıt `is_synthetic` taşır; sentetik veri hiçbir analize, rapora ya da karara gerçek veri gibi girmez.
+5. **Pompa:** Python pompayı doğrudan açmaz, MCU'ya yalnızca istek gönderir. Güvenlik kuralları MCU'dadır; Python'daki kontroller ek katmandır.
+6. **Birim ve ayar:** bütçe ve doz mm cinsindedir (1 mm = 1 L/m²). Yatak alanı, eşikler, saatler ve limitler koda gömülmez, ayar dosyalarından okunur. Saklanan zaman damgaları UTC'dir ve saat dilimi bilgisi taşır.
+7. **Üslup:** tip ipuçları kullanılır; değer nesneleri `@dataclass(frozen=True)` ya da `NamedTuple` olur; hatalı girdi `ValueError` ile reddedilir. Kod, docstring ve commit mesajları İngilizce, belgeler Türkçedir.
+8. **Bağımlılık:** önce standart kütüphane. Yeni çalışma bağımlılığı gerekçesiyle ve sabit sürümle `requirements.txt`'e, test araçları `requirements-dev.txt`'e eklenir.
+9. **Deterministik testler:** sahte veri sabit seed ile üretilir; aynı test her çalıştırmada aynı sonucu verir.
+
 ## Güncel durum (28 Kasım 2026)
 
 - 28 Kasım 2026: iki kasa alındı, iç ölçü yaklaşık 47 × 36 cm, derinlik 25 cm; yatak alanı ≈ 0,17 m² (eski plan 0,24 m²). README ve yazılım planındaki litre değerleri buna göre güncellendi. İki kova alındı, hacim tam 12 L. Roka tohumu elde.
