@@ -23,6 +23,7 @@
 
 ## Güncel durum (28 Kasım 2026)
 
+- 28 Kasım 2026: iki kasa alındı, iç ölçü yaklaşık 47 × 36 cm, derinlik 25 cm; yatak alanı ≈ 0,17 m² (eski plan 0,24 m²). README ve yazılım planındaki litre değerleri buna göre güncellendi. İki kova alındı, hacim tam 12 L. Roka tohumu elde.
 - 28 Kasım 2026: PR #9 (test altyapısı ve CI) ve PR #10 (sözleşme v1 komut kuralları) merge edildi. Görev takibi Notion'dan GitHub issue'larına taşındı: PR #9 ve #10 incelemesinden çıkan kararlar ve düzeltmeler #11–#18'de, Notion'daki açık görevler dört issue'da toplandı: #20 (ekim), #21 (donanım, 7 Aralık), #27 (gerçek veri hattı, 7 Aralık), #34 (kural tabanlı sulama, 14 Aralık); Faz 3 görevleri 7 Aralık civarında eklenir.
 
 - 21 Kasım 2026: MOSFET kartları lehimlendi, elektrik bağlantıları kuruldu; 5 V adaptörün fişi kesilip klemensle bağlandı (gelen klemensli jak erkek çıktı). Henüz güç verilmedi, hiçbir test yapılmadı. Yataklar hazırlanıyor; ekim 19 Kasım'da yapılmadı, takvim 23 Kasım'da tek ekime göre yeniden kuruldu. Roka tohumu alındı.
@@ -31,4 +32,4 @@
 - Oje: kapasitif nem sensörleri toprağa girmeden önce kart kenarlarına şeffaf oje sürülür. Bu not şemada (her adımda, sensörlerin yanında) büyük kırmızı uyarı olarak durur. Kullanıcı 23 Kasım 2026'da sözlü hatırlatmanın bırakılmasını istedi; oturum sonlarında hatırlatmayın.
 - MOSFET kartı (üç klemensli), akış sensörü, pompa ve şamandıra 16 Kasım'da parçalarla doğrulandı; şema ve dokümanlar düzeltildi (docs/donanim-plani.md §6.1).
 - **Tek ekim (23 Kasım 2026 kararı; docs/yazilim-plani.md):** ekim en geç 30 Kasım; sensörler toprakta ve gerçek veri en geç 7 Aralık; kural tabanlı sulama iki yatakta ve E3 en geç 14 Aralık; kod dondurma 16 Aralık; A/B tam veri 17 Aralık – 5 Ocak (20 gün); hasat 6 Ocak; analiz ve yayın 7–10 Ocak; yayın dönemi 15 Ocak'ta biter. Gerekçe README §9.2.
-- 17 Kasım 2026: Notion ana dokümanındaki proje bilgisi kaldırıldı (28 Kasım'da Notion tamamen bırakıldı). Test yatağı kabı (kasa) henüz alınmadı; ölçüleri netleşince alan ve litre hesapları gözden geçirilecek.
+- 17 Kasım 2026: Notion ana dokümanındaki proje bilgisi kaldırıldı (28 Kasım'da Notion tamamen bırakıldı).

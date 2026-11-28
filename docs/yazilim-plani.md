@@ -36,7 +36,7 @@ Bir ölçüm soldan sağa ilerler: kaydedilir, kontrol edilir, tahmine girer, ka
 | 3. SQLite kayıt | Her ölçümü kartın içindeki veritabanına yazar; mock kayıtlar `is_synthetic=true` ile işaretlidir ve raporlara girmez. | 2 yatak × 1440 kayıt/gün |
 | 4. Kalite kontrolü | Ölçümün fiziksel olarak mümkün olup olmadığına bakar: aralık dışı, ani sıçrama, donma, iki derinliğin tutarsızlığı. Her sensöre 0–1 arası sağlık skoru verir; şüpheli veri karara girmez. | %21 → %91 → %24 = sıçrama |
 | 5. Nem tahmini | Sulama yapılmazsa toprağın 1, 3 ve 6 saat sonra ne kadar kuruyacağını tahmin eder. | 3 saat sonra %25 |
-| 6. Politika + bütçe | Tahmini, roka için sulama eşiğini ve kalan su bütçesini (mm) birlikte değerlendirir; gerekiyorsa doz hesaplayıp sulama isteği oluşturur. Yatak A için yalnızca zamanlayıcı çalışır. | Yatak B'ye 4 mm (0,96 L) |
+| 6. Politika + bütçe | Tahmini, roka için sulama eşiğini ve kalan su bütçesini (mm) birlikte değerlendirir; gerekiyorsa doz hesaplayıp sulama isteği oluşturur. Yatak A için yalnızca zamanlayıcı çalışır. | Yatak B'ye 4 mm (0,68 L) |
 | 7. MCU güvenlik kapısı | Donanım tarafındadır. Python pompayı doğrudan açamaz; yalnızca istek gönderir. MCU isteği depo seviyesi, azami süre, iki sulama arası bekleme ve günlük tavan kurallarına göre onaylar ya da reddeder, pompayı açar ve sonucu geri bildirir. Python çökse de pompa güvenli kalır. | Depo boş → `TANK_LOW`, ret |
 | 8. Pano | SQLite'tan okur; son ölçümleri, kararları ve gerekçelerini, bütçeyi gösterir. FastAPI ile yazılır, port 8000'den açılır. | `http://suiz-unoq:8000` |
 
@@ -136,7 +136,7 @@ Bu bölüm donanımcı ile yazılım ekibinin ortak referansıdır. **Sketch ve 
 
 **Tarla gözüyle dikkat edilecekler:**
 
-- **Doz küçüktür:** 0,24 m²'lik yatakta 1 mm su 240 mL'dir. İnce hortum ve akış sensörü üzerinden debi tahminen dakikada 0,5–1 L olduğundan zamanlayıcının her dozu (≈ 1 mm) yaklaşık 15–30 saniyelik çalışmaya denk gelir; kesin süre debi ölçülünce belli olur. Akış sensörünün bu küçük hacmi doğru sayması deneme döneminde mezürle kontrol edilmelidir.
+- **Doz küçüktür:** ≈ 0,17 m²'lik yatakta 1 mm su yaklaşık 170 mL'dir. İnce hortum ve akış sensörü üzerinden debi tahminen dakikada 0,5–1 L olduğundan zamanlayıcının her dozu (≈ 1 mm) yaklaşık 10–20 saniyelik çalışmaya denk gelir; kesin süre debi ölçülünce belli olur. Akış sensörünün bu küçük hacmi doğru sayması deneme döneminde mezürle kontrol edilmelidir.
 - **Kapasitif sensörler sıcaklıktan etkilenir:** balkonda gece-gündüz farkı okumada günlük dalgalanma yaratabilir. Kuruma eğrileri sıcaklıkla birlikte kaydedilir; dalgalanma büyükse sıcaklık düzeltmesi eklenir.
 - **Roka eşikleri başlangıçta tahmindir:** sulama eşiği ve hedef nem `crops/roka.yaml`'da tutulur ve deneme verisiyle (kalibrasyon ve kuruma eğrileri) ayarlanır. Tek ekim olduğu için bu ayar tam veri dönemi başlamadan bitmiş olmalıdır.
 
@@ -255,12 +255,12 @@ answer = Bridge.call("suiz_irrigate", 1, req_id, "B", target_pulses, 60)
 1. **İki pompa aynı anda çalışabilir mi? (`BUSY`)** İki pompa ve akış sensörleri aynı 5 V 2 A adaptörden beslenir; aynı anda çalışmaları gerilim düşüşüne ve nem okumalarında bozulmaya yol açabilir.
    **Karar (26 Kasım 2026, donanım):** aynı anda yalnızca bir pompa çalışır; bir pompa çalışırken iki yataktan gelen her istek `BUSY` ile reddedilir. `BUSY` reddi "tekrar deneme yok" kuralının istisnasıdır (§4.4 madde 4).
 2. **`DAILY_LIMIT`: "gün" nedir, tavan kaç darbedir?** MCU'da takvim saati yoktur (zamanı Python atar, §4.1 madde 5), bu yüzden "gece yarısı" bilinemez.
-   **Karar (26 Kasım 2026, donanım):** son 24 saatlik kayan pencere (`millis()` ile), yatak başına sabit tavan. Geçici tavan **9000 darbe**: YF-S401'in tipik ~5880 darbe/L değeriyle ≈ 1,5 L, normal günlük ihtiyacın yaklaşık 3 katı. Litre başına darbe kalibrasyonla ölçülünce güncellenir. MCU yeniden başlarsa pencere sıfırlanır; kabul edildi.
+   **Karar (26 Kasım 2026, donanım):** son 24 saatlik kayan pencere (`millis()` ile), yatak başına sabit tavan. Geçici tavan **9000 darbe**: YF-S401'in tipik ~5880 darbe/L değeriyle ≈ 1,5 L, normal günlük ihtiyacın yaklaşık 4 katı (≈ 0,17 m² yatak, 2,1 mm/gün). Litre başına darbe kalibrasyonla ölçülünce güncellenir. MCU yeniden başlarsa pencere sıfırlanır; kabul edildi.
 3. **Yedek kural modu (heartbeat kaybı).** README §8 eskiden "MCU sınırlı hacimli yedek kural moduna geçer" diyordu ama modun ayrıntısı tanımlı değildi.
    **Karar (26 Kasım 2026, donanım):** heartbeat kaybında güvenli bekleme: pompa hiç çalışmaz, ilk heartbeat'te normal moda dönülür. Gerekçe: Python birkaç dakikada yeniden başlar; olası bir yedek sulama ise kaydı ve bütçeyi karıştırır. Proje sitesi ve README §5, §8 bu karara göre güncellendi.
 4. ⏳ **Akış darbelerinin kesmeyle sayılması.** Kesme pinlerinin UNO Q çekirdeğinde çalıştığı henüz doğrulanmadı (proje sitesi, "Henüz doğrulanmadı").
    **Karar (26 Kasım 2026, donanım): test sonrası.** `attachInterrupt` D2/D3'te ilk güç verme haftasında (en geç 7 Aralık) denenir. Çalışmazsa yedek yöntem: ana döngüde yaklaşık 1 ms'de bir pini yoklayıp kenar saymak (§4.1 madde 9). `target_pulses` iki durumda da aynı kalır. Test sonucu buraya yazılınca ⏳ kaldırılır.
-5. ⏳ **60 sn sınırı ve debi.** Tahmini debi dakikada 0,5–1 L ise 60 saniyelik sınır tek sulamayı yaklaşık 0,5–1 L ile (≈ 2–4 mm) kısıtlar; README §4.3 ise tek sulamayı 1,2 L'ye (5 mm) kadar ve debiyi 1–2 L/dk olarak varsayar. *Öneri:* debi ilk testte ölçülene kadar sınır 60 sn kalır; Python bir isteğin `target_pulses`'ını ölçülen debiyle 60 saniyeye sığacak şekilde sınırlar, daha büyük dozu sonraki karar dönemlerine böler. Debi ölçülünce sınırın korunup korunmayacağına ve README §4.3'ün güncellenmesine birlikte karar verilir.
+5. ⏳ **60 sn sınırı ve debi.** Tahmini debi dakikada 0,5–1 L ise 60 saniyelik sınır tek sulamayı yaklaşık 0,5–1 L ile (≈ 3–6 mm) kısıtlar; README §4.3 ise tek sulamayı 0,85 L'ye (5 mm) kadar ve debiyi 1–2 L/dk olarak varsayar. *Öneri:* debi ilk testte ölçülene kadar sınır 60 sn kalır; Python bir isteğin `target_pulses`'ını ölçülen debiyle 60 saniyeye sığacak şekilde sınırlar, daha büyük dozu sonraki karar dönemlerine böler. Debi ölçülünce sınırın korunup korunmayacağına ve README §4.3'ün güncellenmesine birlikte karar verilir.
 
 ## 5. Şu ana kadar yapılanlar (Hilal, 21 Kasım)
 
@@ -429,7 +429,7 @@ Sketch §4'teki adlarla ve alan sıralarıyla yazılır. Aşağıdaki maddeler d
 
 - [ ] Sensörlerin kart kenarları oje ile korunmuş olmalı ve sensörler iki yatakta aynı derinliklerde (5 ve 10 cm) durmalı.
 - [ ] ADC çözünürlüğü (ör. 0–4095) ve kalibrasyonda çıkan kuru/doygun ADC değerleri yazılım tarafına iletilir; `config/calibration.yaml`'a girer.
-- [ ] YF-S401'in litre başına darbe sayısı mezürle ölçülür; 240 mL gibi küçük dozlarda da doğru saydığı kontrol edilir.
+- [ ] YF-S401'in litre başına darbe sayısı mezürle ölçülür; 170 mL gibi küçük dozlarda da doğru saydığı kontrol edilir.
 - [ ] Tek ekim olduğu için sensör yeri, derinliği ve kablolama tam veri dönemi boyunca değiştirilmez; zorunlu değişiklik tarihiyle not edilir.
 
 ## 11. Notion'a girecek görevler
@@ -449,7 +449,7 @@ Görevler fazlara (§8) ve bağımlılığa göre sıralıdır; kimin hangi gör
 | 9 | Kalibrasyon modülü ve `calibration.yaml` | 1 | Yapılacak | Kalibrasyon değerleriyle ADC → % ve darbe → L testleri geçiyor |
 | 10 | Gece CSV dışa aktarımı ve `deploy.sh` | 1 | Yapılacak | `data/export/` altında günlük dosya oluşuyor; dağıtım tek komut |
 | 11 | Komutlar ve heartbeat (`control/`) | 2 | Yapılacak | `suiz_irrigate` dönüş kodları kaydediliyor; heartbeat 15 sn'de bir gidiyor |
-| 12 | Zamanlayıcı politikası (Yatak A) | 2 | Yapılacak | Günde iki istek, her biri ≈ 1 mm (240 mL) |
+| 12 | Zamanlayıcı politikası (Yatak A) | 2 | Yapılacak | Günde iki istek, her biri ≈ 1 mm (≈ 170 mL) |
 | 13 | Kural tabanlı politika (Yatak B) | 2 | Yapılacak | Eşik altında istek üretiyor; sensör şüpheliyse üretmiyor |
 | 14 | Karar kaydı, olay kaydı ve su bütçesi (mm) | 2 | Yapılacak | Her karar ve MCU sonucu gerekçesiyle kayıtlı; kalan bütçe doğru |
 | 15 | Kalite kontrolleri ve sağlık skoru | 2 | Yapılacak | Mock arızalarının hepsi yakalanıyor; testleri var |
