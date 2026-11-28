@@ -17,12 +17,12 @@ jobs:
         # The UNO Q Python version is not confirmed; cover both candidates.
         python-version: ["3.13", "3.14"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
-          cache-dependency-path: requirements-dev.txt
+          cache-dependency-path: requirements*.txt
       - name: Install dependencies
         run: python -m pip install -r requirements-dev.txt
       - name: Run tests
