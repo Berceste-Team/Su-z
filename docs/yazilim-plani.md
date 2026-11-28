@@ -110,6 +110,8 @@ Bu bölüm donanımcı ile yazılım ekibinin ortak referansıdır. **Sketch ve 
 
 **26 Kasım 2026, donanım incelemesi (PR #10):** §4.7'deki kararlar yazıldı (tek pompa, günlük tavan, yedek modda sulama yok); ADC çözünürlüğü, aralık dışı eşikleri, şamandıra filtresi, pompa çalışırken DHT ve nem kuralları ve açılış durumu eklendi (§4.1, §4.2, §4.3, §4.6). Doz süresi düzeltildi. Yedek kural kararı proje sitesine ve README §5, §8'e de işlendi.
 
+**28 Kasım 2026, donanım kararları (#11):** aralık dışı nem sensöründe ham ADC gönderilir, `-1` yalnızca okunamayan değer içindir (§4.1 madde 6, §4.2); `suiz_irrigation_result` yalnızca kabul edilen istekler için gönderilir, `"rejected"` değeri kalktı (§4.3); 60 sn sınırı kalır, büyük dozları Python böler (§4.7 madde 5).
+
 ### 4.1 Genel kurallar
 
 1. Tüm Bridge fonksiyon adları `suiz_` ile başlar.
@@ -117,7 +119,7 @@ Bu bölüm donanımcı ile yazılım ekibinin ortak referansıdır. **Sketch ve 
 3. Bir Bridge mesajı en fazla 256 bayt olabilir; bu yüzden her yatak ayrı mesajla gönderilir ([mischianti.org](https://mischianti.org/arduino-uno-q-bridge-how-python-and-the-stm32-sketch-talk-call-notify-provide/)).
 4. **MCU ham değer gönderir** (ADC sayısı, akış darbesi). Yüzde nem ve litre Python'da kalibrasyon dosyasıyla hesaplanır; kalibrasyon değişince sketch yeniden yüklenmez.
 5. **Zaman damgasını Python atar** (UTC). MCU yalnızca `up_ms` (açılıştan beri milisaniye) gönderir; sıra ve kayıp mesaj tespiti `seq` ve `up_ms` ile yapılır.
-6. Okunamayan sayısal değer `-1` olarak gönderilir ve ilgili durum alanı `1` olur. Python bunu `None` olarak kaydeder.
+6. Okunamayan sayısal değer `-1` olarak gönderilir ve ilgili durum alanı `1` olur. Python bunu `None` olarak kaydeder. Değer okunabildiği hâlde aralık dışındaysa (nem sensörleri, §4.2) durum alanı yine `1` olur ama `-1` yerine **ham değer** gönderilir.
 7. Örnekleme süresi sketch'te tek bir sabittir: `SAMPLE_PERIOD_S = 60`. Sulamadan sonraki 15 dakika `30` saniyeye iner. Değiştirmek sözleşme değişikliği sayılmaz.
 8. **Açılış:** sketch `setup()`'ın ilk satırlarında pompa pinlerini (D10, D11) `OUTPUT` ve `LOW` yapar; pompalar kapalı başlar.
 9. **Döngü beklemez:** sketch'in ana döngüsünde uzun bekleten kod (`delay()` gibi) bulunmaz; süreler `millis()` ile ölçülür. Akış darbeleri kesmeyle sayılamazsa yedek yöntem döngüde yaklaşık 1 ms'de bir yoklamadır (§4.7 madde 4) ve bu yalnızca döngü beklemezse çalışır.
@@ -150,7 +152,7 @@ Bu bölüm donanımcı ile yazılım ekibinin ortak referansıdır. **Sketch ve 
 | 2 | `bed` | str | `"A"` veya `"B"` |
 | 3 | `seq` | int | Yatak başına artan sayı (açılışta 0) |
 | 4 | `up_ms` | int | MCU açılışından beri ms |
-| 5 | `soil5_adc` | int | 5 cm sensör, 9 okumanın medyanı, 12 bit (0–4095; sketch `analogReadResolution(12)` çağırır); `soil5_st = 1` ise `-1` |
+| 5 | `soil5_adc` | int | 5 cm sensör, 9 okumanın medyanı, 12 bit (0–4095; sketch `analogReadResolution(12)` çağırır). Aralık dışındaysa ham değer, okunamıyorsa `-1` |
 | 6 | `soil10_adc` | int | 10 cm sensör, aynı kural |
 | 7 | `soil5_st` | int | 0 normal, 1 aralık dışı (kopuk ya da kısa devre): medyan ADC < 50 ya da > 4000. Eşikler sketch'te sabittir |
 | 8 | `soil10_st` | int | 10 cm için aynı kod |
@@ -158,14 +160,14 @@ Bu bölüm donanımcı ile yazılım ekibinin ortak referansıdır. **Sketch ve 
 | 10 | `tank_ok` | int | Şamandıra: 1 su var, 0 su yok. Yalnızca 2 saniye boyunca aynı kalırsa değişir (pompa suyu çalkalarken gereksiz `TANK_LOW` olmasın diye). Kontak su varken kapalıdır; tel koparsa "su yok" okunur |
 | 11 | `pump_on` | int | 1 pompa şu an çalışıyor, 0 kapalı |
 
-**Aralık dışı ve kopuk sensör:** MCU aralık dışını yakaladığında ADC yerine `-1` gönderir (§4.1 madde 6; `contract.py` `-1` ile `st = 1`'in birlikte gelmesini bekler). Kopan bir sensör kablosunda analog giriş boşta kalıp aralık içinde rastgele değerler okuyabilir; bunu MCU her zaman yakalayamaz, Python kalite katmanı (`spike`, `freeze`) yakalar.
+**Aralık dışı ve kopuk sensör (28 Kasım 2026 kararı, #11):** MCU aralık dışını (ADC < 50 ya da > 4000) yakaladığında `st = 1` ile **ham ADC değerini** gönderir; `-1` yalnızca değer gerçekten okunamadığında kullanılır. Gerekçe: kopuk kablo ya da GND kısası (≈ 0) ile 3,3 V kısası (≈ 4095) kayıtta birbirinden ayrılır ve sketch'te özel durum gerekmez. Python `st = 1` olan değeri nem hesabına ve karara almaz. `st = 0` ise ADC 50–4000 aralığındadır (`contract.py` karşılığı #12). Kopan bir sensör kablosunda analog giriş boşta kalıp aralık içinde rastgele değerler okuyabilir; bunu MCU her zaman yakalayamaz, Python kalite katmanı (`spike`, `freeze`) yakalar.
 
 ### 4.3 MCU → Python: `suiz_ambient`, `suiz_irrigation_result`, `suiz_safety`
 
 | Mesaj | Ne zaman | Alanlar (sırayla) |
 | --- | --- | --- |
 | `suiz_ambient` | Her periyotta bir kez (DHT22 iki yatağa ortak) | `v`, `seq`, `up_ms`, `air_temp_c` (float), `air_rh_pct` (float), `dht_st` (0 normal, 1 okunamadı). `dht_st = 1` ise `air_temp_c` ve `air_rh_pct` **ikisi de** `-1` gönderilir; böylece gerçek −1 °C ile "okunamadı" karışmaz. Pompa çalışırken DHT22 okunmaz (kütüphane okuma sırasında kesmeleri birkaç ms kapatır, akış darbesi kaçabilir); o periyodun okuması pompa durunca yapılıp gönderilir |
-| `suiz_irrigation_result` | Her sulama isteği bittiğinde ya da reddedildiğinde | `v`, `req_id` (int), `bed`, `result` (`"done"`, `"rejected"`, `"aborted"`), `reason` (kod, §4.5), `run_ms` (int), `pulses` (bu sulamadaki darbe) |
+| `suiz_irrigation_result` | Kabul edilen (`"OK"` dönülen) her sulama bittiğinde, tam olarak bir kez. Reddedilen istek için gönderilmez; ret, `suiz_irrigate`'in anında döndürdüğü koddur (28 Kasım 2026 kararı, #11) | `v`, `req_id` (int), `bed`, `result` (`"done"` ya da `"aborted"`), `reason` (kod, §4.5), `run_ms` (int), `pulses` (bu sulamadaki darbe) |
 | `suiz_safety` | Güvenlik olayı anında | `v`, `bed` (`"A"`, `"B"` ya da genel olaylar için `"-"`), `code` (§4.5), `up_ms` |
 
 ### 4.4 Python → MCU
@@ -250,7 +252,7 @@ answer = Bridge.call("suiz_irrigate", 1, req_id, "B", target_pulses, 60)
 
 ### 4.7 Donanım tarafının kararını bekleyenler
 
-⏳ işaretli maddeler sketch'i yazan donanım tarafının kararını bekler. Her maddede yazılım tarafının önerisi vardır; uygunsa öneri kabul edilir, değilse karar buraya yazılır. Karar verilince madde "Karar:" satırıyla kapatılır ve §4.4–4.5'teki ⏳ işareti kaldırılır. Sözleşme donanım tarafınca onaylanana kadar sürüm `v=1` kalır.
+⏳ işaretli maddeler sketch'i yazan donanım tarafının kararını bekler. Her maddede yazılım tarafının önerisi vardır; uygunsa öneri kabul edilir, değilse karar buraya yazılır. Karar verilince madde "Karar:" satırıyla kapatılır ve maddedeki ⏳ işareti kaldırılır. Sözleşme donanım tarafınca onaylanana kadar sürüm `v=1` kalır.
 
 1. **İki pompa aynı anda çalışabilir mi? (`BUSY`)** İki pompa ve akış sensörleri aynı 5 V 2 A adaptörden beslenir; aynı anda çalışmaları gerilim düşüşüne ve nem okumalarında bozulmaya yol açabilir.
    **Karar (26 Kasım 2026, donanım):** aynı anda yalnızca bir pompa çalışır; bir pompa çalışırken iki yataktan gelen her istek `BUSY` ile reddedilir. `BUSY` reddi "tekrar deneme yok" kuralının istisnasıdır (§4.4 madde 4).
@@ -260,7 +262,8 @@ answer = Bridge.call("suiz_irrigate", 1, req_id, "B", target_pulses, 60)
    **Karar (26 Kasım 2026, donanım):** heartbeat kaybında güvenli bekleme: pompa hiç çalışmaz, ilk heartbeat'te normal moda dönülür. Gerekçe: Python birkaç dakikada yeniden başlar; olası bir yedek sulama ise kaydı ve bütçeyi karıştırır. Proje sitesi ve README §5, §8 bu karara göre güncellendi.
 4. ⏳ **Akış darbelerinin kesmeyle sayılması.** Kesme pinlerinin UNO Q çekirdeğinde çalıştığı henüz doğrulanmadı (proje sitesi, "Henüz doğrulanmadı").
    **Karar (26 Kasım 2026, donanım): test sonrası.** `attachInterrupt` D2/D3'te ilk güç verme haftasında (en geç 7 Aralık) denenir. Çalışmazsa yedek yöntem: ana döngüde yaklaşık 1 ms'de bir pini yoklayıp kenar saymak (§4.1 madde 9). `target_pulses` iki durumda da aynı kalır. Test sonucu buraya yazılınca ⏳ kaldırılır.
-5. ⏳ **60 sn sınırı ve debi.** Tahmini debi dakikada 0,5–1 L ise 60 saniyelik sınır tek sulamayı yaklaşık 0,5–1 L ile (≈ 3–6 mm) kısıtlar; README §4.3 ise tek sulamayı 0,85 L'ye (5 mm) kadar ve debiyi 1–2 L/dk olarak varsayar. *Öneri:* debi ilk testte ölçülene kadar sınır 60 sn kalır; Python bir isteğin `target_pulses`'ını ölçülen debiyle 60 saniyeye sığacak şekilde sınırlar, daha büyük dozu sonraki karar dönemlerine böler. Debi ölçülünce sınırın korunup korunmayacağına ve README §4.3'ün güncellenmesine birlikte karar verilir.
+5. **60 sn sınırı ve debi.** Tahmini debi dakikada 0,5–1 L ise 60 saniyelik sınır tek sulamayı yaklaşık 0,5–1 L ile (≈ 3–6 mm) kısıtlar; README §4.3 ise tek sulamayı 0,85 L'ye (5 mm) kadar ve debiyi 1–2 L/dk olarak varsayar.
+   **Karar (28 Kasım 2026, donanım, #11):** MCU'daki 60 sn sabit sınırı değişmez. Python büyük bir dozu, ölçülen debiyle yaklaşık 50 saniyeye sığan parçalara böler; parçalar arasında en az 20 dk (`MIN_INTERVAL`) bekler ve parçaları tek karar olarak kaydeder. Parça büyüklüğü debi ölçülünce (en geç 7 Aralık) kesinleşir. Gerekçe: ≈ 170 mL'lik zamanlayıcı dozu (≈ 1 mm, ≈ 0,17 m² yatak) 10–20 sn sürer, sınırın altındadır; sorun yalnızca büyük Suİz dozlarında çıkar. README §4.3'ün buna göre eşitlenmesi #13'te.
 
 ## 5. Şu ana kadar yapılanlar (Hilal, 21 Kasım)
 
