@@ -70,16 +70,30 @@ class SQLiteMeasurementStore:
                 raise ValueError("measurement identity already exists with different sensor values")
             return False
 
-    def read(self, *, bed_id: str | None = None) -> list[Measurement]:
-        """Read measurements in UTC timestamp order, optionally for one bed."""
+    def read(
+        self, *, bed_id: str | None = None, is_synthetic: bool | None = None
+    ) -> list[Measurement]:
+        """Read in UTC timestamp order. Use is_synthetic=False for real data only.
+
+        Omitting is_synthetic, or passing None, includes both real and mock data.
+        """
+        if is_synthetic is not None and type(is_synthetic) is not bool:
+            raise ValueError("is_synthetic must be a boolean or None")
+
         query = """
             SELECT bed_id, source, timestamp_utc, is_synthetic, sensors_json
             FROM measurements
         """
-        parameters = ()
+        predicates = []
+        parameters: list[str | int] = []
         if bed_id is not None:
-            query += " WHERE bed_id = ?"
-            parameters = (bed_id,)
+            predicates.append("bed_id = ?")
+            parameters.append(bed_id)
+        if is_synthetic is not None:
+            predicates.append("is_synthetic = ?")
+            parameters.append(int(is_synthetic))
+        if predicates:
+            query += " WHERE " + " AND ".join(predicates)
         query += " ORDER BY timestamp_utc, bed_id, source, is_synthetic"
 
         with closing(self._connect()) as connection:

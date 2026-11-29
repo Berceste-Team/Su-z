@@ -126,3 +126,23 @@ def test_invalid_sensor_values_are_rejected(value, measurement):
 def test_invalid_metadata_is_rejected(changes, message, measurement):
     with pytest.raises(ValueError, match=message):
         replace(measurement, **changes)
+
+
+def test_read_filters_provenance_and_combines_with_bed_filter(store, measurement):
+    real = replace(measurement, is_synthetic=False)
+    real_other_bed = replace(real, bed_id="B", timestamp=START + timedelta(seconds=1))
+    for record in (real_other_bed, measurement, real):
+        store.save(record)
+
+    assert store.read(is_synthetic=False) == [real, real_other_bed]
+    assert store.read(is_synthetic=True) == [measurement]
+    assert store.read(bed_id="B", is_synthetic=False) == [real_other_bed]
+    assert store.read(bed_id="B", is_synthetic=True) == []
+    assert store.read(is_synthetic=None) == [real, measurement, real_other_bed]
+    assert store.read() == [real, measurement, real_other_bed]
+
+
+@pytest.mark.parametrize("flag", [0, 1, "true", []])
+def test_read_rejects_non_boolean_filter(store, flag):
+    with pytest.raises(ValueError, match="is_synthetic"):
+        store.read(is_synthetic=flag)

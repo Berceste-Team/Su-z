@@ -2,7 +2,8 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from app.ingest.mock_adapter import mock_to_measurement
+from app.ingest.contract import SUIZ_READING
+from app.ingest.mock_adapter import mock_to_measurement, v1_to_measurement
 from app.storage.sqlite import SQLiteMeasurementStore
 from simulation.mock_sensors import Fault, generate_records
 
@@ -101,3 +102,90 @@ def test_adapter_rejects_incompatible_records(changes, message):
     record = next(generate_records(start=START, samples=1, seed=42))
     with pytest.raises(ValueError, match=message):
         mock_to_measurement({**record, **changes})
+
+
+def v1_reading():
+    return {
+        "name": SUIZ_READING,
+        "timestamp": START.isoformat(),
+        "is_synthetic": True,
+        "args": (1, "A", 0, 0, 2000, 2100, 0, 0, 0, 1, 0),
+    }
+
+
+@pytest.mark.parametrize("field", ["schema", "bed_id", "timestamp", "is_synthetic", "soil"])
+def test_legacy_adapter_rejects_missing_required_fields(field):
+    record = next(generate_records(start=START, samples=1, seed=42))
+    del record[field]
+    with pytest.raises(ValueError):
+        mock_to_measurement(record)
+
+
+@pytest.mark.parametrize("changes", [
+    {"schema": 1},
+    {"bed_id": 12},
+    {"timestamp": 12},
+    {"timestamp": "invalid"},
+    {"is_synthetic": 1},
+    {"soil": None},
+    {"soil": {}},
+    {"soil": "not a probe list"},
+    {"soil": [None]},
+    {"soil": [{"raw_adc": 12}]},
+    {"soil": [{"depth_cm": "5"}]},
+    {"soil": [{"depth_cm": 5, "raw_adc": []}]},
+    {"soil": [{"depth_cm": 5, "raw_adc": 2.5}]},
+    {"air_temperature_c": []},
+])
+def test_legacy_adapter_rejects_invalid_field_types(changes):
+    record = next(generate_records(start=START, samples=1, seed=42))
+    with pytest.raises(ValueError):
+        mock_to_measurement({**record, **changes})
+
+
+@pytest.mark.parametrize("field", ["name", "args", "timestamp", "is_synthetic"])
+def test_v1_adapter_rejects_missing_required_fields(field):
+    message = v1_reading()
+    del message[field]
+    with pytest.raises(ValueError):
+        v1_to_measurement(message, source="mock")
+
+
+@pytest.mark.parametrize("changes", [
+    {"name": 1},
+    {"args": {}},
+    {"timestamp": 12},
+    {"timestamp": "invalid"},
+    {"is_synthetic": 1},
+])
+def test_v1_adapter_rejects_invalid_field_types(changes):
+    with pytest.raises(ValueError):
+        v1_to_measurement({**v1_reading(), **changes}, source="mock")
+
+
+def test_adapters_reject_non_mapping_input():
+    with pytest.raises(ValueError):
+        mock_to_measurement([])
+    with pytest.raises(ValueError):
+        v1_to_measurement([], source="mock")
+
+
+@pytest.mark.parametrize(("adc5", "adc10", "st5", "st10", "raw5", "raw10", "usable5", "usable10"), [
+    (0, 4095, 1, 1, 0, 4095, None, None),
+    (-1, 2100, 1, 0, None, 2100, None, 2100),
+])
+def test_v1_adc_and_status_round_trip_without_exposing_faults_as_usable(
+    store, adc5, adc10, st5, st10, raw5, raw10, usable5, usable10
+):
+    message = v1_reading()
+    args = message["args"]
+    message["args"] = (*args[:4], adc5, adc10, st5, st10, *args[8:])
+    assert store.save(v1_to_measurement(message, source="mock"))
+
+    saved, = store.read(bed_id="A")
+    assert saved.sensors["soil_5cm_raw_adc"] == raw5
+    assert saved.sensors["soil_10cm_raw_adc"] == raw10
+    assert saved.sensors["soil_5cm_st"] == st5
+    assert saved.sensors["soil_10cm_st"] == st10
+    assert saved.sensors["soil_5cm_adc"] == usable5
+    assert saved.sensors["soil_10cm_adc"] == usable10
