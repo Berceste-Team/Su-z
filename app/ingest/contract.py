@@ -13,6 +13,9 @@ VERSION = 1
 UNREADABLE = -1
 NORMAL = 0
 READ_ERROR = 1
+ADC_MAX = 4095
+ADC_NORMAL_MIN = 50
+ADC_NORMAL_MAX = 4000
 
 SUIZ_READING = "suiz_reading"
 SUIZ_AMBIENT = "suiz_ambient"
@@ -96,10 +99,13 @@ def validate_message(name: str, args: Sequence) -> Reading | Ambient:
             ("soil10_adc", reading.soil10_adc, "soil10_st", reading.soil10_st),
         ):
             _require_binary(status_field, status)
-            if type(adc) is not int or adc < UNREADABLE:
-                raise ValueError(f"{adc_field} must be a nonnegative ADC count or -1")
-            if (adc == UNREADABLE) != (status == READ_ERROR):
-                raise ValueError(f"{adc_field} and {status_field} disagree")
+            if type(adc) is not int or not UNREADABLE <= adc <= ADC_MAX:
+                raise ValueError(f"{adc_field} must be a 12-bit ADC count or -1")
+            if status == NORMAL and not ADC_NORMAL_MIN <= adc <= ADC_NORMAL_MAX:
+                raise ValueError(
+                    f"{adc_field} and {status_field} disagree: "
+                    f"normal ADC must be between {ADC_NORMAL_MIN} and {ADC_NORMAL_MAX}"
+                )
         return reading
 
     ambient = Ambient(*args)
@@ -109,10 +115,9 @@ def validate_message(name: str, args: Sequence) -> Reading | Ambient:
     for field, value in (("air_temp_c", ambient.air_temp_c), ("air_rh_pct", ambient.air_rh_pct)):
         if type(value) not in (int, float) or not -float_info.max <= value <= float_info.max:
             raise ValueError(f"{field} must be a finite number")
-    if ambient.dht_st == READ_ERROR and UNREADABLE not in (ambient.air_temp_c, ambient.air_rh_pct):
-        raise ValueError("dht_st indicates an error without an unreadable value")
-    if not 0 <= ambient.air_rh_pct <= 100 and not (
-        ambient.dht_st == READ_ERROR and ambient.air_rh_pct == UNREADABLE
-    ):
-        raise ValueError("air_rh_pct must be between 0 and 100 or unreadable")
+    if ambient.dht_st == READ_ERROR:
+        if (ambient.air_temp_c, ambient.air_rh_pct) != (UNREADABLE, UNREADABLE):
+            raise ValueError("dht_st=1 requires both air_temp_c and air_rh_pct to be -1")
+    elif not 0 <= ambient.air_rh_pct <= 100:
+        raise ValueError("air_rh_pct must be between 0 and 100")
     return ambient

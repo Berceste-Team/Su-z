@@ -6,6 +6,7 @@ import pytest
 from app.ingest.contract import MESSAGE_FIELDS, SUIZ_AMBIENT, SUIZ_READING, validate_message
 from app.ingest.mock_adapter import v1_to_measurement
 from app.storage.sqlite import SQLiteMeasurementStore
+from simulation import mock_sensors
 from simulation.mock_sensors import Fault, Irrigation, generate_messages
 
 
@@ -46,7 +47,7 @@ def test_irrigate_sends_target_pulses_not_volume():
     (4, -2, "soil5_adc"),
     (4, -1, "disagree"),
     (5, 2.5, "soil10_adc"),
-    (6, 1, "disagree"),
+    (6, -1, "soil5_st"),
     (7, 2, "soil10_st"),
     (8, -1, "flow_pulses"),
     (9, True, "tank_ok"),
@@ -71,6 +72,59 @@ def test_ambient_rejects_invalid_fields(index, value, error):
     args[index] = value
     with pytest.raises(ValueError, match=error):
         validate_message(SUIZ_AMBIENT, args)
+
+
+@pytest.mark.parametrize(("adc5", "adc10", "status5", "status10"), [
+    (50, 4000, 0, 0),
+    (4000, 50, 0, 0),
+    (-1, 50, 1, 0),
+    (4000, -1, 0, 1),
+    (-1, -1, 1, 1),
+    (0, 4095, 1, 1),
+    (4095, 0, 1, 1),
+    (49, 4001, 1, 1),
+    (2000, 2100, 1, 1),
+])
+def test_reading_accepts_adc_boundaries_and_error_sentinels(adc5, adc10, status5, status10):
+    args = (*READING[:4], adc5, adc10, status5, status10, *READING[8:])
+    assert validate_message(SUIZ_READING, args) == args
+
+
+@pytest.mark.parametrize(("adc_index", "status_index", "field"), [
+    (4, 6, "soil5_adc"),
+    (5, 7, "soil10_adc"),
+])
+@pytest.mark.parametrize(("adc", "status"), [
+    (49, 0),
+    (4001, 0),
+    (4096, 0),
+    (-1, 0),
+    (-2, 1),
+    (4096, 1),
+])
+def test_reading_rejects_invalid_adc_status_pairs(adc_index, status_index, field, adc, status):
+    args = list(READING)
+    args[adc_index] = adc
+    args[status_index] = status
+    with pytest.raises(ValueError, match=field):
+        validate_message(SUIZ_READING, args)
+
+
+@pytest.mark.parametrize(("temperature", "humidity"), [
+    (-1.0, 51.0),
+    (20.0, -1.0),
+    (20.0, 51.0),
+])
+def test_ambient_error_rejects_incomplete_sentinel_pair(temperature, humidity):
+    args = (*AMBIENT[:3], temperature, humidity, 1)
+    with pytest.raises(ValueError, match="dht_st"):
+        validate_message(SUIZ_AMBIENT, args)
+
+
+@pytest.mark.parametrize(("humidity", "status"), [(-1.0, 1), (51.0, 0)])
+def test_ambient_distinguishes_error_from_minus_one_celsius(humidity, status):
+    args = (*AMBIENT[:3], -1.0, humidity, status)
+    assert validate_message(SUIZ_AMBIENT, args) == args
 
 
 def test_invalid_message_names_and_argument_counts():
@@ -120,6 +174,19 @@ def test_v1_keeps_spike_and_freeze_as_raw_behavior():
     assert faulty[3]["args"].soil10_adc == faulty[5]["args"].soil10_adc == baseline[1]["args"].soil10_adc
     assert faulty[3]["args"].soil5_st == faulty[3]["args"].soil10_st == 0
     assert faulty[7] == baseline[7]
+
+
+def test_v1_out_of_range_spike_keeps_raw_adc_with_error_status(monkeypatch):
+    # Raise the simulated dry endpoint so a spike crosses the v1 normal range.
+    monkeypatch.setattr(mock_sensors, "DRY_ADC", 6300)
+    messages = stream(beds=("A",), faults=[Fault("A", 5, "spike", 1)])
+    reading = messages[3]["args"]
+
+    assert 4000 < reading.soil5_adc <= 4095
+    assert reading.soil5_st == 1
+    assert reading.soil10_st == 0
+    assert messages[5]["args"].soil5_st == 0
+    assert validate_message(SUIZ_READING, reading) == reading
 
 
 def test_irrigation_still_reaches_shallow_probe_first_in_v1():
