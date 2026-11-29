@@ -102,7 +102,7 @@ Ara toplam 1.500 TL'nin üstünde olduğu için kargo ücretsizdir.
 | Kova (su kabı), 12 L, kapaklı ve ışık geçirmeyen | 2 | — | 17 Kasım 2026: 20 L bidon yerine kova seçildi (geniş ağız; pompa ve şamandıra yerleşimi kolay). 28 Kasım 2026: alındı, hacim tam 12 L. Şamandıra iç duvara sarkıtılan şeride takılır; delik açılmaz (bkz. §6.1) |
 | Hortum 4/6 mm + T-parça + çekvalf | ~5 m + birkaç adet | Akvaryumcu | YF-S401 girişi ve damlatıcı hattı. Çekvalf pompa durunca hortumdaki suyun geri kaçmasını önler. Redüksiyon gerekmedi (17 Kasım 2026: 4×6 mm hortum pompaya doğrudan uyuyor). 12 Kasım 2026: 2 × 3 m silikon 4×6 mm hortum, T-parça ve çekvalf alındı |
 | Damlatıcı veya kılcal boru | 2 set | Akvaryumcu / ziraat bayi | |
-| Perlitli toprak | 50 L, tek parti | Fidancı / ziraat bayi | 28 Kasım 2026: 50 L seçildi; çöktükten sonra iki kasada ≈ 13 cm (15 cm için ≈ 60 L gerekirdi). İki yatak aynı karışımla doldurulur, bkz. §7. Alınacak |
+| Perlitli toprak | 60 L, tek parti | Fidancı / ziraat bayi | 28 Kasım 2026: 60 L seçildi; çöktükten sonra iki kasada ≈ 15 cm (47 × 36 cm, 30 L kasa başına; 50 L ile ≈ 13 cm kalıyordu). İki yatak aynı karışımla doldurulur, bkz. §7. Alınacak |
 | Roka tohumu | Tek ekime yetecek kadar (yedek ekim olmadığı için fazla ekilip seyreltilir) | Trendyol | 23 Kasım 2026: alındı (83 TL). Turp seçeneği düştü |
 | Şeffaf kapaklı termoplastik buat (280 × 210 × 74 mm) | 1 | Trendyol (12 Kasım 2026'da sipariş edildi) | Elektronik kutusu. İlk plandaki kapaklı saklama kabının yerine alındı |
 | Şeffaf sera örtüsü (PE) | 1 | Hırdavat / ziraat bayi | Yağmur koruması, bkz. §8. 17 Kasım 2026: mini sera yerine şeffaf örtü seçildi. Alınacak |

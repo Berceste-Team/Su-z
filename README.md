@@ -142,7 +142,7 @@ Kök bölgesindeki su dengesi birim alan başına belirlenir. Bu yüzden 0,17 m�
 | Özellik | Değer |
 | :--- | :--- |
 | **Yatak sayısı** | 2 (Yatak A: kontrol, Yatak B: Suİz). Bütçe ve zaman elverirse 3. yatak: Yatak C (kısıtlı bütçe) |
-| **Kasa boyutu** | İç ölçü yaklaşık 47 × 36 cm, derinlik 25 cm, toprak derinliği ≈ 15 cm (28 Kasım 2026'da alındı; ilk plan 60 × 40 cm, 0,24 m² idi) |
+| **Kasa boyutu** | İç ölçü yaklaşık 47 × 36 cm, derinlik 25 cm, toprak derinliği ≈ 15 cm (60 L toprakla; kasalar 28 Kasım 2026'da alındı; ilk plan 60 × 40 cm, 0,24 m² idi) |
 | **Bitki** | Roka (*Eruca vesicaria*): tohumdan hasada 3–4 hafta süren hızlı döngülü model bitki. İki yatakta aynı ekim yoğunluğu |
 | **Sulama hattı** | Yatak başına bir gözenekli / damlatıcılı sulama hattı, ayrı pompa ve ayrı depo |
 | **Depo** | Yatak başına bir 12 L kova (kapaklı, ışık geçirmeyen; bütçe hesabı ve kuru çalışma testleri için) |
@@ -284,7 +284,7 @@ Aşağıdaki liste, iki yataklı çekirdek prototip içindir. Elektronik kalemle
 | **5 V 2 A DC adaptör** | 1 | Pompa ve akış sensörü hattı. UNO Q, USB-C şarj aletinden ayrı beslenir |
 | **1000 µF 16 V elektrolitik kondansatör** | 2 | 5 V pompa hattında, MOSFET kartlarının yanında; pompa açılışındaki gerilim düşüşünün analog nem okumalarını bozmasını önler |
 | **Kova, 12 L** (ışık geçirmeyen, kapaklı, litre işaretli) | 2 | Bütçeli su kaynağı |
-| **Bitki yatağı kasası** (alınan: iç ölçü ≈ 47 × 36 cm, derinlik 25 cm, drenaj delikli), toprak, tohum | 2 | Test yatakları |
+| **Bitki yatağı kasası** (alınan: iç ölçü ≈ 47 × 36 cm, derinlik 25 cm, drenaj delikli), toprak (60 L perlitli), tohum | 2 | Test yatakları |
 | **Sulama hattı** (4×6 mm silikon hortum, çekvalf, T-parça, delikli hortum) | 2 set | Kontrollü su uygulaması |
 | Breadboard, pertinaks, klemens, jumper ve montaj kablosu, makaron, gerilim bölücü dirençler | — | Deneme, kalıcı kurulum ve bağlantı |
 | Şeffaf kapaklı termoplastik buat (280 × 210 × 74 mm) | 1 | Elektronik kutusu (ilk plandaki saklama kabının yerine) |
