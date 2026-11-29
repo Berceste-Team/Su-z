@@ -256,12 +256,13 @@ footer p{max-width:80ch}
       <tbody>
         <tr><td>Kova boşalır</td><td>Şamandıra düşük seviyeyi bildirir, pompa çalıştırılmaz</td></tr>
         <tr><td>Pompa çalışır ama su akmaz</td><td>3 saniye içinde akış darbesi gelmezse pompa durur; iki başarısız denemede kilit</td></tr>
-        <tr><td>Aşırı sulama</td><td>Tek sulamada üst sınır, sulamalar arasında en az 20 dakika</td></tr>
+        <tr><td>Aşırı sulama</td><td>MCU her pompa çalışmasını en çok 60 saniye ile sınırlar ve aynı yatakta sulamalar arasında en az 20 dakika bekler. Yatak başına son 24 saatin kayan penceresinde geçici tavan <strong>9000 akış darbesi</strong>. Bu tavanı aşacak istek reddedilir.</td></tr>
         <tr><td>Linux tarafı donar</td><td>60 saniye sinyal gelmezse pompa kapanır; Linux yeniden haber verene kadar sulama yapılmaz</td></tr>
         <tr><td>Elektrik gidip gelir</td><td>Pompa kapalı başlar; bütçe durumu kayıttan geri yüklenir</td></tr>
         <tr><td>Sensör saçmalar</td><td>Veri karara alınmaz, sistem güvenli beklemeye geçer</td></tr>
       </tbody>
     </table></div>
+    <p style="margin-top:16px">Python, su bütçesini mm cinsinden ayrı bir 72 saatlik kayan pencerede izler. Büyük dozları ölçülen debiye göre yaklaşık 50 saniyeye sığan parçalara böler, parçalar arasında aynı yatakta en az 20 dakika bekler ve hepsini tek karar olarak kaydeder. Gerçek pompa debisi ve litre başına darbe sayısı ilk donanım testinde ölçülecek. Ayrıntılar <a href="https://github.com/Berceste-Team/Su-z/blob/main/docs/yazilim-plani.md#47-donanım-tarafının-kararını-bekleyenler">yazılım planı §4.7</a> bölümünde.</p>
   </div>
 </section>
 

@@ -161,7 +161,9 @@ Prototipte bütçe **A/B tam veri döneminin (E5) 20 günü** için tanımlanır
 | %20 kısıtlı | 34 mm | 5,8 L | ≈ 1,7 mm/gün |
 | %40 kısıtlı | 25 mm | 4,2 L | ≈ 1,3 mm/gün |
 
-Tek bir sulama olayı yaklaşık 0,2–0,85 L (≈ 1,25–5 mm) hacmindedir; 1–2 L/dk debili bir mini pompa ile yaklaşık 6–50 saniyelik bir çalışmaya karşılık gelir. Kontrol yatağının (Yatak A) zamanlayıcı dozu (günde iki kez yaklaşık 1 mm), bitkiyi strese sokmayacak şekilde **normal bütçeye yakın** ayarlanır (adil bir kontrol, "kasıtlı kötü" bir baz çizgisi değildir). Suİz ise sabit takvime değil, gerçek tüketime göre daha seyrek ve daha büyük dozlarla sulama yapabilir.
+Yaklaşık 0,17 m²'lik yatakta 1 mm su yaklaşık 170 mL'dir. Kurulu hortum ve akış sensörüyle pompa debisi tahminen 0,5–1 L/dk olduğundan bu zamanlayıcı dozu yaklaşık 10–20 saniye sürer. Gerçek süre debi ölçülünce belli olur. Yatak A'nın günde iki kez uygulanan yaklaşık 1 mm'lik dozu, bitkiyi strese sokmayacak şekilde **normal bütçeye yakın** ayarlanır.
+
+Suİz, gerçek tüketime göre daha seyrek ve daha büyük dozlarla sulama yapabilir. MCU her pompa çalışmasını en çok 60 saniye ile sınırlar. Python büyük dozları, ölçülen debiye göre yaklaşık 50 saniyeye sığacak parçalara böler. Aynı yatakta parçalar arasında en az 20 dakika bekler ve parçaları tek karar olarak kaydeder. Parça büyüklüğü debi ölçülünce kesinleşir. [Yazılım planı §4.7](docs/yazilim-plani.md#47-donanım-tarafının-kararını-bekleyenler)
 
 ### 4.4 Deney grupları
 
@@ -299,7 +301,7 @@ Aşağıdaki liste, iki yataklı çekirdek prototip içindir. Elektronik kalemle
 - Pompa motor yükü için flyback diyot (kartın + ve LOAD klemensleri arasında, çizgili ucu +'da) ve ayrı besleme hattı kullanılır; iki beslemenin GND'si birleştirilir (akış darbesinin okunabilmesi için şart).
 - UNO Q'nun MCU tarafı 3,3 V mantıktadır ve A0–A5 girişlerine 3,3 V üstü uygulanmaz. Robotistan'da seviye dönüştürücü bulunmadığından 5 V çıkışlı akış darbe sinyallerine dirençli gerilim bölücü (10k/20k) konur. Kapasitif sensörlerin çıkışı 0–3 V olduğundan bölücü gerekmez.
 - Kapasitif sensörler her yatak toprağı için **iki noktalı kalibrasyon** (kuru/doygun) ve gravimetrik kontrol ile kalibre edilir. Kart kenarları ve elektroniği nemden korunur.
-- YF-S401'in ölçüm aralığı (0,3–6 L/dk) pompa debisini kapsar. Litre başına darbe sayısı satıcıya göre değiştiğinden mezürle kalibre edilir ve E3 deneyinde doğrulanır.
+- Kurulu hattın gerçek pompa debisinin YF-S401'in belirtilen 0,3–6 L/dk ölçüm aralığına girip girmediği henüz doğrulanmadı. İlk donanım testinde debi ölçülecek ve litre başına darbe sayısı mezürle kalibre edilecek. Akış doğruluğu E3 deneyinde kontrol edilecek.
 - **Hacim doğrulamasında akış sensörü birincildir.** Depo hacmi akıştan hesaplanır, her dolumda kova işaretleriyle elle sıfırlanır; alt sınır kilidi şamandıradadır.
 - Prototip balkonda (Adana) çalışır. Yağmur ölçülmeyen bir su girdisi olduğundan yataklar ve depolar yağmurdan korunur (saçak, şeffaf örtü veya mini sera; seçilen: iki kasanın üstüne gerilen yarı saydam sera naylonu); elektronik kutusu (şeffaf kapaklı buat) yağmur ve doğrudan güneş almayan yere konur.
 
@@ -472,7 +474,8 @@ Tasarımın amacı yalnızca doğru karar üretmek değil, **yanlış kararları
 | Pompa çalışır ama su akmaz | Açılıştan sonra 3 sn içinde akış darbesi yoksa pompa durdurulur; art arda 2 başarısız denemede kilit | MCU |
 | Hortum kaçağı / tıkanıklık | Verilen hacim / hedef hacim oranı 0,8–1,2 dışında ise uyarı; sulama sonrası toprak tepkisi yoksa uyarı | MCU + MPU |
 | Depo boşalır | Şamandıra ile **donanımsal** kilit + yazılım eşiği (%10) | MCU (donanım) |
-| Aşırı sulama | Tek olay ≤ 60 sn, olaylar arası ≥ 20 dk, 72 saatlik bütçe penceresi | MCU |
+| Aşırı sulama | MCU, her pompa çalışmasında istenen süre sınırı (`max_run_s`) ile 60 sn'den küçük olanı uygular. Aynı yatakta pompa durduktan sonra en az 20 dk bekler. Yatak başına son 24 saatin kayan penceresinde geçici tavan **9000 akış darbesi**. Tavanı aşacak istek `DAILY_LIMIT` ile reddedilir. Tipik sensör katsayısıyla bu tavan yaklaşık 1,5 L'ye karşılık gelir. Gerçek karşılık kalibrasyonla belirlenecek. [Yazılım planı §4.4](docs/yazilim-plani.md#44-python--mcu) ve [§4.7](docs/yazilim-plani.md#47-donanım-tarafının-kararını-bekleyenler) | MCU |
+| Kısa dönem su bütçesi aşılır | Python, son 72 saatte verilen suyu ve planlanan dozu mm cinsinden [su bütçesi kuralına](#75-karar-politikası-ve-su-bütçesi) göre değerlendirir. | MPU (Python) |
 | MPU (Linux) donar veya çöker | Heartbeat 60 sn kaybolursa pompa kapanır; MCU güvenli beklemeye geçer ve heartbeat geri gelene kadar sulama yapmaz (26 Kasım 2026 kararı; gerekçe [yazılım planı](docs/yazilim-plani.md) §4.7) | MCU |
 | İnternet kesilir | Ölçüm, karar, kayıt ve pano tamamen yerel çalışır | MPU |
 | Elektrik kesintisi | Pompa açılışta varsayılan olarak KAPALI; bütçe durumu güç geldiğinde kalıcı kayıttan yüklenir | MCU + MPU |
