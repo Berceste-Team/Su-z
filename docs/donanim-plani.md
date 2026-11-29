@@ -231,8 +231,8 @@ Durum (21 Kasım 2026): MOSFET kartları lehimlendi (ilk karttaki bir GND lehimi
 | :--- | :--- | :--- |
 | **23 – 30 Kasım** | Yatakları hazırla (kasa, tepsi, toprak); **ekim en geç 30 Kasım** (sistem kurulana kadar ölçü kabıyla eşit elle sulama ve kayıt); sensörlere oje | Sözleşme v1, test hattı, Bridge PoC (yazılım planı Faz 0) |
 | **1 – 7 Aralık** | İlk güç verme ve testler (§6.1); kalibrasyon (**E1**); **sensörler ve DHT22 toprakta, en geç 7 Aralık** | Gerçek veri hattı: Bridge → SQLite, kalibrasyon modülü (Faz 1) |
-| **8 – 14 Aralık** | Sulama hattı ve kural tabanlı sulama iki yatakta; **E3** güvenlik testleri; **E2** kuruma eğrileri | Komutlar, heartbeat, zamanlayıcı ve eşik politikası, karar kaydı, bütçe (Faz 2) |
-| **15 – 16 Aralık** | Son kontroller; **16 Aralık kod ve donanım dondurma** | Gölge modda model, kalite kontrolleri, pano (Faz 3); `v1.0-freeze` etiketi |
+| **8 – 14 Aralık** | Sulama hattı ve kural tabanlı sulama iki yatakta; **E3** güvenlik testleri; **E2** kuruma eğrileri | Komutlar, heartbeat, zamanlayıcı ve eşik politikası, karar kaydı, bütçe, kalite kontrolleri (Faz 2). Paralelde, 7–16 Aralık: gölge modda model ve pano (Faz 3; öncelik Faz 2'de, 28 Kasım 2026 kararı) |
+| **15 – 16 Aralık** | Son kontroller; **16 Aralık kod ve donanım dondurma** | Son kontroller; `v1.0-freeze` etiketi |
 | **17 Aralık – 5 Ocak** | **E5** A/B tam veri (20 gün); **6 Ocak hasat** | Dokümantasyon, video |
 | **7 – 15 Ocak** | Analiz ve sonuçların yayını (7–10 Ocak); yayın dönemi 15 Ocak'ta biter | **E6**, grafikler, yayın |
 

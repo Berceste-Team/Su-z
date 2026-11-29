@@ -220,6 +220,8 @@ Süre ve hacim sınırları README §8'deki değerlerdir; MCU'da sabit olarak tu
 
 **Pompa çalışırken nem:** pompa açılışında ortak GND hattında gerilim oynar. Python, `pump_on = 1` olan `suiz_reading` satırlarını kaydeder ama bu satırlardaki nem değerlerini karara almaz.
 
+**Sensör arızasında Yatak B (28 Kasım 2026 kararı, #14):** MCU hiçbir zaman kendi başına sulama yapmaz; bu kural yalnızca Python'dadır. Yatak B'de iki nem sensöründen yalnızca biri şüpheliyse karar diğer sensöre göre verilir. İkisi birden şüpheliyse sulama yapılmaz ve uyarı verilir. Bu durum **24 saatten uzun** sürerse Python, Yatak A'nın zamanlayıcı dozunu Yatak B'ye uygular; olay kayda "yedek doz" olarak girer ve sonuç raporunda o günler işaretlenir. Gerekçe: bitki susuz kalmaz; yedek dozlar raporda açıkça görünür (README'deki dürüst raporlama ilkesi); donanıma ek iş çıkmaz.
+
 `bridge_adapter.py` gelen mesajları ortak `Measurement` modeline çevirir: `soil5_adc` → `soil_5cm_adc`, `soil10_adc` → `soil_10cm_adc`, kalibrasyondan sonra `soil_5cm_pct` ve `soil_10cm_pct`; `flow_pulses` → `flow_pulses_total`; `air_temp_c` → `air_temperature_c`; `air_rh_pct` → `relative_humidity_pct`. Ortam ölçümü `bed_id="ENV"` olarak saklanır. Mock üretici de aynı alanları üretecek şekilde güncellenir; böylece mock ve gerçek veri aynı yoldan geçer.
 
 Arıza etiketleri: MCU yalnızca donanım düzeyindeki aralık dışı durumunu (`*_st = 1`) bildirir. `spike` ve `freeze` gibi etiketleri Python kalite katmanı üretir; ad `freeze` olarak kalır.
@@ -317,7 +319,7 @@ Veri yolu artık belli (Bridge, §3) ve mesaj adları önerildi (§4). En kritik
 
 ## 7. Hedef klasör ve dosya yapısı
 
-Yazılım main dalında, README §14'teki yapıya uygun klasörlerde durur; ayrı bir uzun ömürlü yazılım dalı açılmaz. ✅ = var, diğerleri oluşturulacak.
+Yazılım main dalında durur; ayrı bir uzun ömürlü yazılım dalı açılmaz. Aşağıdaki ağaç yazılımın ayrıntılı klasör yapısıdır; deponun genel yapısı README §14'tedir. MCU sketch'i `uno-q-app/sketch/` altında durur (28 Kasım 2026 kararı, #17). ✅ = var, diğerleri oluşturulacak.
 
 ```text
 su-z/
@@ -375,23 +377,24 @@ su-z/
 flowchart LR
     F0["Faz 0<br/>Sözleşme, altyapı, PoC"] --> F1["Faz 1<br/>Gerçek veri hattı"]
     F1 --> F2["Faz 2<br/>Kural tabanlı sulama (MVP)"]
-    F2 --> F3["Faz 3<br/>Model, kalite, pano"]
-    F3 --> FR{{"Kod dondurma"}}
+    F1 --> F3["Faz 3<br/>Model, pano<br/>(Faz 2 ile paralel)"]
+    F2 --> FR{{"Kod dondurma"}}
+    F3 --> FR
     FR --> F4["Faz 4<br/>Tam veri toplama (A/B)"]
     F4 --> F5["Faz 5<br/>Analiz ve yayın"]
 ```
 
-Tek ekim olduğu için fazlar tarihten çok **sırayla** bağlıdır: bir faz bitmeden sonrakinin verisi güvenilir olmaz. Görevlerin ayrıntısı §11'de.
+Faz 0–2 tarihten çok **sırayla** bağlıdır: bir faz bitmeden sonrakinin verisi güvenilir olmaz. **Faz 3, 7–16 Aralık arasında Faz 2 ile paralel yürür; öncelik Faz 2'dedir** (28 Kasım 2026 kararı, #17). Gerekçe: tek ekimde fazlar sırayla yürürse takvime sığmıyor (14 Aralık kural tabanlı sulama, 16 Aralık kod dondurma). Görevlerin ayrıntısı §11'de.
 
 - **Faz 0 — Sözleşme, altyapı, PoC:** bu rapor ve sözleşme v1 onaylanır, test hattı ve Tailscale kurulur, Bridge PoC çalışır.
 - **Faz 1 — Gerçek veri hattı:** gerçek ölçümler SQLite'a girmeye başlar; kalibrasyon ve CSV dışa aktarımı hazırdır. Bu andan itibaren kaydedilen her ölçüm deneme verisidir.
-- **Faz 2 — Kural tabanlı sulama (MVP):** zamanlayıcı (Yatak A) ve eşik kuralı (Yatak B) gerçek pompayı sürer; komutlar, heartbeat, karar kaydı ve bütçe çalışır. Güvenlik testleri (E3) bu fazda yapılır.
-- **Faz 3 — Model, kalite, pano:** kalite kontrolleri, nem tahmini (önce gölge modda: karar üretir ama pompayı sürmez), pano ve senaryo motoru. Roka eşikleri deneme verisiyle ayarlanır.
+- **Faz 2 — Kural tabanlı sulama (MVP):** zamanlayıcı (Yatak A) ve eşik kuralı (Yatak B) gerçek pompayı sürer; komutlar, heartbeat, karar kaydı, bütçe ve kalite kontrolleri çalışır (Yatak B'nin "sensör şüpheliyse sulama yok" kuralı kalite kontrollerine dayanır). E3 test planı yazılır ve güvenlik testleri (E3) bu fazda yapılır.
+- **Faz 3 — Model ve pano (Faz 2 ile paralel):** nem tahmini (önce gölge modda: karar üretir ama pompayı sürmez), pano, senaryo motoru ve E4 test planı. Roka eşikleri deneme verisiyle ayarlanır.
 - **Kod dondurma:** sistemin deneme verisinde doğru çalıştığı görülünce kod etiketlenir; sonrasında yalnızca güvenlik düzeltmesi yapılır.
 - **Faz 4 — Tam veri toplama (A/B):** aynı bitkiler üzerinde Yatak A zamanlayıcıyla, Yatak B Suİz ile sulanır. Yayımlanacak sonuçlar yalnızca bu dönemin verisinden çıkar.
 - **Faz 5 — Analiz ve yayın:** hasat ölçümleri, su kullanımı karşılaştırması, grafikler, GitHub ve Project Hub yayını.
 
-**Risk:** deneme dönemi uzarsa tam veri dönemi kısalır. Bu yüzden Faz 1–2 önceliklidir; Faz 3'ün model ve senaryo kısmı gerekirse kapsam kesme sırasına göre kısaltılır (§11 sonu). README, site ve donanım planındaki takvim 23 Kasım 2026'da bu plana göre güncellendi (ekim en geç 30 Kasım, dondurma 16 Aralık, tam veri 17 Aralık – 5 Ocak).
+**Risk:** deneme dönemi uzarsa tam veri dönemi kısalır. Bu yüzden Faz 1–2 önceliklidir; Faz 3 gerekirse kapsam kesme sırasına göre kısaltılır. **Kapsam kesme sırası** (README §11; 28 Kasım 2026 kararı, #17): Yatak C → yük hücresi → Isolation Forest karşılaştırması → E6 (senaryo motoru en son kesilir). Kapalı döngü (MVP), güvenlik katmanı ve E5 asla kesilmez. README, site ve donanım planındaki takvim 23 Kasım 2026'da bu plana göre güncellendi (ekim en geç 30 Kasım, dondurma 16 Aralık, tam veri 17 Aralık – 5 Ocak).
 
 ## 9. Çalışma kuralları ve bitti tanımı
 
@@ -464,5 +467,3 @@ Görevler fazlara (§8) ve bağımlılığa göre sıralıdır; kimin hangi gör
 | 21 | Senaryo motoru ve roka profili | 3 | Yapılacak | %20 ve %40 kesinti senaryoları hesaplanıyor |
 | 22 | E3 ve E4 test planları | 3 | Yapılacak | Her senaryo için adım ve beklenen sonuç yazılı |
 | 23 | Kod dondurma | 3 | Yapılacak | Main etiketlendi (`v1.0-freeze`); tam veri toplama başladı |
-
-Kapsam kesme sırası (README §11): 21 → 20'nin Isolation Forest kısmı → 17'nin güven skoru. 16 (MVP) hiç kesilmez.

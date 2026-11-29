@@ -23,7 +23,7 @@
 | **Fiziksel prototip ölçeği** | 2 adet ≈ 0,17 m² test yatağı (iç ölçü 47 × 36 cm), toplam ≈ 0,34 m² |
 | **Örnek tarla ölçeği** | 1 dekar (1000 m²), mm tabanlı dijital ikiz / senaryo motoru ile |
 | **Geliştirme dönemi** | 15 Ekim – 30 Aralık 2026 |
-| **Doğrulama** | A/B deneyi: Suİz ve zamanlayıcı tabanlı geleneksel sulama; hızlı döngülü model bitki: roka (3–4 hafta) |
+| **Doğrulama** | A/B deneyi: Suİz ve zamanlayıcı tabanlı geleneksel sulama; hızlı döngülü model bitki: roka (3–4 hafta; bu deneyde 30 Kasım – 6 Ocak, 37 gün, kış koşulları) |
 | **Yayın** | GitHub, Arduino Project Hub ve maker.robotistan.com (yayın penceresi: 30 Aralık 2026 – 15 Ocak 2027) |
 | **Durum** | 28 Kasım 2026: parçalar teslim alındı, MOSFET kartları lehimlendi ve devrenin elektrik bağlantıları kuruldu; henüz güç verilmedi, testler yapılmadı. Kasalar (iç ölçü ≈ 47 × 36 cm), 12 L kovalar ve roka tohumu alındı; yataklar hazırlanıyor. Tek ekim yapılır; deney takvimi 15 Ocak 2027'de biter (§9.2, §11) |
 | **Güncel takip** | [Proje sitesi](https://berceste-team.github.io/Su-z/) tek veri kaynağıdır; görevler GitHub issue'larında tutulur, bkz. yukarıdaki not ve [AGENTS.md](AGENTS.md) |
@@ -67,7 +67,7 @@ Sulamada klasik yaklaşım, toprak nemi bir eşiğin altına düştüğünde pom
 
 Sistem; kuru çalışmayı, tıkanıklığı, sensör arızasını ve bağlantı kaybını fiziksel olarak tespit eder ve güvenli duruma geçer. Ek olarak, FAO yöntemlerine dayanan bir **ürün uygunluk ve senaryo (what-if) motoru**, kullanıcıya "su bütçem %20 azalırsa hangi kararlar değişir?" sorusunun yanıtını sunar.
 
-Doğrulama, tohumdan hasada 3–4 hafta süren hızlı döngülü bir model bitkiyle (roka), ≈ 0,17 m²'lik iki kontrollü test yatağında **zamanlayıcı tabanlı geleneksel sulamaya karşı** A/B testiyle yapılır. Karar katmanı bütçeyi **mm (L/m²)** biriminde tuttuğu için ölçekten bağımsızdır; aynı motor 1 dekarlık örnek bir tarla için de çalıştırılabilir.
+Doğrulama, tohumdan hasada 3–4 hafta süren (bu deneyde 30 Kasım – 6 Ocak, 37 gün; kış koşulları) hızlı döngülü bir model bitkiyle (roka), ≈ 0,17 m²'lik iki kontrollü test yatağında **zamanlayıcı tabanlı geleneksel sulamaya karşı** A/B testiyle yapılır. Karar katmanı bütçeyi **mm (L/m²)** biriminde tuttuğu için ölçekten bağımsızdır; aynı motor 1 dekarlık örnek bir tarla için de çalıştırılabilir.
 
 ### English Summary
 
@@ -143,7 +143,7 @@ Kök bölgesindeki su dengesi birim alan başına belirlenir. Bu yüzden 0,17 m�
 | :--- | :--- |
 | **Yatak sayısı** | 2 (Yatak A: kontrol, Yatak B: Suİz). Bütçe ve zaman elverirse 3. yatak: Yatak C (kısıtlı bütçe) |
 | **Kasa boyutu** | İç ölçü yaklaşık 47 × 36 cm, derinlik 25 cm, toprak derinliği ≈ 15 cm (60 L toprakla; kasalar 28 Kasım 2026'da alındı; ilk plan 60 × 40 cm, 0,24 m² idi) |
-| **Bitki** | Roka (*Eruca vesicaria*): tohumdan hasada 3–4 hafta süren hızlı döngülü model bitki. İki yatakta aynı ekim yoğunluğu |
+| **Bitki** | Roka (*Eruca vesicaria*): tohumdan hasada 3–4 hafta süren hızlı döngülü model bitki (bu deneyde 30 Kasım – 6 Ocak, 37 gün; kış koşulları). İki yatakta aynı ekim yoğunluğu |
 | **Sulama hattı** | Yatak başına bir gözenekli / damlatıcılı sulama hattı, ayrı pompa ve ayrı depo |
 | **Depo** | Yatak başına bir 12 L kova (kapaklı, ışık geçirmeyen; bütçe hesabı ve kuru çalışma testleri için) |
 | **Sensörler (yatak başına)** | 2 korozyona dayanıklı kapasitif toprak nem sensörü (kök bölgesi ≈ 5 cm, süzülme bölgesi ≈ 10 cm), akış sensörü, şamandıra (depo hacmi akış sensöründen hesaplanır) |
@@ -248,7 +248,7 @@ flowchart LR
 ```mermaid
 flowchart TD
     A["Ölçüm - 60 sn'de bir, medyan filtreli"] --> B["Sensör sağlığı ve anomali kontrolü"]
-    B -->|"Şüpheli"| G["Güvenli Bekleme: model askıda, uyarı, düşük dozlu yedek mod"]
+    B -->|"Şüpheli"| G["Güvenli Bekleme: model askıda, uyarı; 24 saatten uzun sürerse yedek doz"]
     B -->|"Sağlıklı"| C["Toprak nemi tahmini - 1, 3, 6 saat"]
     C --> D["Politika: tahmin, ürün eşiği, bütçe hızı"]
     D -->|"Eşiğe uzak"| N["Normal / İzleme"]
@@ -399,7 +399,7 @@ Sulama; şu koşulların **tümü** sağlandığında istenir:
 | 🟡 **İzleme** | Eşiğe 3–12 saat var | Ölçüm ve tahmin sıklığını artır |
 | 🔵 **Sulama** | Eşiğe ≤ 3 saat, güven yeterli, bütçe uygun | Doz hesapla, MCU denetçisine istek gönder |
 | 🟠 **Kritik Su** | Bütçe hızı, beklenen su ihtiyacının %70'inin altında veya depo düşük | Yalnızca kritik eşik altında ve azaltılmış hedefle (kıt su sulaması) |
-| ⚪ **Güvenli Bekleme** | Sensör şüpheli veya güven düşük | Model askıya alınır, uyarı verilir, MCU düşük dozlu yedek moda geçebilir |
+| ⚪ **Güvenli Bekleme** | Sensör şüpheli veya güven düşük | Model askıya alınır, uyarı verilir. Yatak B'de tek sensör şüpheliyse karar diğerine göre verilir; ikisi birden şüpheliyse sulama yapılmaz. Bu durum 24 saatten uzun sürerse Python, Yatak A'nın zamanlayıcı dozunu Yatak B'ye uygular; doz kayda "yedek doz" olarak girer ve sonuç raporunda işaretlenir. MCU kendi başına sulama yapmaz (28 Kasım 2026 kararı) |
 | 🔴 **Kilit** | Depo boş, akış yok veya limit aşıldı | Pompa kapatılır, alarm; kullanıcı müdahalesi gerekir |
 
 Eşikler ve katsayılar başlangıç değerleridir; E1–E3 deneylerinde kalibre edilir.
@@ -467,7 +467,7 @@ Tasarımın amacı yalnızca doğru karar üretmek değil, **yanlış kararları
 | Risk | Önlem | Katman |
 | :--- | :--- | :---: |
 | Sensör hatalı veri üretir | Katmanlı anomali kontrolü + sağlık skoru + Güvenli Bekleme | MPU |
-| Sensör bağlantısı kopar | Aralık ve donma kontrolü, alarm, yedek moda geçiş | MCU + MPU |
+| Sensör bağlantısı kopar | Aralık ve donma kontrolü, alarm; Yatak B'de karar sağlam sensörle sürer, iki sensör de arızalıysa sulama durur ve 24 saatten sonra Python yedek dozu uygular | MCU + MPU |
 | Model düşük güvenli | Güven < eşik ise politika askıya alınır, kullanıcı uyarılır | MPU |
 | Pompa çalışır ama su akmaz | Açılıştan sonra 3 sn içinde akış darbesi yoksa pompa durdurulur; art arda 2 başarısız denemede kilit | MCU |
 | Hortum kaçağı / tıkanıklık | Verilen hacim / hedef hacim oranı 0,8–1,2 dışında ise uyarı; sulama sonrası toprak tepkisi yoksa uyarı | MCU + MPU |
@@ -485,7 +485,7 @@ Tasarımın amacı yalnızca doğru karar üretmek değil, **yanlış kararları
 
 Prototipin başarısı yalnızca model doğruluğuyla değil, **kararın fiziksel dünyada doğru uygulanması ve bitki/su sonucuyla** değerlendirilir.
 
-**Model bitki seçimi.** Dar takvim aralığında (3–4 hafta) tohumdan hasada tüm vejetatif ve yaprak gelişim evrelerini tamamlayabilen hızlı döngülü bir bitki seçilmiştir: roka (*Eruca vesicaria*). Turp seçeneği 23 Kasım 2026'da düşürüldü; tohum alındı.
+**Model bitki seçimi.** Dar takvim aralığında (3–4 hafta; bu deneyde 30 Kasım – 6 Ocak, 37 gün, kış koşulları) tohumdan hasada tüm vejetatif ve yaprak gelişim evrelerini tamamlayabilen hızlı döngülü bir bitki seçilmiştir: roka (*Eruca vesicaria*). Turp seçeneği 23 Kasım 2026'da düşürüldü; tohum alındı.
 
 **Karşılaştırmalı A/B düzeneği.**
 - **Kontrol grubu (Yatak A):** Geleneksel tarımda yaygın kullanılan, sabit zaman aralıklı ve tek eşikli zamanlayıcı kontrolü.
@@ -583,8 +583,8 @@ Takvim, yarışmanın resmî aşamalarına göre kurgulanmıştır: başvuru 1 E
 | :--- | :--- | :--- |
 | **Eylül – 8 Kasım** | **Hazırlık (plan gerisinde kalındı)** | Tasarım, donanım planı ve Robotistan siparişi |
 | **9 Kasım – 7 Aralık** | **Kurulum ve gerçek veri hattı (Faz 0–1)** | Lehim ve parça testleri, UNO Q ve Bridge testi, ekim (en geç 30 Kasım; elle eşit sulama), kalibrasyon (E1), sensörler toprakta ve gerçek veri SQLite'ta (en geç 7 Aralık) |
-| **7 – 14 Aralık** | **Kural tabanlı sulama (Faz 2, MVP)** | Yatak A zamanlayıcı, Yatak B eşik kuralı gerçek pompayı sürer; komutlar, heartbeat, karar kaydı, bütçe; güvenlik testleri (E3) |
-| **Ekim – 16 Aralık** | **Model, kalite, pano (Faz 3)** | Kuruma eğrileri (E2), kalite kontrolleri, gölge modda tahmin modeli, pano, senaryo motoru; Faz 2 ile paralel. **16 Aralık: kod dondurma** |
+| **7 – 14 Aralık** | **Kural tabanlı sulama (Faz 2, MVP)** | Yatak A zamanlayıcı, Yatak B eşik kuralı gerçek pompayı sürer; komutlar, heartbeat, karar kaydı, bütçe, kalite kontrolleri; güvenlik testleri (E3) |
+| **7 – 16 Aralık** | **Model ve pano (Faz 3)** | Kuruma eğrileri (E2), gölge modda tahmin modeli, pano, senaryo motoru; Faz 2 ile paralel, öncelik Faz 2'dedir (28 Kasım 2026 kararı). **16 Aralık: kod dondurma** |
 | **17 Aralık – 5 Ocak** | **A/B tam veri (Faz 4, E5)** | Aynı bitkiler; Suİz ile zamanlayıcının karşılaştırması (20 gün); dokümantasyon ve video paralel yürür. Hasat 6 Ocak |
 | **7 – 15 Ocak** | **Analiz ve yayın (Faz 5)** | E6, grafikler; 7–10 Ocak'ta GitHub, Arduino Project Hub ve maker.robotistan.com'da sonuçlu yayın; yayın dönemi 15 Ocak'ta biter |
 
@@ -634,7 +634,7 @@ gantt
 1. **Dondurma tarihi 16 Aralık'tır.** Sonrasında yalnızca güvenlik hataları düzeltilir; böylece A/B verisi baştan sona aynı sistemle toplanır. Kurulum gecikirse dondurma kayar ve A/B dönemi kısalır.
 2. **Dokümantasyon deneyle paralel yürür.** Proje metni, devre şeması, kod açıklamaları ve video A/B dönemi sürerken hazırlanır; deney bittiğinde (5 Ocak) yalnızca sonuçlar eklenir.
 3. **Yayın penceresi etkileşim içindir.** 30 Aralık – 15 Ocak arasında görüntülenme ve beğeni toplanır. Deney 5 Ocak'ta bittiği için sonuçlu yayın 7–10 Ocak'ta yapılır; etkileşim için kalan süre kısadır ve bu bilinen bir ödünleşimdir.
-4. **Kapsam kesme sırası** (gecikme halinde): Yatak C → yük hücresi → OLED → Isolation Forest karşılaştırması → E6. Kapalı döngü (MVP), güvenlik katmanı ve E5 deneyi asla kesilmez.
+4. **Kapsam kesme sırası** (gecikme halinde): Yatak C → yük hücresi → Isolation Forest karşılaştırması → E6. Kapalı döngü (MVP), güvenlik katmanı ve E5 deneyi asla kesilmez.
 
 ---
 
@@ -685,7 +685,9 @@ Suİz'in hedefi, tarımsal su kullanımının **veriye dayalı ve doğrulanabili
 
 ```text
 suiz/
-├── firmware/            # MCU (STM32U585): örnekleme, pompa sürücü, güvenlik denetçisi
+├── uno-q-app/           # kartta çalışan App Lab uygulaması (28 Kasım 2026 kararı)
+│   ├── sketch/          #   MCU (STM32U585): örnekleme, pompa sürücü, güvenlik denetçisi
+│   └── python/          #   ince giriş: app paketini başlatır
 ├── app/                 # MPU (Linux, Python)
 │   ├── ingest/          #   Bridge'den veri alma ve kayıt
 │   ├── models/          #   tahmin ve anomali modelleri
