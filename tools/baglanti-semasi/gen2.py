@@ -250,8 +250,9 @@ def layout(web=False):
          f'<rect x="170" y="416" width="12" height="130" fill="#c9b79a" stroke="#8f7f63"/><rect x="1018" y="416" width="12" height="130" fill="#c9b79a" stroke="#8f7f63"/>',
          t(600, 448, "balkon masası (duvar tarafı arkada)", 9, fill="#66716d", anchor="middle")]
     for nm, x0, kx, side in (("A", 210, 30, 1), ("B", 710, 1090, -1)):
-        # kasa: çıtalı, iç ölçü 47 × 36 × 25 cm; toprak ≈ 15 cm, içi keçe astarlı, altında drenaj tepsisi
-        o += [f'<rect x="{x0-10}" y="398" width="300" height="6" fill="#b9c4c0" stroke="#7d8a86"/>',
+        # kasa: çıtalı, iç ölçü 47 × 36 × 25 cm; toprak 16 cm, içi zemin örtüsüyle astarlı; tepsi yok, takozların üstünde
+        o += [f'<rect x="{x0+18}" y="398" width="34" height="6" fill="#c9b79a" stroke="#8f7f63"/>',
+              f'<rect x="{x0+228}" y="398" width="34" height="6" fill="#c9b79a" stroke="#8f7f63"/>',
               f'<rect x="{x0}" y="245" width="280" height="153" fill="#eef2f0"/>',
               f'<rect x="{x0+2}" y="306" width="276" height="92" fill="#b89b7a" opacity=".75"/>',
               f'<path d="M{x0+3},300 V395 H{x0+277} V300" fill="none" stroke="#5f6f78" stroke-width="1" stroke-dasharray="3 2"/>']
@@ -307,7 +308,8 @@ LEGEND = ["Mini pompa: kovanın dibinde, tamamen suyun içinde.", "Hortum (4×6 
           "T-parça: hattı kasanın ortasında ikiye ayırır.", "Delikli hortum: toprağın üstünde, iki ucu kapalı, iğneyle delinmiş."]
 LNOTES = ["Nem sensörleri beyaz çizgiye kadar toprağa girer; çizginin üstündeki elektronik kısım toprağın dışında ve kuru kalır. Toprağa girmeden önce kart kenarlarına şeffaf oje sürülür.",
           "Şamandıra kovanın dibine yakın durur: su onun altına inince pompa kilitlenir. Kovalar sandalyede, su seviyesi kesik mavi çizginin altında.",
-          "İki kasa eşit ışık alacak şekilde yan yana; kasalar çıtalıdır, içi jeotekstil keçeyle kaplanır (kesik çizgi), altlarında drenaj tepsisi durur; buat ve DHT22 gölgede. Kesik gri çizgiler kablo demetlerini gösterir, ayrıntısı Elektrik görünümünde."]
+          "İki kasa eşit ışık alacak şekilde yan yana; kasalar çıtalıdır, içi siyah dokuma zemin örtüsüyle kaplanır (kesik çizgi); buat ve DHT22 gölgede.",
+          "Tepsi yok: kasalar takozların üstünde durur, dipten süzülen su masaya akar; buat ve priz bu suyun yolundan uzak tutulur. Kesik gri çizgiler kablo demetlerini gösterir, ayrıntısı Elektrik görünümünde."]
 
 out = f"{here}/out"; os.makedirs(out, exist_ok=True)
 

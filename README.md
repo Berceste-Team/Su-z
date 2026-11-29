@@ -25,7 +25,7 @@
 | **Geliştirme dönemi** | 15 Ekim – 30 Aralık 2026 |
 | **Doğrulama** | A/B deneyi: Suİz ve zamanlayıcı tabanlı geleneksel sulama; hızlı döngülü model bitki: roka (3–4 hafta) |
 | **Yayın** | GitHub, Arduino Project Hub ve maker.robotistan.com (yayın penceresi: 30 Aralık 2026 – 15 Ocak 2027) |
-| **Durum** | 28 Kasım 2026: parçalar teslim alındı, MOSFET kartları lehimlendi ve devrenin elektrik bağlantıları kuruldu; henüz güç verilmedi, testler yapılmadı. Kasalar (iç ölçü ≈ 47 × 36 cm), 12 L kovalar ve roka tohumu alındı; yataklar hazırlanıyor. Tek ekim yapılır; deney takvimi 15 Ocak 2027'de biter (§9.2, §11) |
+| **Durum** | 29 Kasım 2026: roka iki kasaya ekildi (kasa başına 50 L toprak, derinlik 16 cm); sistem kurulana kadar iki kasa eşit miktarda elle sulanıyor. Parçalar teslim alındı, MOSFET kartları lehimlendi ve devrenin elektrik bağlantıları kuruldu; henüz güç verilmedi, testler yapılmadı. Tek ekim yapıldı; deney takvimi 15 Ocak 2027'de biter (§9.2, §11) |
 | **Güncel takip** | [Proje sitesi](https://berceste-team.github.io/Su-z/) tek veri kaynağıdır; görevler GitHub issue'larında tutulur, bkz. yukarıdaki not ve [AGENTS.md](AGENTS.md) |
 
 ## 📑 İçindekiler
@@ -142,7 +142,7 @@ Kök bölgesindeki su dengesi birim alan başına belirlenir. Bu yüzden 0,17 m�
 | Özellik | Değer |
 | :--- | :--- |
 | **Yatak sayısı** | 2 (Yatak A: kontrol, Yatak B: Suİz). Bütçe ve zaman elverirse 3. yatak: Yatak C (kısıtlı bütçe) |
-| **Kasa boyutu** | İç ölçü yaklaşık 47 × 36 cm, derinlik 25 cm, toprak derinliği ≈ 15 cm (60 L toprakla; kasalar 28 Kasım 2026'da alındı; ilk plan 60 × 40 cm, 0,24 m² idi) |
+| **Kasa boyutu** | İç ölçü yaklaşık 47 × 36 cm, derinlik 25 cm, toprak derinliği 16 cm (kasa başına 50 L toprak; ıslanıp çöktükten sonra 29 Kasım 2026'da ölçüldü; kasalar 28 Kasım 2026'da alındı; ilk plan 60 × 40 cm, 0,24 m² idi) |
 | **Bitki** | Roka (*Eruca vesicaria*): tohumdan hasada 3–4 hafta süren hızlı döngülü model bitki. İki yatakta aynı ekim yoğunluğu |
 | **Sulama hattı** | Yatak başına bir gözenekli / damlatıcılı sulama hattı, ayrı pompa ve ayrı depo |
 | **Depo** | Yatak başına bir 12 L kova (kapaklı, ışık geçirmeyen; bütçe hesabı ve kuru çalışma testleri için) |
@@ -284,7 +284,7 @@ Aşağıdaki liste, iki yataklı çekirdek prototip içindir. Elektronik kalemle
 | **5 V 2 A DC adaptör** | 1 | Pompa ve akış sensörü hattı. UNO Q, USB-C şarj aletinden ayrı beslenir |
 | **1000 µF 16 V elektrolitik kondansatör** | 2 | 5 V pompa hattında, MOSFET kartlarının yanında; pompa açılışındaki gerilim düşüşünün analog nem okumalarını bozmasını önler |
 | **Kova, 12 L** (ışık geçirmeyen, kapaklı, litre işaretli) | 2 | Bütçeli su kaynağı |
-| **Bitki yatağı kasası** (alınan: iç ölçü ≈ 47 × 36 cm, derinlik 25 cm, drenaj delikli), toprak (60 L perlitli), tohum | 2 | Test yatakları |
+| **Bitki yatağı kasası** (alınan: iç ölçü ≈ 47 × 36 cm, derinlik 25 cm, drenaj delikli), toprak (100 L perlitli, kasa başına 50 L), tohum | 2 | Test yatakları |
 | **Sulama hattı** (4×6 mm silikon hortum, çekvalf, T-parça, delikli hortum) | 2 set | Kontrollü su uygulaması |
 | Breadboard, pertinaks, klemens, jumper ve montaj kablosu, makaron, gerilim bölücü dirençler | — | Deneme, kalıcı kurulum ve bağlantı |
 | Şeffaf kapaklı termoplastik buat (280 × 210 × 74 mm) | 1 | Elektronik kutusu (ilk plandaki saklama kabının yerine) |
@@ -301,7 +301,7 @@ Aşağıdaki liste, iki yataklı çekirdek prototip içindir. Elektronik kalemle
 - Kapasitif sensörler her yatak toprağı için **iki noktalı kalibrasyon** (kuru/doygun) ve gravimetrik kontrol ile kalibre edilir. Kart kenarları ve elektroniği nemden korunur.
 - YF-S401'in ölçüm aralığı (0,3–6 L/dk) pompa debisini kapsar. Litre başına darbe sayısı satıcıya göre değiştiğinden mezürle kalibre edilir ve E3 deneyinde doğrulanır.
 - **Hacim doğrulamasında akış sensörü birincildir.** Depo hacmi akıştan hesaplanır, her dolumda kova işaretleriyle elle sıfırlanır; alt sınır kilidi şamandıradadır.
-- Prototip balkonda (Adana) çalışır. Yağmur ölçülmeyen bir su girdisi olduğundan yataklar ve depolar yağmurdan korunur (saçak, şeffaf örtü veya mini sera); elektronik kutusu (şeffaf kapaklı buat) yağmur ve doğrudan güneş almayan yere konur.
+- Prototip balkonda (Adana) çalışır. Yağmur ölçülmeyen bir su girdisi olduğundan yataklar ve depolar yağmurdan korunur (saçak, şeffaf örtü veya mini sera; seçilen: iki kasanın üstüne gerilen yarı saydam sera naylonu); elektronik kutusu (şeffaf kapaklı buat) yağmur ve doğrudan güneş almayan yere konur.
 
 ---
 
@@ -514,7 +514,7 @@ Depo hacmi akış sensörünün saydığı hacimden hesaplanır ve her dolumda k
 
 Tek ekim yapılır (karar: 23 Kasım 2026, [yazılım planı](docs/yazilim-plani.md) §1). Aynı bitkiler iki dönemden geçer:
 
-- **Deneme dönemi (ekim – 16 Aralık):** Ekim en geç 30 Kasım'da yapılır ve sistemden bağımsızdır; sistem kurulana kadar iki yatak ölçü kabıyla eşit hacimlerle elle sulanır ve kaydedilir. Sensörler en geç 7 Aralık'ta toprağa girer ve gerçek veri kaydı başlar. Kural tabanlı sulama (Yatak A zamanlayıcı, Yatak B eşik kuralı) ve güvenlik testleri (E3) en geç 14 Aralık'ta tamamlanır. Bu dönemde kalibrasyon yapılır, kuruma eğrileri (E2) kaydedilir, model **gölge modda** denenir (karar üretir ve kaydeder ama pompayı sürmez) ve roka eşikleri ayarlanır. Bu dönemin verisi yayımlanacak karşılaştırmaya girmez.
+- **Deneme dönemi (ekim – 16 Aralık):** Ekim 29 Kasım 2026'da yapıldı ve sistemden bağımsızdır; sistem kurulana kadar iki yatak ölçü kabıyla eşit hacimlerle elle sulanır ve kaydedilir. Sensörler en geç 7 Aralık'ta toprağa girer ve gerçek veri kaydı başlar. Kural tabanlı sulama (Yatak A zamanlayıcı, Yatak B eşik kuralı) ve güvenlik testleri (E3) en geç 14 Aralık'ta tamamlanır. Bu dönemde kalibrasyon yapılır, kuruma eğrileri (E2) kaydedilir, model **gölge modda** denenir (karar üretir ve kaydeder ama pompayı sürmez) ve roka eşikleri ayarlanır. Bu dönemin verisi yayımlanacak karşılaştırmaya girmez.
 - **Kod dondurma (16 Aralık):** sistem deneme verisinde doğru çalışınca kod etiketlenir (`v1.0-freeze`); sonrasında yalnızca güvenlik hataları düzeltilir, donanım da yerinde kalır.
 - **A/B tam veri dönemi (17 Aralık – 5 Ocak, 20 gün):** aynı bitkiler Yatak A'da zamanlayıcıyla, Yatak B'de Suİz ile sulanır (E5). Yayımlanacak sonuçlar yalnızca bu dönemin verisinden çıkar. Hasat 6 Ocak'ta, iki yatakta aynı gün yapılır; analiz ve yayın 7–10 Ocak'tadır.
 
@@ -541,7 +541,7 @@ Tek ekim yapılır (karar: 23 Kasım 2026, [yazılım planı](docs/yazilim-plani
 - Toplam uygulanan su (L ve mm) ve sulama olayı sayısı
 - Hedef nem aralığında kalma oranı, su stresi süresi (saat)
 - Sulama olaylarının fiziksel doğrulanma oranı
-- Biyokütle artışı (hasatta taze ağırlık, mümkünse kuru ağırlık), çimlenme oranı ve **su kullanım verimliliği (WUE, g biyokütle / L su)**
+- Biyokütle artışı (hasatta taze ağırlık, mümkünse kuru ağırlık), çıkan fide sayısı ve **su kullanım verimliliği (WUE, g biyokütle / L su)**. Tohumlar sayılmadan serpildiği için (29 Kasım 2026) çimlenme oranı yalnızca yaklaşık verilir
 
 ### 9.4 Hedef ölçütleri
 
