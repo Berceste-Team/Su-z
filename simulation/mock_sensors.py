@@ -2,9 +2,8 @@
 
 Both the legacy record format and the proposed v1 messages are provisional.
 Legacy soil readings carry ADC counts and simulated volumetric moisture
-percentages. The v1 messages carry raw ADC counts. The 12-bit ADC range and
-linear dry/wet calibration are simulation assumptions. The dry and wet
-endpoints represent 0% and 50% VWC.
+percentages. The v1 messages use the contract's ADC range and status codes.
+The simulation's linear dry/wet endpoints represent 0% and 50% VWC.
 """
 
 from collections.abc import Iterable, Iterator
@@ -16,6 +15,9 @@ from random import Random
 from typing import Literal
 
 from app.ingest.contract import (
+    ADC_MAX,
+    ADC_NORMAL_MAX,
+    ADC_NORMAL_MIN,
     NORMAL,
     READ_ERROR,
     SUIZ_AMBIENT,
@@ -31,7 +33,6 @@ FaultKind = Literal["spike", "freeze", "disconnect"]
 
 DRY_ADC = 3200
 WET_ADC = 1300
-ADC_MAX = 4095
 WET_VWC_PCT = 50.0
 DEPTHS_CM = (5, 10)
 
@@ -215,7 +216,8 @@ def generate_messages(
                 }
 
             shallow, deep = record["soil"]
-            adc5, adc10 = shallow["raw_adc"], deep["raw_adc"]
+            adc5 = UNREADABLE if shallow["raw_adc"] is None else shallow["raw_adc"]
+            adc10 = UNREADABLE if deep["raw_adc"] is None else deep["raw_adc"]
             yield {
                 **metadata,
                 "name": SUIZ_READING,
@@ -224,10 +226,10 @@ def generate_messages(
                     bed=record["bed_id"],
                     seq=seq,
                     up_ms=up_ms,
-                    soil5_adc=UNREADABLE if adc5 is None else adc5,
-                    soil10_adc=UNREADABLE if adc10 is None else adc10,
-                    soil5_st=READ_ERROR if adc5 is None else NORMAL,
-                    soil10_st=READ_ERROR if adc10 is None else NORMAL,
+                    soil5_adc=adc5,
+                    soil10_adc=adc10,
+                    soil5_st=NORMAL if ADC_NORMAL_MIN <= adc5 <= ADC_NORMAL_MAX else READ_ERROR,
+                    soil10_st=NORMAL if ADC_NORMAL_MIN <= adc10 <= ADC_NORMAL_MAX else READ_ERROR,
                     flow_pulses=0,
                     tank_ok=1,
                     pump_on=0,
