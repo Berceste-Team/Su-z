@@ -97,20 +97,20 @@ Ara toplam 1.500 TL'nin üstünde olduğu için kargo ücretsizdir.
 | Kalem | Adet | Nereden | Not |
 | :--- | :-: | :--- | :--- |
 | Kasa | 2 (özdeş) | Balıkçı (strafor), pazar, ambalajcı, Trendyol | 28 Kasım 2026: alındı, iç ölçü yaklaşık 47 × 36 cm, derinlik 25 cm (≈ 0,17 m²; plan ~60 × 40 × 20 cm idi). Alan ayar dosyasına bu değerle girilir. Bkz. §7 |
-| Drenaj tepsisi | 2 | Hırdavat / market | Kasanın taban dış ölçüsünden biraz büyük (iç ölçü 47 × 36 cm). Süzülen suyu tutar ve ölçmeye yarar; masadaki elektroniğe su akmasını önler. Alınacak |
-| Jeotekstil keçe (dokusuz, 100–150 g/m²) | 2 m² | Hırdavat / ziraat bayi | Kasa astarı: toprağı tutar, suyu geçirir (bkz. §7). Alınacak |
+| Drenaj tepsisi | — | — | 29 Kasım 2026: bulunamadı, kullanılmıyor. Kasalar masada takozların üstünde durur; süzülen su (D) ölçülmez (yalnızca ek veriydi, bkz. §7). Masada akan su buata ve prize ulaşmamalı |
+| Kasa astarı: siyah dokuma PP zemin örtüsü | 2 kasa | Ziraat bayi | 29 Kasım 2026: plandaki dokusuz jeotekstil keçe (100–150 g/m²) bulunamadı; yerine dokuma polipropilen zemin örtüsü tabana ve yanlara serildi. Toprağı tutar, suyu geçirir: ilk sulamada iki kasanın dibinden su geldi. Alındı |
 | Kova (su kabı), 12 L, kapaklı ve ışık geçirmeyen | 2 | — | 17 Kasım 2026: 20 L bidon yerine kova seçildi (geniş ağız; pompa ve şamandıra yerleşimi kolay). 28 Kasım 2026: alındı, hacim tam 12 L. Şamandıra iç duvara sarkıtılan şeride takılır; delik açılmaz (bkz. §6.1) |
 | Hortum 4/6 mm + T-parça + çekvalf | ~5 m + birkaç adet | Akvaryumcu | YF-S401 girişi ve damlatıcı hattı. Çekvalf pompa durunca hortumdaki suyun geri kaçmasını önler. Redüksiyon gerekmedi (17 Kasım 2026: 4×6 mm hortum pompaya doğrudan uyuyor). 12 Kasım 2026: 2 × 3 m silikon 4×6 mm hortum, T-parça ve çekvalf alındı |
 | Damlatıcı veya kılcal boru | 2 set | Akvaryumcu / ziraat bayi | |
-| Perlitli toprak | 60 L, tek parti | Fidancı / ziraat bayi | 28 Kasım 2026: 60 L seçildi; çöktükten sonra iki kasada ≈ 15 cm (47 × 36 cm, 30 L kasa başına; 50 L ile ≈ 13 cm kalıyordu). İki yatak aynı karışımla doldurulur, bkz. §7. Alınacak |
+| Perlitli toprak | 100 L (60 + 40), aynı marka ve tür | Fidancı / ziraat bayi | 28 Kasım 2026'da ≈ 15 cm için 60 L seçildi. 29 Kasım 2026: kasa başına 30 L toprak ıslanıp çöktükten sonra 9–10 cm kaldı (torbadaki litre gevşek hacimdir; 30 L ≈ 16 L'ye çöktü). 40 L daha alındı; kasa başına 20 L, kovada 2400 mL suyla ıslatılıp üste eklendi. Kasa başına 50 L, derinlik iki kasada 16 cm. Alındı |
 | Roka tohumu | Tek ekime yetecek kadar (yedek ekim olmadığı için fazla ekilip seyreltilir) | Trendyol | 23 Kasım 2026: alındı (83 TL). Turp seçeneği düştü |
 | Şeffaf kapaklı termoplastik buat (280 × 210 × 74 mm) | 1 | Trendyol (12 Kasım 2026'da sipariş edildi) | Elektronik kutusu. İlk plandaki kapaklı saklama kabının yerine alındı |
-| Şeffaf sera örtüsü (PE) | 1 | Hırdavat / ziraat bayi | Yağmur koruması, bkz. §8. 17 Kasım 2026: mini sera yerine şeffaf örtü seçildi. Alınacak |
+| Yağmur örtüsü: yarı saydam sera naylonu | 1 | Ziraat bayi | Yağmur koruması, bkz. §8. 17 Kasım 2026: mini sera yerine örtü seçildi. 29 Kasım 2026: kullanılmış, yarı saydam sera naylonu alındı (şeffaf PE yerine). Yıkanıp delik kontrolü yapılır; iki kasanın üstüne tek parça gerilir, yanlar açık, naylon yapraklara değmez. Alındı |
 | Sensör uzatma kablosu | — | Evde | Cat6 kablo evde var; yetmezse kırmızı ve siyah montaj kablosu (§2.2) uzatma olarak kullanılır, teller etiketlenir |
 | Radyasyon kalkanı için beyaz, havalandırmalı küçük kap | 1 | Market | DHT22 doğrudan güneşte yanlış okur |
 | Şeffaf oje | 1 | Evde var | Kapasitif sensör kart kenarları |
 | Soğuk silikon (şeffaf, nötr), 1 tüp | 1 | Hırdavat | Elektronik kutusunun kablo girişleri. Asetik (sirke kokulu) tip bakır uçları karartabilir; sıcak silikon dışarıda tutmaz. Alınacak |
-| Mezür / ölçü kabı (1 L, ml işaretli) | 1 | Market | Elle sulama ve akış sensörü kalibrasyonu. Evde yok, alınacak |
+| Mezür / ölçü kabı (1 L, ml işaretli) | 1 | Ödünç | Elle sulama ve akış sensörü kalibrasyonu. 29 Kasım 2026: Aysima'dan ödünç alındı, deney bitene kadar kullanılır; masrafa yazılmaz |
 | Mutfak terazisi (1 g hassasiyet) | 1 | Evde var | Gravimetrik kalibrasyon (E1), hasatta taze ağırlık |
 | USB-C şarj aleti (5 V 3 A / en az 15 W) ve kablo | 1 | Evde | UNO Q beslemesi |
 
@@ -206,17 +206,33 @@ Durum (21 Kasım 2026): MOSFET kartları lehimlendi (ilk karttaki bir GND lehimi
 | Trendyol "60x40 plastik kasa" | Ör. 60×40×20 katlanır kasa ~1.150 TL; 40×60×30 kapalı kasa ~840 TL (17.10.2026) |
 | Hırdavat / ambalaj toptancısı ("Euro kasa", "stok kasası") | Kapalı plastik kasa, adet bazında |
 
-- Tabana 6–8 adet drenaj deliği açılır. Altına tepsi konursa **süzülen su (D)** ölçülebilir; su dengesi için ek veri olur.
-- Astar: dokusuz jeotekstil keçe (100–150 g/m²) tabana ve yanlara serilir; toprağı tutar, suyu geçirir. Naylon kullanılmaz: suyu tutar, süzülen su ölçülemez.
+- Tabana 6–8 adet drenaj deliği açılır. Altına tepsi konursa **süzülen su (D)** ölçülebilir; su dengesi için ek veri olur. 29 Kasım 2026: tepsi bulunamadı; kasalar masada takozların üstünde durur (dipleri kendi suyunda kalmaz), D ölçülmez.
+- Astar: toprağı tutan, suyu geçiren bir örtü tabana ve yanlara serilir. Plandaki dokusuz jeotekstil keçe (100–150 g/m²) bulunamadığı için siyah dokuma polipropilen zemin örtüsü kullanıldı (29 Kasım 2026). Naylon kullanılmaz: suyu tutar.
 - Toprak: iki yatağa aynı torbadan, aynı karışım (ör. bahçe toprağı + torf + perlit), aynı sıkılıkta konur.
-- Toprak derinliği ≈ 15 cm (en az 12 cm): alt sensör 10 cm'de durur ve kasanın dibindeki 2–3 cm'lik doygun tabakanın üstünde kalmalıdır; karar modelinde kök bölgesi 100 mm alınır. İki kasa aynı yüksekliğe doldurulur ve derinlik not edilir.
+- Toprak derinliği ≈ 15 cm (en az 12 cm): alt sensör 10 cm'de durur ve kasanın dibindeki 2–3 cm'lik doygun tabakanın üstünde kalmalıdır; karar modelinde kök bölgesi 100 mm alınır. İki kasa aynı yüksekliğe doldurulur ve derinlik not edilir. Toprak çökmeye devam ettiği için derinlik sensörler girmeden önce yeniden ölçülür.
 - Tabana çakıl, strafor ya da benzeri dolgu konmaz: doygun tabakayı yukarı, sensör seviyesine taşır ve ölçümü bozar.
+
+**Hazırlık ve ekim kaydı (29 Kasım 2026)**
+
+| | Kasa 1 (Özçiçek) | Kasa 2 (Can Ticaret) |
+| :--- | :--- | :--- |
+| Toprak | 30 L + 20 L = 50 L | 30 L + 20 L = 50 L |
+| İlk sulama | 4000 mL (biraz bekledikten sonra dipten su geldi) | 4000 mL (aralıklı verildi; 4000 mL'de dipten su geldi) |
+| Ek toprağa karıştırılan su | 2400 mL | 2400 mL |
+| Ekimden önce toplam su | 6400 mL (≈ 38 mm) | 6400 mL (≈ 38 mm) |
+| Toprak derinliği (2 saat süzülmeden sonra) | 16 cm | 16 cm |
+| Ekim | 17.00, 4 sıra, serpilerek | 17.00, 4 sıra, serpilerek |
+| Ekimden sonra su | 170 mL | 170 mL |
+
+- İki kasa özdeştir (iç ölçü ≈ 47 × 36 × 25 cm). Hangisinin Yatak A, hangisinin Yatak B olacağı henüz belirlenmedi.
+- Tohumlar sayılmadan serpildi; tohum sayısı yaklaşıktır, bu yüzden çimlenme oranı yalnızca yaklaşık verilir. Fideler iki aşamada seyreltilir; son seyreltmede iki kasada eşit sayıda bitki bırakılır (≈ 4 cm arayla), en geç A/B başlamadan (17 Aralık).
+- Sistem kurulana kadar iki kasa ölçü kabıyla eşit miktarda elle sulanır: üstteki 1 cm kuruyunca kasa başına ≈ 170 mL (≈ 1 mm). Her sulamanın tarihi, saati ve kasa başına mL'si kaydedilir.
 
 ## 8. Balkon kurulumu — Adana
 
 - **Yağmur deneyi bozar.** Yağmur ölçülmeyen bir su girdisidir (P); su bütçesini ve A/B karşılaştırmasını geçersiz kılar. Adana'da yağışlı dönem Kasım–Şubat'tır ve A/B dönemi (17 Aralık – 5 Ocak) tam bu döneme denk gelir. Yataklar yağmur almamalı:
   - saçak / kapalı balkon bölümü, **veya**
-  - şeffaf PE / polikarbonat örtü (yanları havalandırmalı), **veya**
+  - şeffaf PE / polikarbonat örtü (yanları havalandırmalı; seçilen, 29 Kasım 2026: yarı saydam sera naylonu), **veya**
   - raflı mini balkon serası (~2.000 TL; ılık havada kapağı açık tutulmalı, aşırı ısınmaya dikkat).
 - **Elektronik:** elektronik kutusu (buat) yağmur ve doğrudan güneş almayan yere konur; kablo girişleri silikonla kapatılır, kablolar kaba aşağıdan girer (damla döngüsü). Priz kaçak akım korumalı olmalı.
 - **Depolar:** ışık geçirmeyen ve kapaklı 12 L kova (yosun, sivrisinek, yağmur suyu girişi). Şamandıra kovaya monte edilir; her dolumda kovanın yanına çizilen litre işaretleriyle depo hacmi elle kaydedilir.
@@ -229,7 +245,7 @@ Durum (21 Kasım 2026): MOSFET kartları lehimlendi (ilk karttaki bir GND lehimi
 
 | Dönem | Donanım ve tesisat | Yazılım |
 | :--- | :--- | :--- |
-| **23 – 30 Kasım** | Yatakları hazırla (kasa, tepsi, toprak); **ekim en geç 30 Kasım** (sistem kurulana kadar ölçü kabıyla eşit elle sulama ve kayıt); sensörlere oje | Sözleşme v1, test hattı, Bridge PoC (yazılım planı Faz 0) |
+| **23 – 30 Kasım** | Yataklar hazırlandı (kasa, astar, toprak); **ekim 29 Kasım'da yapıldı** (sistem kurulana kadar ölçü kabıyla eşit elle sulama ve kayıt; bkz. §7); sensörlere oje | Sözleşme v1, test hattı, Bridge PoC (yazılım planı Faz 0) |
 | **1 – 7 Aralık** | İlk güç verme ve testler (§6.1); kalibrasyon (**E1**); **sensörler ve DHT22 toprakta, en geç 7 Aralık** | Gerçek veri hattı: Bridge → SQLite, kalibrasyon modülü (Faz 1) |
 | **8 – 14 Aralık** | Sulama hattı ve kural tabanlı sulama iki yatakta; **E3** güvenlik testleri; **E2** kuruma eğrileri | Komutlar, heartbeat, zamanlayıcı ve eşik politikası, karar kaydı, bütçe, kalite kontrolleri (Faz 2). Paralelde, 7–16 Aralık: gölge modda model ve pano (Faz 3; öncelik Faz 2'de, 28 Kasım 2026 kararı) |
 | **15 – 16 Aralık** | Son kontroller; **16 Aralık kod ve donanım dondurma** | Son kontroller; `v1.0-freeze` etiketi |

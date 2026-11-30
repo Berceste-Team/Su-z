@@ -388,7 +388,7 @@ Faz 0–2 tarihten çok **sırayla** bağlıdır: bir faz bitmeden sonrakinin ve
 
 - **Faz 0 — Sözleşme, altyapı, PoC:** bu rapor ve sözleşme v1 onaylanır, test hattı ve Tailscale kurulur, Bridge PoC çalışır.
 - **Faz 1 — Gerçek veri hattı:** gerçek ölçümler SQLite'a girmeye başlar; kalibrasyon ve CSV dışa aktarımı hazırdır. Bu andan itibaren kaydedilen her ölçüm deneme verisidir.
-- **Faz 2 — Kural tabanlı sulama (MVP):** zamanlayıcı (Yatak A) ve eşik kuralı (Yatak B) gerçek pompayı sürer; komutlar, heartbeat, karar kaydı, bütçe ve kalite kontrolleri çalışır (Yatak B'nin "sensör şüpheliyse sulama yok" kuralı kalite kontrollerine dayanır). E3 test planı yazılır ve güvenlik testleri (E3) bu fazda yapılır.
+- **Faz 2 — Kural tabanlı sulama (MVP):** zamanlayıcı (Yatak A) ve eşik kuralı (Yatak B) gerçek pompayı sürer; komutlar, heartbeat, karar kaydı, bütçe ve kalite kontrolleri çalışır (Yatak B'nin sensör arızası kuralı bunlara dayanır: tek sensör şüpheliyse karar diğerine göre verilir, ikisi birden şüpheliyse sulama yapılmaz; §4.6). E3 test planı yazılır ve güvenlik testleri (E3) bu fazda yapılır.
 - **Faz 3 — Model ve pano (Faz 2 ile paralel):** nem tahmini (önce gölge modda: karar üretir ama pompayı sürmez), pano, senaryo motoru ve E4 test planı. Roka eşikleri deneme verisiyle ayarlanır.
 - **Kod dondurma:** sistemin deneme verisinde doğru çalıştığı görülünce kod etiketlenir; sonrasında yalnızca güvenlik düzeltmesi yapılır.
 - **Faz 4 — Tam veri toplama (A/B):** aynı bitkiler üzerinde Yatak A zamanlayıcıyla, Yatak B Suİz ile sulanır. Yayımlanacak sonuçlar yalnızca bu dönemin verisinden çıkar.
@@ -456,7 +456,7 @@ Görevler fazlara (§8) ve bağımlılığa göre sıralıdır; kimin hangi gör
 | 10 | Gece CSV dışa aktarımı ve `deploy.sh` | 1 | Yapılacak | `data/export/` altında günlük dosya oluşuyor; dağıtım tek komut |
 | 11 | Komutlar ve heartbeat (`control/`) | 2 | Yapılacak | `suiz_irrigate` dönüş kodları kaydediliyor; heartbeat 15 sn'de bir gidiyor |
 | 12 | Zamanlayıcı politikası (Yatak A) | 2 | Yapılacak | Günde iki istek, her biri ≈ 1 mm (≈ 170 mL) |
-| 13 | Kural tabanlı politika (Yatak B) | 2 | Yapılacak | Eşik altında istek üretiyor; sensör şüpheliyse üretmiyor |
+| 13 | Kural tabanlı politika (Yatak B) | 2 | Yapılacak | Eşik altında istek üretiyor; tek sensör şüpheliyse kararı diğerine göre veriyor, ikisi birden şüpheliyse istek üretmiyor; 24 saatten uzun sürerse yedek doz (§4.6, #14) |
 | 14 | Karar kaydı, olay kaydı ve su bütçesi (mm) | 2 | Yapılacak | Her karar ve MCU sonucu gerekçesiyle kayıtlı; kalan bütçe doğru |
 | 15 | Kalite kontrolleri ve sağlık skoru | 2 | Yapılacak | Mock arızalarının hepsi yakalanıyor; testleri var |
 | 16 | MVP uçtan uca, iki yatak | 2 | Yapılacak | Gerçek veri → karar → istek → MCU sonucu kayıtta |
@@ -465,5 +465,5 @@ Görevler fazlara (§8) ve bağımlılığa göre sıralıdır; kimin hangi gör
 | 19 | Fizik tabanlı simülatör | 3 | Yapılacak | Su dengesi formülüyle (README §7.3) veri üretiyor |
 | 20 | Tahmin modeli v1, baz çizgisi, gölge mod | 3 | Yapılacak | Deneme verisinde MAE baz çizgisiyle karşılaştırıldı |
 | 21 | Senaryo motoru ve roka profili | 3 | Yapılacak | %20 ve %40 kesinti senaryoları hesaplanıyor |
-| 22 | E3 ve E4 test planları | 3 | Yapılacak | Her senaryo için adım ve beklenen sonuç yazılı |
+| 22 | E3 (Faz 2) ve E4 (Faz 3) test planları | 2–3 | Yapılacak | Her senaryo için adım ve beklenen sonuç yazılı |
 | 23 | Kod dondurma | 3 | Yapılacak | Main etiketlendi (`v1.0-freeze`); tam veri toplama başladı |
