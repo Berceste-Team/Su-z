@@ -248,14 +248,17 @@ flowchart LR
 ```mermaid
 flowchart TD
     A["Ölçüm - 60 sn'de bir, medyan filtreli"] --> B["Sensör sağlığı ve anomali kontrolü"]
-    B -->|"Şüpheli"| G["Güvenli Bekleme: model askıda, uyarı; 24 saatten uzun sürerse yedek doz"]
-    B -->|"Sağlıklı"| C["Toprak nemi tahmini - 1, 3, 6 saat"]
+    B -->|"İki sensör de sağlıklı"| C["Toprak nemi tahmini - 1, 3, 6 saat"]
+    B -->|"Tek sensör şüpheli: karar sağlam sensöre göre"| C
+    B -->|"İki sensör de şüpheli: sulama yok"| G["Güvenli Bekleme: model askıda, uyarı"]
+    G -->|"İki sensör de 24 saatten uzun şüpheli"| Y["Yedek doz (Python isteği): Yatak A'nın zamanlayıcı dozu, kayıtta işaretli"]
     C --> D["Politika: tahmin, ürün eşiği, bütçe hızı"]
     D -->|"Eşiğe uzak"| N["Normal / İzleme"]
     D -->|"Sulama gerekli"| E["Doz hesabı - bütçe tavanı içinde"]
     D -->|"Bütçe kritik"| K["Kritik Su: yalnızca öncelikli sulama"]
     E --> F["MCU güvenlik denetçisi"]
     K --> F
+    Y --> F
     F -->|"Depo boş veya limit aşıldı"| L["Kilit ve alarm"]
     F -->|"Onay"| P["Pompa ON"]
     P --> Q["Akış ve depo düşüşü doğrulaması"]
@@ -374,7 +377,7 @@ Tek bir sensör değerine körü körüne güvenilmez. Sistem, klasik ve öğren
 | **Tahmin artığı** | Ölçüm ile model tahmini arasındaki fark, sağlam (robust) z-skor ile | Model beklentisine uymayan ölçümler |
 | Sulama sonrası tepki | Sulamadan sonra 15 dakika içinde beklenen artış | Tıkanık hat, sensör temassızlığı |
 
-Her sensör için **sağlık skoru** (0–1) üretilir. Skor düşük olduğunda veri karar sürecine alınmaz; sistem **Güvenli Bekleme** durumuna geçer (bkz. 7.5). Bu katmanların bir kısmı bilinçli olarak klasik sinyal işlemedir: basit, denetlenebilir kurallar ile öğrenilmiş artık analizi birlikte kullanılır. Tahmin artığı temelli kontrol, karşılaştırma amacıyla Isolation Forest ile de denenecektir.
+Her sensör için **sağlık skoru** (0–1) üretilir. Skoru düşük olan sensörün verisi karar sürecine alınmaz. Yatak B'de tek nem sensörü şüpheliyse karar sağlam sensöre göre verilir; ikisi birden şüpheliyse sistem **Güvenli Bekleme** durumuna geçer (bkz. 7.5). Bu katmanların bir kısmı bilinçli olarak klasik sinyal işlemedir: basit, denetlenebilir kurallar ile öğrenilmiş artık analizi birlikte kullanılır. Tahmin artığı temelli kontrol, karşılaştırma amacıyla Isolation Forest ile de denenecektir.
 
 ### 7.5 Karar politikası ve su bütçesi
 
@@ -399,7 +402,7 @@ Sulama; şu koşulların **tümü** sağlandığında istenir:
 | 🟡 **İzleme** | Eşiğe 3–12 saat var | Ölçüm ve tahmin sıklığını artır |
 | 🔵 **Sulama** | Eşiğe ≤ 3 saat, güven yeterli, bütçe uygun | Doz hesapla, MCU denetçisine istek gönder |
 | 🟠 **Kritik Su** | Bütçe hızı, beklenen su ihtiyacının %70'inin altında veya depo düşük | Yalnızca kritik eşik altında ve azaltılmış hedefle (kıt su sulaması) |
-| ⚪ **Güvenli Bekleme** | Sensör şüpheli veya güven düşük | Model askıya alınır, uyarı verilir. Yatak B'de tek sensör şüpheliyse karar diğerine göre verilir; ikisi birden şüpheliyse sulama yapılmaz. Bu durum 24 saatten uzun sürerse Python, Yatak A'nın zamanlayıcı dozunu Yatak B'ye uygular; doz kayda "yedek doz" olarak girer ve sonuç raporunda işaretlenir. MCU kendi başına sulama yapmaz (28 Kasım 2026 kararı) |
+| ⚪ **Güvenli Bekleme** | Yatak B'de iki nem sensörü birden şüpheli veya güven düşük | Model askıya alınır, uyarı verilir. Tek sensör şüpheliyse bu duruma geçilmez, karar diğerine göre verilir. İki sensör birden şüpheliyse sulama yapılmaz; bu 24 saatten uzun sürerse Python, Yatak A'nın zamanlayıcı dozunu Yatak B'ye uygular; doz kayda "yedek doz" olarak girer ve sonuç raporunda işaretlenir. MCU kendi başına sulama yapmaz (28 Kasım 2026 kararı) |
 | 🔴 **Kilit** | Depo boş, akış yok veya limit aşıldı | Pompa kapatılır, alarm; kullanıcı müdahalesi gerekir |
 
 Eşikler ve katsayılar başlangıç değerleridir; E1–E3 deneylerinde kalibre edilir.
