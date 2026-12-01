@@ -250,7 +250,7 @@ footer p{max-width:80ch}
 <section id="guvenlik">
   <div class="wrap">
     <h2><small>06 · GÜVENLİK</small>Yanlış kararın zararını sınırlamak</h2>
-    <p class="sub">Aşağıdaki kurallar mikrodenetleyicide, yapay zekâdan ve Linux'tan bağımsız çalışacak şekilde tasarlandı. Her biri deneyden önce tek tek sınanacak; sonuçlar burada yayımlanacak.</p>
+    <p class="sub">Kuralların çoğu mikrodenetleyicide, yapay zekâdan ve Linux'tan bağımsız çalışacak şekilde tasarlandı; sensör arızası ve bütçe kaydı Linux tarafındaki Python'dadır. Her biri deneyden önce tek tek sınanacak; sonuçlar burada yayımlanacak.</p>
     <div class="tw"><table>
       <thead><tr><th>OLAY</th><th>TEPKİ</th></tr></thead>
       <tbody>
@@ -259,7 +259,7 @@ footer p{max-width:80ch}
         <tr><td>Aşırı sulama</td><td>MCU her pompa çalışmasını en çok 60 saniye ile sınırlar ve aynı yatakta sulamalar arasında en az 20 dakika bekler. Yatak başına son 24 saatin kayan penceresinde geçici tavan <strong>9000 akış darbesi</strong>. Bu tavanı aşacak istek reddedilir.</td></tr>
         <tr><td>Linux tarafı donar</td><td>60 saniye sinyal gelmezse pompa kapanır; Linux yeniden haber verene kadar sulama yapılmaz</td></tr>
         <tr><td>Elektrik gidip gelir</td><td>Pompa kapalı başlar; bütçe durumu kayıttan geri yüklenir</td></tr>
-        <tr><td>Sensör saçmalar</td><td>Veri karara alınmaz, sistem güvenli beklemeye geçer</td></tr>
+        <tr><td>Sensör saçmalar</td><td>Şüpheli sensör karara alınmaz; Yatak B'de karar diğer sensöre göre verilir. İki sensör birden şüpheliyse sulama yapılmaz ve uyarı verilir; bu 24 saatten uzun sürerse Yatak A'nın zamanlayıcı dozu uygulanır ve sonuçlarda işaretlenir</td></tr>
       </tbody>
     </table></div>
     <p style="margin-top:16px">Python, su bütçesini mm cinsinden ayrı bir 72 saatlik kayan pencerede izler. Büyük dozları ölçülen debiye göre yaklaşık 50 saniyeye sığan parçalara böler, parçalar arasında aynı yatakta en az 20 dakika bekler ve hepsini tek karar olarak kaydeder. Gerçek pompa debisi ve litre başına darbe sayısı ilk donanım testinde ölçülecek. Ayrıntılar <a href="https://github.com/Berceste-Team/Su-z/blob/main/docs/yazilim-plani.md#47-donanım-tarafının-kararını-bekleyenler">yazılım planı §4.7</a> bölümünde.</p>
