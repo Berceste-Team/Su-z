@@ -71,11 +71,11 @@ class SQLiteMeasurementStore:
             return False
 
     def read(
-        self, *, bed_id: str | None = None, is_synthetic: bool | None = None
+        self, *, bed_id: str | None = None, is_synthetic: bool | None = False
     ) -> list[Measurement]:
-        """Read in UTC timestamp order. Use is_synthetic=False for real data only.
+        """Read real measurements by default, ordered by UTC timestamp.
 
-        Omitting is_synthetic, or passing None, includes both real and mock data.
+        Pass is_synthetic=True for synthetic measurements or None for both kinds.
         """
         if is_synthetic is not None and type(is_synthetic) is not bool:
             raise ValueError("is_synthetic must be a boolean or None")

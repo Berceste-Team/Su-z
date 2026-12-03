@@ -208,17 +208,17 @@ def test_disconnect_sentinel_becomes_none_in_sqlite(tmp_path):
 
     disconnected = messages[5]["args"]
     assert (disconnected.soil10_adc, disconnected.soil10_st) == (-1, 1)
-    records = store.read()
+    records = store.read(is_synthetic=True)
     assert len(records) == 12
     assert all(record.is_synthetic and record.timestamp.tzinfo is timezone.utc for record in records)
-    bed_b = store.read(bed_id="B")
+    bed_b = store.read(bed_id="B", is_synthetic=True)
     assert bed_b[1].sensors["soil_10cm_adc"] is None
     assert bed_b[1].sensors["soil_5cm_adc"] == disconnected.soil5_adc
     assert bed_b[1].sensors["flow_pulses_total"] == 0
     assert bed_b[1].sensors["up_ms"] == 60_000
     assert bed_b[1].sensors["seq"] == 1
     assert bed_b[2].sensors["soil_10cm_adc"] is not None
-    assert len(store.read(bed_id="ENV")) == 4
+    assert len(store.read(bed_id="ENV", is_synthetic=True)) == 4
 
 
 def test_ambient_error_and_real_provenance_are_preserved(tmp_path):
@@ -231,7 +231,7 @@ def test_ambient_error_and_real_provenance_are_preserved(tmp_path):
         source="device",
     )
     assert store.save(mock) and store.save(real)
-    saved_real, saved_mock = store.read(bed_id="ENV")
+    saved_real, saved_mock = store.read(bed_id="ENV", is_synthetic=None)
     assert saved_real.is_synthetic is False
     assert saved_real.sensors["air_temperature_c"] is None
     assert saved_real.sensors["relative_humidity_pct"] is None

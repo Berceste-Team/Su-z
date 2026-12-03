@@ -28,7 +28,7 @@ def test_mock_stream_round_trips_through_sqlite(store):
     for record in records:
         assert store.save(mock_to_measurement(record)) is True
 
-    saved = store.read()
+    saved = store.read(is_synthetic=True)
     assert len(saved) == 6
     for record, measurement in zip(records, saved):
         assert measurement.bed_id == record["bed_id"]
@@ -46,7 +46,7 @@ def test_mock_stream_round_trips_through_sqlite(store):
             "soil_10cm_pct": deep["moisture_pct"],
         }
 
-    bed_b = store.read(bed_id="B")
+    bed_b = store.read(bed_id="B", is_synthetic=True)
     assert bed_b[1].sensors["soil_10cm_adc"] is None
     assert bed_b[1].sensors["soil_10cm_pct"] is None
     assert bed_b[2].sensors["soil_10cm_adc"] is not None
@@ -59,7 +59,7 @@ def test_offset_timestamp_and_replayed_stream_keep_one_row(store):
     replay = next(generate_records(start=START, samples=1, seed=42))
     replay["timestamp"] = START.isoformat()
     assert store.save(mock_to_measurement(replay)) is False
-    saved, = store.read()
+    saved, = store.read(is_synthetic=True)
     assert saved.timestamp.isoformat() == "2026-11-21T06:00:00+00:00"
 
 
@@ -71,11 +71,11 @@ def test_changed_payload_conflicts_unless_it_has_a_distinct_source(store):
 
     with pytest.raises(ValueError, match="identity already exists"):
         store.save(mock_to_measurement(record, source="mock-run-1"))
-    assert store.read() == [first]
+    assert store.read(is_synthetic=True) == [first]
 
     second = mock_to_measurement(record, source="mock-run-2")
     assert store.save(second) is True
-    assert store.read() == [first, second]
+    assert store.read(is_synthetic=True) == [first, second]
 
 
 def test_unsampled_channel_stays_absent_after_storage(store):
@@ -83,7 +83,7 @@ def test_unsampled_channel_stays_absent_after_storage(store):
     del record["relative_humidity_pct"]
     del record["soil"][0]["moisture_pct"]
     assert store.save(mock_to_measurement(record)) is True
-    saved, = store.read()
+    saved, = store.read(is_synthetic=True)
     assert "relative_humidity_pct" not in saved.sensors
     assert "soil_5cm_pct" not in saved.sensors
     assert saved.sensors["soil_5cm_adc"] == record["soil"][0]["raw_adc"]
@@ -182,7 +182,7 @@ def test_v1_adc_and_status_round_trip_without_exposing_faults_as_usable(
     message["args"] = (*args[:4], adc5, adc10, st5, st10, *args[8:])
     assert store.save(v1_to_measurement(message, source="mock"))
 
-    saved, = store.read(bed_id="A")
+    saved, = store.read(bed_id="A", is_synthetic=True)
     assert saved.sensors["soil_5cm_raw_adc"] == raw5
     assert saved.sensors["soil_10cm_raw_adc"] == raw10
     assert saved.sensors["soil_5cm_st"] == st5

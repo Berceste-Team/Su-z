@@ -37,9 +37,9 @@ def test_round_trip_after_reopening(tmp_path, store, measurement):
     assert db_path.is_file()
     reopened = SQLiteMeasurementStore(db_path)
     reopened.initialize()
-    assert reopened.read() == [measurement]
-    assert reopened.read()[0].sensors["soil_10cm_adc"] is None
-    assert "soil_10cm_pct" not in reopened.read()[0].sensors
+    assert reopened.read(is_synthetic=True) == [measurement]
+    assert reopened.read(is_synthetic=True)[0].sensors["soil_10cm_adc"] is None
+    assert "soil_10cm_pct" not in reopened.read(is_synthetic=True)[0].sensors
 
 
 def test_read_orders_by_timestamp_and_can_filter_by_bed(store, measurement):
@@ -48,9 +48,9 @@ def test_read_orders_by_timestamp_and_can_filter_by_bed(store, measurement):
     for record in (later, other_bed, measurement):
         store.save(record)
 
-    assert store.read() == [measurement, other_bed, later]
-    assert store.read(bed_id="B") == [other_bed]
-    assert store.read(bed_id="unknown") == []
+    assert store.read(is_synthetic=True) == [measurement, other_bed, later]
+    assert store.read(bed_id="B", is_synthetic=True) == [other_bed]
+    assert store.read(bed_id="unknown", is_synthetic=True) == []
 
 
 def test_same_instant_with_different_offset_is_an_identical_retry(store, measurement):
@@ -63,22 +63,22 @@ def test_same_instant_with_different_offset_is_an_identical_retry(store, measure
 
     assert store.save(measurement) is True
     assert store.save(retry) is False
-    assert store.read() == [measurement]
-    assert store.read()[0].timestamp.tzinfo == timezone.utc
+    assert store.read(is_synthetic=True) == [measurement]
+    assert store.read(is_synthetic=True)[0].timestamp.tzinfo == timezone.utc
 
 
 def test_conflicting_retry_preserves_original(store, measurement):
     store.save(measurement)
     with pytest.raises(ValueError, match="identity already exists"):
         store.save(replace(measurement, sensors={"soil_5cm_adc": 2100}))
-    assert store.read() == [measurement]
+    assert store.read(is_synthetic=True) == [measurement]
 
 
 def test_concurrent_retries_insert_only_one_row(store, measurement):
     with ThreadPoolExecutor(max_workers=2) as executor:
         results = list(executor.map(store.save, [measurement, measurement]))
     assert sorted(results) == [False, True]
-    assert store.read() == [measurement]
+    assert store.read(is_synthetic=True) == [measurement]
 
 
 def test_different_sources_and_synthetic_flags_get_distinct_identities(store, measurement):
@@ -88,7 +88,7 @@ def test_different_sources_and_synthetic_flags_get_distinct_identities(store, me
     for record in (measurement, real, other_source):
         assert store.save(record) is True
 
-    assert store.read() == [other_source, real, measurement]
+    assert store.read(is_synthetic=None) == [other_source, real, measurement]
 
 
 def test_sql_like_metadata_is_stored_and_filtered_as_text(store, measurement):
@@ -96,14 +96,14 @@ def test_sql_like_metadata_is_stored_and_filtered_as_text(store, measurement):
     record = replace(measurement, bed_id=sql_like_bed, source="source'); DROP TABLE measurements;")
     store.save(record)
     store.save(measurement)
-    assert store.read(bed_id=sql_like_bed) == [record]
-    assert len(store.read()) == 2
+    assert store.read(bed_id=sql_like_bed, is_synthetic=True) == [record]
+    assert len(store.read(is_synthetic=True)) == 2
 
 
 def test_can_record_an_observation_with_no_sensor_values(store, measurement):
     missing = replace(measurement, sensors={})
     assert store.save(missing) is True
-    assert store.read() == [missing]
+    assert store.read(is_synthetic=True) == [missing]
 
 
 @pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf"), "38", True, {}])
@@ -139,7 +139,24 @@ def test_read_filters_provenance_and_combines_with_bed_filter(store, measurement
     assert store.read(bed_id="B", is_synthetic=False) == [real_other_bed]
     assert store.read(bed_id="B", is_synthetic=True) == []
     assert store.read(is_synthetic=None) == [real, measurement, real_other_bed]
-    assert store.read() == [real, measurement, real_other_bed]
+    assert store.read(bed_id="A", is_synthetic=True) == [measurement]
+    assert store.read(bed_id="A", is_synthetic=None) == [real, measurement]
+
+
+@pytest.mark.parametrize(
+    ("filters", "expected_beds"),
+    [({}, ["A", "B"]), ({"bed_id": "A"}, ["A"])],
+    ids=["all-beds", "one-bed"],
+)
+def test_read_defaults_to_real_measurements(store, measurement, filters, expected_beds):
+    real = replace(measurement, is_synthetic=False)
+    real_other_bed = replace(real, bed_id="B")
+    for record in (real_other_bed, measurement, real):
+        store.save(record)
+
+    records = store.read(**filters)
+    assert all(not record.is_synthetic for record in records)
+    assert [record.bed_id for record in records] == expected_beds
 
 
 @pytest.mark.parametrize("flag", [0, 1, "true", []])
