@@ -333,7 +333,7 @@ su-z/
 │   ├── ingest/
 │   │   ├── mock_adapter.py     ✅ mock ve v1 mesajları → Measurement
 │   │   ├── contract.py         ✅ §4'teki mesaj adları, alan sıraları ve kodların Python karşılığı
-│   │   ├── bridge_adapter.py   suiz_* mesajları → Measurement; kartı tanıyan TEK dosya
+│   │   ├── bridge_adapter.py   Bridge ölçüm mesajları → Measurement
 │   │   └── calibration.py      ham ADC → % nem, darbe → litre
 │   ├── control/
 │   │   ├── commands.py         suiz_irrigate, suiz_reset_lock çağrıları
@@ -370,7 +370,7 @@ su-z/
 └── .github/workflows/tests.yml CI: her PR'da testler (Python 3.13 ve 3.14)
 ```
 
-**Kural:** `arduino.app_utils` (Bridge) yalnızca `bridge_adapter.py` ve `control/` içinde import edilir. Geri kalan her şey Windows'ta mock veriyle çalışır ve test edilir. Dosya adları öneridir; modül başlarken PR'da netleşir.
+**Bridge erişimi.** `arduino.app_utils` yalnızca `app/ingest/bridge_adapter.py` ve `app/control/` içinde import edilebilir. Ölçüm alımı için `bridge_adapter.py`, MCU komutları ve heartbeat için `app/control/` planlanıyor. Geri kalan her şey Windows'ta mock veriyle çalışır ve test edilir. Dosya adları öneridir; modül başlarken PR'da netleşir.
 
 ## 8. Fazlara göre plan ve takvim
 
@@ -385,7 +385,7 @@ flowchart LR
     F4 --> F5["Faz 5<br/>Analiz ve yayın"]
 ```
 
-Faz 0–2 tarihten çok **sırayla** bağlıdır: bir faz bitmeden sonrakinin verisi güvenilir olmaz. **Faz 3, 7–16 Aralık arasında Faz 2 ile paralel yürür; öncelik Faz 2'dedir** (28 Kasım 2026 kararı, #17). Gerekçe: tek ekimde fazlar sırayla yürürse takvime sığmıyor (14 Aralık kural tabanlı sulama, 16 Aralık kod dondurma). Görevlerin ayrıntısı §11'de.
+Faz 0–2 tarihten çok **sırayla** bağlıdır: bir faz bitmeden sonrakinin verisi güvenilir olmaz. **Faz 3, 7–16 Aralık arasında Faz 2 ile paralel yürür; öncelik Faz 2'dedir** (28 Kasım 2026 kararı, #17). Gerekçe: tek ekimde fazlar sırayla yürürse takvime sığmıyor (14 Aralık kural tabanlı sulama, 16 Aralık kod dondurma). Güncel görevler GitHub Issues üzerinden takip edilir (bkz. §11).
 
 - **Faz 0 — Sözleşme, altyapı, PoC:** bu rapor ve sözleşme v1 onaylanır, test hattı ve Tailscale kurulur, Bridge PoC çalışır.
 - **Faz 1 — Gerçek veri hattı:** gerçek ölçümler SQLite'a girmeye başlar; kalibrasyon ve CSV dışa aktarımı hazırdır. Bu andan itibaren kaydedilen her ölçüm deneme verisidir.
@@ -422,7 +422,7 @@ Sketch §4'teki adlarla ve alan sıralarıyla yazılır. Aşağıdaki maddeler d
 **Sözleşme ve Bridge**
 
 - [ ] Mesaj adları, alan sıraları ve kodlar (§4.2–4.5) sketch'e birebir uygulanır; ad ya da sıra değişikliği önce §4'e işlenir.
-- [ ] `suiz_irrigate` `provide_safe` ile karşılanır; her istek için `suiz_irrigation_result` gönderilir.
+- [ ] `suiz_irrigate` çağrısı `provide_safe` ile karşılanır. MCU, `suiz_irrigation_result` mesajını yalnızca `OK` ile kabul edilen bir sulama sona erdiğinde tam bir kez gönderir. Reddedilen isteğin ret kodu `suiz_irrigate` çağrısına anında yanıt olarak döner.
 - [ ] Heartbeat 60 saniye gelmezse pompa kapatılır, güvenli beklemeye geçilir (pompa çalışmaz) ve `HEARTBEAT_LOST` gönderilir.
 - [ ] Akış darbeleri kesmeyle sayılır ve toplam sayacı sıfırlanmaz.
 - [ ] Bridge PoC (§4.6) yazılım tarafıyla birlikte çalıştırılır.
