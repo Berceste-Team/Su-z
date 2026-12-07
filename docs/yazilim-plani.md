@@ -1,6 +1,6 @@
 # Suİz — Yazılım Planı ve Durum Raporu
 
-Nov 23, 2026 · @Aysima · **TASLAK — ekip onayı bekliyor**
+23 Kasım 2026 · @Aysima · Durum bilgisi 1 Aralık 2026'da güncellendi.
 
 ## 1. Amaç ve kapsam
 
@@ -264,28 +264,29 @@ answer = Bridge.call("suiz_irrigate", 1, req_id, "B", target_pulses, 60)
    **Karar (26 Kasım 2026, donanım):** heartbeat kaybında güvenli bekleme: pompa hiç çalışmaz, ilk heartbeat'te normal moda dönülür. Gerekçe: Python birkaç dakikada yeniden başlar; olası bir yedek sulama ise kaydı ve bütçeyi karıştırır. Proje sitesi ve README §5, §8 bu karara göre güncellendi.
 4. ⏳ **Akış darbelerinin kesmeyle sayılması.** Kesme pinlerinin UNO Q çekirdeğinde çalıştığı henüz doğrulanmadı (proje sitesi, "Henüz doğrulanmadı").
    **Karar (26 Kasım 2026, donanım): test sonrası.** `attachInterrupt` D2/D3'te ilk güç verme haftasında (en geç 7 Aralık) denenir. Çalışmazsa yedek yöntem: ana döngüde yaklaşık 1 ms'de bir pini yoklayıp kenar saymak (§4.1 madde 9). `target_pulses` iki durumda da aynı kalır. Test sonucu buraya yazılınca ⏳ kaldırılır.
-5. **60 sn sınırı ve debi.** Tahmini debi dakikada 0,5–1 L ise 60 saniyelik sınır tek sulamayı yaklaşık 0,5–1 L ile (≈ 3–6 mm) kısıtlar; README §4.3 ise tek sulamayı 0,85 L'ye (5 mm) kadar ve debiyi 1–2 L/dk olarak varsayar.
-   **Karar (28 Kasım 2026, donanım, #11):** MCU'daki 60 sn sabit sınırı değişmez. Python büyük bir dozu, ölçülen debiyle yaklaşık 50 saniyeye sığan parçalara böler; parçalar arasında en az 20 dk (`MIN_INTERVAL`) bekler ve parçaları tek karar olarak kaydeder. Parça büyüklüğü debi ölçülünce (en geç 7 Aralık) kesinleşir. Gerekçe: ≈ 170 mL'lik zamanlayıcı dozu (≈ 1 mm, ≈ 0,17 m² yatak) 10–20 sn sürer, sınırın altındadır; sorun yalnızca büyük Suİz dozlarında çıkar. README §4.3'ün buna göre eşitlenmesi #13'te.
+5. **60 sn sınırı ve debi.** Tahmini 0,5–1 L/dk debide 60 saniyelik bir pompa çalışması yaklaşık 0,5–1 L (≈ 3–6 mm) su verir. Gerçek debi donanım testinde ölçülecek. [README §4.3](../README.md#43-prototip-su-bütçesi)
+   **Karar (28 Kasım 2026, donanım, #11):** MCU'daki 60 sn sabit sınırı değişmez. Python büyük bir dozu, ölçülen debiyle yaklaşık 50 saniyeye sığan parçalara böler; parçalar arasında en az 20 dk (`MIN_INTERVAL`) bekler ve parçaları tek karar olarak kaydeder. Parça büyüklüğü debi ölçülünce (en geç 7 Aralık) kesinleşir. Gerekçe: ≈ 170 mL'lik zamanlayıcı dozu (≈ 1 mm, ≈ 0,17 m² yatak) 10–20 sn sürer, sınırın altındadır; sorun yalnızca büyük Suİz dozlarında çıkar.
 
-## 5. Şu ana kadar yapılanlar (Hilal, 21 Kasım)
+## 5. Şu ana kadar yapılanlar
 
-Hilal veri hattının **ilk iki halkasını** kurdu: sahte sensör verisi üretmek ve bunu SQLite'a kaydetmek. PR #4 ile 23 Kasım'da main'e alındı; 42 test geçiyor. Karar, model, pano ve gerçek veri alma henüz yok.
+Mock üretici ve SQLite kayıt hattı [PR #4](https://github.com/Berceste-Team/Su-z/pull/4) ile 23 Kasım'da `main` dalına alındı. [PR #8](https://github.com/Berceste-Team/Su-z/pull/8) ile 24 Kasım'da `contract.py` ve v1 mesajlarını `Measurement` modeline dönüştüren `v1_to_measurement` eklendi.
 
 | Dosya | Ne yapıyor | Durum |
 | --- | --- | --- |
 | `simulation/mock_sensors.py` | A ve B yatakları için dakikada bir sahte kayıt üretir: 5 ve 10 cm nem (ham ADC + %), ortak sıcaklık ve hava nemi. Toprak yavaşça kurur; sulama olayı üst sensörü hemen, altı bir örnek sonra yükseltir. `spike`, `freeze`, `disconnect` arızaları enjekte edilebilir. Aynı seed aynı veriyi verir. | main'de |
 | `app/storage/measurement.py` | Uygulamanın ortak ölçüm modeli `Measurement`: yatak, zaman (UTC), kaynak, `is_synthetic`, sensör kanalları (`soil_5cm_adc` gibi). Hatalı değerleri reddeder. | main'de |
 | `app/storage/sqlite.py` | Ölçümleri yerel SQLite dosyasına yazar ve okur. Aynı kaydın tekrar gönderilmesini sessizce yutar, farklı değerle çakışırsa hata verir. | main'de |
-| `app/ingest/mock_adapter.py` | Mock kaydı `Measurement` modeline çevirir. Gerçek veri adaptörü aynı kalıpla yazılacak. | main'de |
-| `tests/` (3 dosya) | Üretici, depolama ve uçtan uca mock → SQLite testleri. | main'de |
+| `app/ingest/mock_adapter.py` | Mock kayıtlarını ve v1 mesajlarını `Measurement` modeline çevirir. | main'de |
+| `app/ingest/contract.py` | Yazılım planı §4'teki mesaj adlarının, alan sıralarının ve ölçüm doğrulamasının Python karşılığı. | main'de |
+| `tests/` (4 dosya) | Mock üretici, depolama, mock → SQLite entegrasyonu ve sözleşme v1 testleri. | main'de |
 
 **Hangi aşamada:** README'deki 7 adımlık zincirde (Ölç → Doğrula → Tahmin → Karar → Uygula → Sonucu doğrula → Pano) yalnızca "Ölç" adımının kayıt kısmı, mock veriyle hazır. Temel sağlam; geri kalan her modül bu `Measurement` + SQLite üzerine kurulacak.
 
-**23 Kasım ilerlemesi:** PR #4 main'e alındı. Bu rapor ile veri yolu (Bridge → kart içinde SQLite → Tailscale ile ekip erişimi), mesaj adları ve alanları (sözleşme v1), pano kararı (FastAPI, port 8000) ve GitHub klasör yapısı netleşti. Sıradaki adımlar: donanım tarafının sözleşmeyi onaylaması, ardından PR #5'in bu içerikle güncellenmesi ve `requirements.txt` ile test hattının kurulması.
+[PR #9](https://github.com/Berceste-Team/Su-z/pull/9) ile test altyapısı ve GitHub Actions, [PR #10](https://github.com/Berceste-Team/Su-z/pull/10) ile sözleşme v1 komut kuralları 28 Kasım'da `main` dalına alındı. [PR #40](https://github.com/Berceste-Team/Su-z/pull/40) ile 29 Kasım'da ADC ve DHT doğrulaması güncellendi. 1 Aralık'ta güncel `main` dalında 95 pytest testi geçti. Gerçek veri hattı [Issue #27](https://github.com/Berceste-Team/Su-z/issues/27) üzerinden takip ediliyor.
 
 ## 6. Eksikler ve açık kararlar
 
-Veri yolu artık belli (Bridge, §3) ve mesaj adları önerildi (§4). En kritik eksik, **donanımcının sketch'i bu sözleşmeye göre yazması ve Bridge PoC'nin çalışması**. Bu olmadan gerçek veri sisteme giremez ve E2 kuruma verisi kaybolabilir.
+Veri yolu §3'te, mesaj adları ve sözleşme §4'te tanımlıdır. En kritik eksik, **donanımcının sketch'i bu sözleşmeye göre yazması ve Bridge PoC'nin çalışması**. Bu olmadan gerçek veri sisteme giremez ve E2 kuruma verisi kaybolabilir.
 
 **Mevcut koddaki eksikler**
 
@@ -313,7 +314,7 @@ Veri yolu artık belli (Bridge, §3) ve mesaj adları önerildi (§4). En kritik
 - [x] Yatak A zamanlayıcısı Python'da (§4.4)
 - [x] Pano: FastAPI, kartta ayrı servis, port 8000 (§2, §3.1)
 - [x] Tek ekim: deneme verisi, dondurma, tam veri (§1, §8)
-- [ ] Donanım tarafının sözleşme v1'i onaylaması (§10)
+- [x] Sözleşme v1 komut kuralları [PR #10](https://github.com/Berceste-Team/Su-z/pull/10) ile onaylandı. [Issue #11](https://github.com/Berceste-Team/Su-z/issues/11) kararları §4'e işlendi. Kalan donanım doğrulamaları §4.7 ve §10'da.
 - [ ] `status` alanının SQLite'ta nerede tutulacağı (sütun mu, ayrı tablo mu)
 - [x] README, site ve donanım planındaki iki turlu takvimin tek ekime göre güncellenmesi (23 Kasım)
 
@@ -330,8 +331,8 @@ su-z/
 │   │   ├── events.py           sulama sonucu ve güvenlik olayı kayıtları
 │   │   └── export_csv.py       gece günlük CSV dışa aktarım
 │   ├── ingest/
-│   │   ├── mock_adapter.py     ✅ mock → Measurement (sözleşme v1'e uyarlanacak)
-│   │   ├── contract.py         §4'teki mesaj adları, alan sıraları ve kodlar (tek kaynak)
+│   │   ├── mock_adapter.py     ✅ mock ve v1 mesajları → Measurement
+│   │   ├── contract.py         ✅ §4'teki mesaj adları, alan sıraları ve kodların Python karşılığı
 │   │   ├── bridge_adapter.py   suiz_* mesajları → Measurement; kartı tanıyan TEK dosya
 │   │   └── calibration.py      ham ADC → % nem, darbe → litre
 │   ├── control/
@@ -400,10 +401,10 @@ Faz 0–2 tarihten çok **sırayla** bağlıdır: bir faz bitmeden sonrakinin ve
 
 Tek kaynak main dalıdır; her iş kısa ömürlü bir dalda yapılır ve birkaç gün içinde PR ile main'e girer.
 
-1. Dal adı: `feature/<iş>`, `fix/<iş>`, `docs/<iş>` (ör. `feature/file-adapter`). PR başlığında Notion görevinin adı geçer.
+1. Dal adı `feature/<iş>`, `fix/<iş>` veya `docs/<iş>` biçimindedir (ör. `feature/file-adapter`). İlgili görevi kapatması için PR açıklamasına `Closes #N` eklenir.
 2. PR'ı açan merge etmez; diğer yazılımcı inceler, onaylar ve merge eder.
 3. Merge yöntemi: "Create a merge commit". Merge sonrası dal silinir.
-4. Bir karar, takvim ya da deney değişikliği önce proje sitesinde (`docs/index.html`), aynı iş içinde README ve docs'ta güncellenir; Notion yalnızca görev tahtasıdır (AGENTS.md).
+4. Karar, takvim, donanım veya deney değişikliği önce proje sitesine (`docs/index.html`) işlenir. Aynı iş içinde README ve donanım planı eşitlenir. Görevler ve karar bekleyen konular için GitHub Issues kullanılır. [Depo kuralları](../AGENTS.md)
 5. Mock ve gerçek veri hiçbir zaman karışmaz: her kayıtta `is_synthetic` taşınır, raporlarda yalnızca gerçek veri kullanılır.
 6. Kod dondurulduktan sonra (tam veri toplama başlarken) yalnızca güvenlik hataları düzeltilir.
 
@@ -411,7 +412,7 @@ Tek kaynak main dalıdır; her iş kısa ömürlü bir dalda yapılır ve birka�
 
 - Kod main'e merge edildiyse ve CI yeşilse
 - Yeni davranışın testi varsa (mock veriyle çalışıyorsa yeterli)
-- Notion görevindeki kabul kriterleri incelemeyi yapan kişi tarafından kontrol edildiyse
+- İlgili GitHub issue'sundaki kabul kriterleri incelemeyi yapan kişi tarafından kontrol edildiyse
 - Bir veri alanı ya da mesaj değiştiyse §4 ve `app/ingest/contract.py` birlikte güncellendiyse
 
 ## 10. Donanım tarafında dikkat edilmesi gerekenler
@@ -438,32 +439,6 @@ Sketch §4'teki adlarla ve alan sıralarıyla yazılır. Aşağıdaki maddeler d
 - [ ] YF-S401'in litre başına darbe sayısı mezürle ölçülür; 170 mL gibi küçük dozlarda da doğru saydığı kontrol edilir.
 - [ ] Tek ekim olduğu için sensör yeri, derinliği ve kablolama tam veri dönemi boyunca değiştirilmez; zorunlu değişiklik tarihiyle not edilir.
 
-## 11. Notion'a girecek görevler
+## 11. Görev takibi
 
-Görevler fazlara (§8) ve bağımlılığa göre sıralıdır; kimin hangi görevi alacağı sonra belirlenecek. Kabul kriteri sütunu Notion görevinin açıklamasına yapıştırılabilir.
-
-| # | Görev | Faz | Durum | Kabul kriteri |
-| --- | --- | --- | --- | --- |
-| 1 | Plan ve sözleşme v1 raporunu tamamla, donanım tarafına onaylat (§4, §10) | 0 | Yapılıyor | §10'daki maddeler onaylandı; değişiklikler §4'e işlendi |
-| 2 | Sözleşme v1'i donanım tarafına onaylat (eski taslak PR #5 kapatıldı; sözleşme §4'te) | 0 | Yapılacak | §4.7'deki ⏳ maddeler kapandı; donanım tarafı PR'ı onayladı |
-| 3 | Tailscale ağı ve uzaktan erişim (§3.3) | 0 | Yapılacak | Her ekip üyesi `ssh arduino@suiz-unoq` ile bağlanabiliyor |
-| 4 | `requirements.txt` ve GitHub Actions test hattı | 0 | Yapılacak | Her PR'da pytest otomatik çalışıyor |
-| 5 | Bridge PoC (§4.6) | 0 | Yapılacak | PoC'nin 6 adımı beklenen sonucu verdi |
-| 6 | `contract.py` yaz ve mock'u sözleşme v1'e uyarla | 1 | Yapılacak | Mock `suiz_reading` ve `suiz_ambient` alanlarını üretiyor; testler geçiyor |
-| 7 | `status` etiketini SQLite'ta sakla | 1 | Yapılacak | Kopma/spike/donma etiketi kayıttan okunabiliyor; testi var |
-| 8 | `bridge_adapter` ve `runtime` (mock/bridge seçimi) | 1 | Yapılacak | Kartta gerçek mesajlar `is_synthetic=false` olarak SQLite'a giriyor |
-| 9 | Kalibrasyon modülü ve `calibration.yaml` | 1 | Yapılacak | Kalibrasyon değerleriyle ADC → % ve darbe → L testleri geçiyor |
-| 10 | Gece CSV dışa aktarımı ve `deploy.sh` | 1 | Yapılacak | `data/export/` altında günlük dosya oluşuyor; dağıtım tek komut |
-| 11 | Komutlar ve heartbeat (`control/`) | 2 | Yapılacak | `suiz_irrigate` dönüş kodları kaydediliyor; heartbeat 15 sn'de bir gidiyor |
-| 12 | Zamanlayıcı politikası (Yatak A) | 2 | Yapılacak | Günde iki istek, her biri ≈ 1 mm (≈ 170 mL) |
-| 13 | Kural tabanlı politika (Yatak B) | 2 | Yapılacak | Eşik altında istek üretiyor; tek sensör şüpheliyse kararı diğerine göre veriyor, ikisi birden şüpheliyse istek üretmiyor; 24 saatten uzun sürerse yedek doz (§4.6, #14) |
-| 14 | Karar kaydı, olay kaydı ve su bütçesi (mm) | 2 | Yapılacak | Her karar ve MCU sonucu gerekçesiyle kayıtlı; kalan bütçe doğru |
-| 15 | Kalite kontrolleri ve sağlık skoru | 2 | Yapılacak | Mock arızalarının hepsi yakalanıyor; testleri var |
-| 16 | MVP uçtan uca, iki yatak | 2 | Yapılacak | Gerçek veri → karar → istek → MCU sonucu kayıtta |
-| 17 | FastAPI pano: önce son ölçümler, sonra karar gerekçesi ve bütçe | 3 | Yapılacak | `http://suiz-unoq:8000` açılıyor; README §7.6'daki karar kartını gösteriyor |
-| 18 | Open-Meteo istemcisi | 3 | Yapılacak | ET₀ geliyor; internet yokken Hargreaves'e düşüyor |
-| 19 | Fizik tabanlı simülatör | 3 | Yapılacak | Su dengesi formülüyle (README §7.3) veri üretiyor |
-| 20 | Tahmin modeli v1, baz çizgisi, gölge mod | 3 | Yapılacak | Deneme verisinde MAE baz çizgisiyle karşılaştırıldı |
-| 21 | Senaryo motoru ve roka profili | 3 | Yapılacak | %20 ve %40 kesinti senaryoları hesaplanıyor |
-| 22 | E3 (Faz 2) ve E4 (Faz 3) test planları | 2–3 | Yapılacak | Her senaryo için adım ve beklenen sonuç yazılı |
-| 23 | Kod dondurma | 3 | Yapılacak | Main etiketlendi (`v1.0-freeze`); tam veri toplama başladı |
+Görevler, kabul kriterleri ve karar bekleyen konular [Suİz GitHub Issues](https://github.com/Berceste-Team/Su-z/issues) üzerinden takip edilir.
