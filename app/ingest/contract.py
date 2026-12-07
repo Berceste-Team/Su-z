@@ -19,6 +19,13 @@ ADC_NORMAL_MAX = 4000
 
 SUIZ_READING = "suiz_reading"
 SUIZ_AMBIENT = "suiz_ambient"
+SUIZ_IRRIGATION_RESULT = "suiz_irrigation_result"
+SUIZ_SAFETY = "suiz_safety"
+SUIZ_IRRIGATE = "suiz_irrigate"
+SUIZ_HEARTBEAT = "suiz_heartbeat"
+SUIZ_RESET_LOCK = "suiz_reset_lock"
+
+BEDS = ("A", "B")
 
 
 class Reading(NamedTuple):
@@ -47,16 +54,22 @@ class Ambient(NamedTuple):
 MESSAGE_FIELDS = {
     SUIZ_READING: Reading._fields,
     SUIZ_AMBIENT: Ambient._fields,
-    "suiz_irrigation_result": ("v", "req_id", "bed", "result", "reason", "run_ms", "pulses"),
-    "suiz_safety": ("v", "bed", "code", "up_ms"),
-    "suiz_irrigate": ("v", "req_id", "bed", "target_pulses", "max_run_s"),
-    "suiz_heartbeat": ("v", "seq"),
-    "suiz_reset_lock": ("v", "bed"),
+    SUIZ_IRRIGATION_RESULT: ("v", "req_id", "bed", "result", "reason", "run_ms", "pulses"),
+    SUIZ_SAFETY: ("v", "bed", "code", "up_ms"),
+    SUIZ_IRRIGATE: ("v", "req_id", "bed", "target_pulses", "max_run_s"),
+    SUIZ_HEARTBEAT: ("v", "seq"),
+    SUIZ_RESET_LOCK: ("v", "bed"),
 }
 EVENT_CODES = frozenset({
     "OK", "TANK_LOW", "BUSY", "MIN_INTERVAL", "DAILY_LIMIT", "LOCKED",
     "BAD_ARGS", "NO_FLOW", "MAX_RUNTIME", "HEARTBEAT_LOST", "BOOT",
 })
+# §4.5 codes marked "ret": the immediate answer to a rejected suiz_irrigate.
+IRRIGATE_REJECT_CODES = frozenset({
+    "TANK_LOW", "BUSY", "MIN_INTERVAL", "DAILY_LIMIT", "LOCKED", "BAD_ARGS",
+})
+# §4.4: suiz_reset_lock always clears the lock, so LOCKED is not an answer.
+RESET_LOCK_ANSWERS = frozenset({"OK", "BAD_ARGS"})
 
 
 def _require_counter(field: str, value: int) -> None:
