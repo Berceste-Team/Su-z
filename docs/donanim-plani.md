@@ -9,7 +9,7 @@
 
 | Konu | Karar |
 | :--- | :--- |
-| **Hazırlık süresi** | Kurulum ve kural tabanlı sulama için 9 Kasım – 14 Aralık 2026; kod dondurma 16 Aralık. Tek ekim (23 Kasım 2026 kararı); A/B dahil toplam süre 15 Ocak 2027'ye kadar; güncel takvim proje sitesinde ve README §11'dedir |
+| **Hazırlık süresi** | Kurulum ve kural tabanlı sulama için 9 Kasım – 15 Aralık 2026; kod dondurma 16 Aralık (8 Aralık 2026 revizyonu: M1 10 Aralık, M2 15 Aralık; kod dondurma sabit). Tek ekim (23 Kasım 2026 kararı); A/B dahil toplam süre 15 Ocak 2027'ye kadar; güncel takvim proje sitesinde ve README §11'dedir |
 | **Konum** | Adana, balkon |
 | **Temin kuralı** | Elektronik kalemlerin tamamı Robotistan'dan alınır. Tek istisna kapasitif toprak nem sensörüdür (Robotistan'da yok, bkz. [Bölüm 3](#3-robotistan-dışı-kalemler)); aynı siparişe header ve kondansatör de eklendi |
 | **Bütçe** | 50 USD Robotistan hediye çeki. Çeki aşan kısım ve kargo eşiği ekip tarafından karşılanır |
@@ -31,7 +31,7 @@ Tüm kalemler 20.10.2026'da **stokta**, sipariş **teslim alındı** (Kasım 202
 | 5 | [DHT22 Dijital Sıcaklık ve Nem Sensörü Modülü](https://www.robotistan.com/dht22-sicaklik-nem-sensoru-modulu) | 1 | **2** | 105,62 | 211,24 | Modül tipi (3,3–5 V). Ortam sıcaklık/nem, VPD ve ET₀ hesabı |
 | 6 | [5V 2A DC Adaptör 5.5mm x 2.1mm - 1 Metre Kablo](https://www.robotistan.com/5v-2a-dc-adaptor-55mm-x-21mm-1-metre-kablo) | 1 | **1** | 142,44 | 142,44 | Pompa ve sensör hattı. UNO Q ayrı beslenir (bkz. §6) |
 | 7 | [Klemens Girişli DC Barrel Jack](https://www.robotistan.com/klemens-girisli-dc-barrel-jack-dc-barrel-to-wire-jack) | 1 | **2** | 9,66 | 19,32 | Adaptör girişi olarak alındı, ama gelen parça erkek fişli çıktı ve adaptöre takılamıyor. 21 Kasım 2026: adaptörün fişi kesildi, iki tel klemensle bağlandı; bu parça kullanılmıyor (fişi geri takmak için saklanıyor) |
-| 8 | [1N5819 Diyot](https://www.robotistan.com/1n5819-diyot) | 2 | **10** | 2,96 | 29,60 | Pompa flyback koruması |
+| 8 | [1N5819 Diyot](https://www.robotistan.com/1n5819-diyot) | 2 | **10** | 2,96 | 29,60 | Pompa flyback koruması. *7 Aralık 2026: elde bulunan 1N4007 aksiyel diyotlar kullanıldı (5 V ~220 mA pompa için yeterli).* |
 | 9 | [1/4 W 10K Direnç Paketi](https://www.robotistan.com/14w-10k-direnc-paketi-10-adet) | 2 | **20** | 0,24 | 4,80 | Akış darbe hatlarında 5 V → 3,3 V bölücü (üst direnç) |
 | 10 | [1/4 W 20K Direnç Paketi](https://www.robotistan.com/14w-20k-direnc-paketi-10-adet) | 2 | **20** | 0,24 | 4,80 | Bölücünün alt direnci |
 | | **Çekirdek toplam** | | | | **≈ 1.874,57** | |
@@ -189,9 +189,31 @@ Parçalar açılıp şemayla karşılaştırıldı. İlk şemadaki dört klemens
 4. Şamandıra: hangi konumda kontak kapanıyor.
 5. Akış sensörü: bölücünün orta noktası ile GND arası 0–3,3 V arasında gidip gelmeli, 3,4 V'u geçmemeli; ancak ondan sonra D2/D3'e bağlanır.
 
-Durum (21 Kasım 2026): MOSFET kartları lehimlendi (ilk karttaki bir GND lehimi soğuk kalmış olabilir, 2. testte kontrol edilecek). Elektrik bağlantıları kuruldu; 5 V adaptörün fişi kesilip klemensle bağlandı. Henüz güç verilmedi ve yukarıdaki testlerin hiçbiri yapılmadı. Güç vermeden önce adaptörün + ucu multimetreyle doğrulanır.
+Durum (7 Aralık 2026): Yukarıdaki 5 tezgâh testi ve UNO Q / Tailscale / Bridge PoC kurulumu tamamlandı; ayrıntılı ölçüm ve kalıcı konfigürasyon kaydı aşağıda (§6.2).
 
 **İlk kez kuranlar için sıra:** her modül önce breadboard üzerinde tek başına denenir (önce multimetreyle gerilim kontrolü, sonra kod). Pompa ve şamandıra timsah kabloyla denenir. Hepsi çalıştıktan sonra pertinaksa lehimlenir ve klemenslerle kutuya taşınır.
+
+### 6.2 Kart, ağ ve tezgâh konfigürasyon kaydı (7 Aralık 2026)
+
+Bu bölüm, kartta ve tezgâhta yapılan kalıcı ayarların kaydıdır *(parola ve özel IP adresi depoda tutulmaz)*.
+
+**UNO Q, SSH, Tailscale ve App Lab**
+
+- **Kart adı (hostname):** `berceste` (ilk kurulumdan kalma; yazılım planındaki `suiz-unoq` yerine bu ad kullanılır).
+- **Şifre:** Varsayılan `arduino` şifresi App Lab ayarlarından değiştirildi.
+- **SSH / Network Mode:** App Lab ayarlarından etkinleştirildi. *(`Connection refused` alınırsa kart USB-C data kablosuyla bağlıyken `adb shell` içinden `arduino-app-cli system network-mode enable` veya `sudo systemctl enable --now ssh` çalıştırılır.)*
+- **Tailscale:** Kartta `curl -fsSL https://tailscale.com/install.sh | sh` ve `sudo tailscale up` ile kişisel Google hesabında kuruldu; yönetim panelinde **Disable key expiry** açıldı. Kişisel hesapta Users/Invite yerine **Share** (cihaz paylaşımı) kullanılarak Aysima ve Hilal'e yalnızca `berceste` cihazına erişim verildi. Windows geliştirme bilgisayarında Tailscale kurulu; Tailscale IP üzerinden `ssh arduino@<tailscale-ip>` doğrulandı.
+- **App Lab uygulaması ve Python sürümü:** Uygulama adı `suiz`. Karttaki Python yorumlayıcısı **CPython 3.13.18** (`/usr/local/bin/python`, `.cache/.venv`).
+- **Bridge PoC (7 Aralık):** `Arduino_RouterBridge.h` (`Bridge.begin()`, `Bridge.provide_safe()`, `Monitor.begin()`) ve `arduino.app_utils` (`App.run(user_loop=...)`, `Bridge.provide()`, `Bridge.notify()`, `Bridge.call()`) ile 11 alanlı `suiz_reading`, 15 sn `suiz_heartbeat`, `suiz_irrigate → "OK"` ve 60 sn `suiz_safety` (`HEARTBEAT_LOST`) doğrulandı. *(Not: App Lab'de Stop'a basınca tüm App durduğundan `HEARTBEAT_LOST` testi Python'da heartbeat gönderimi kesilerek yapıldı.)*
+
+**Tezgâh donanım testleri ve kalıcı konfigürasyon**
+
+- **Adaptör ve lehim:** 5 V adaptör `+5 V` ve `GND` uçları multimetreyle doğrulandı ve işaretlendi; iki MOSFET kartındaki lehim sürekliliği kontrol edildi.
+- **Flyback diyot:** Planlanan `1N5819` yerine eldeki **`1N4007`** aksiyel diyotlar takıldı (gri çizgili katot → `+`, çizgisiz anot → `LOAD`).
+- **MOSFET (LR7843 ×2):** İki kart da `1N4007` ve su içindeki pompayla yük altında **3,3 V** tetikle tam açıldı, tetik kesilince anında kapandı, 5–10 sn çalışmada ısınma yok. *(Not: Fırçalı DC pompa çalışırken ürettiği yüksek frekanslı gürültü DT830D ekranını zıplatır; bu normaldir, kalıcı kurulumda C1/C2 1000 µF kondansatörler gürültüyü bastırır.)*
+- **Pompalar (×2):** İki pompa kablosu 24 AWG tek damar montaj kablosuyla uzatılıp makaronlandı *(kalan: makaron uçlarının silikonla mühürlenmesi; 12 L kovayı 5–6 L doldurmak ek yerini su seviyesinin üstünde tutar)*. İki pompa da 1–1,5 m yükseklikte performans kaybı olmadan çalıştı.
+- **Şamandıralar (×2):** Alttaki C-segman çıkarılarak iki şamandıranın yüzer gövdesi ters çevrildi; dik konumda (vidalı/telli uç yukarıda) su varken kapalı (bip), su yokken açık doğrulandı.
+- **Akış sensörleri (YF-S401 ×2) + 10k/20k bölücü:** Sarı sinyal → `10kΩ` → orta nokta → `20kΩ` → `GND` (orta nokta `D2`/`D3`'e bağlanır). Sensörün dahili `10kΩ` pull-up direnci nedeniyle çıkış **0 V / 2,50 V** (üflerken ortalama `~1,30 V`, en çok **2,50 V** — 3,3 V UNO Q girişleri için güvenli ve STM32 `V_IH ≈ 2,31 V` üstünde).
 
 ## 7. Kasa (test yatağı) temini
 
@@ -246,8 +268,8 @@ Durum (21 Kasım 2026): MOSFET kartları lehimlendi (ilk karttaki bir GND lehimi
 | Dönem | Donanım ve tesisat | Yazılım |
 | :--- | :--- | :--- |
 | **23 – 30 Kasım** | Yataklar hazırlandı (kasa, astar, toprak); **ekim 29 Kasım'da yapıldı** (sistem kurulana kadar ölçü kabıyla eşit elle sulama ve kayıt; bkz. §7); sensörlere oje | Sözleşme v1, test hattı, Bridge PoC (yazılım planı Faz 0) |
-| **1 – 7 Aralık** | İlk güç verme ve testler (§6.1); kalibrasyon (**E1**); **sensörler ve DHT22 toprakta, en geç 7 Aralık** | Gerçek veri hattı: Bridge → SQLite, kalibrasyon modülü (Faz 1) |
-| **8 – 14 Aralık** | Sulama hattı ve kural tabanlı sulama iki yatakta; **E3** güvenlik testleri; **E2** kuruma eğrileri | Komutlar, heartbeat, zamanlayıcı ve eşik politikası, karar kaydı, bütçe, kalite kontrolleri (Faz 2). Paralelde, 7–16 Aralık: gölge modda model ve pano (Faz 3; öncelik Faz 2'de, 28 Kasım 2026 kararı) |
+| **1 – 10 Aralık** | İlk güç verme ve tezgâh testleri + Bridge PoC (7 Aralık'ta bitti, §6.2); kalibrasyon (**E1**); **sensörler ve DHT22 toprakta, en geç 10 Aralık** *(8 Aralık revizyonu: ilk plan 7 Aralık idi)* | Gerçek veri hattı: Bridge → SQLite, kalibrasyon modülü (Faz 1) |
+| **11 – 15 Aralık** | Sulama hattı ve kural tabanlı sulama iki yatakta; **E3** güvenlik testleri; **E2** kuruma eğrileri *(en geç 15 Aralık; ilk plan 14 Aralık idi)* | Komutlar, heartbeat, zamanlayıcı ve eşik politikası, karar kaydı, bütçe, kalite kontrolleri (Faz 2). Paralelde, 7–16 Aralık: gölge modda model ve pano (Faz 3; öncelik Faz 2'de, 28 Kasım 2026 kararı) |
 | **15 – 16 Aralık** | Son kontroller; **16 Aralık kod ve donanım dondurma** | Son kontroller; `v1.0-freeze` etiketi |
 | **17 Aralık – 5 Ocak** | **E5** A/B tam veri (20 gün); **6 Ocak hasat** | Dokümantasyon, video |
 | **7 – 15 Ocak** | Analiz ve sonuçların yayını (7–10 Ocak); yayın dönemi 15 Ocak'ta biter | **E6**, grafikler, yayın |
@@ -258,12 +280,12 @@ Sorumlular ekip içinde belirlenir; atama GitHub issue'larında yapılır.
 
 - [ ] **Oje:** 6 kapasitif nem sensörünün kart kenarlarına şeffaf oje; sensörler toprağa girmeden önce (en geç 7 Aralık). Ayrıntı şemada, sensörlerin yanındaki kırmızı uyarıda
 - [ ] Kapasitif sensörlerin ilk testi: AOUT–GND havada ve suda ölçülecek (bkz. §3)
-- [ ] MOSFET kartının 3,3 V sinyalle tam açılıp açılmadığı, şamandıranın hangi konumda kapandığı, akış sensörünün yön oku (bkz. §6.1 testleri)
+- [x] MOSFET kartının 3,3 V sinyalle tam açılıp açılmadığı, şamandıranın hangi konumda kapandığı, akış sensörünün yön oku (7 Aralık 2026: doğrulandı, bkz. §6.2)
 - [ ] UNO Q dijital pinlerinin 5 V toleransının ve USB-C güç gereksiniminin resmi datasheet'ten doğrulanması
 - [ ] 4×6 mm hortumun YF-S401 ağızlarına uyumu sulama hattı kurulurken denenecek (pompaya uyduğu 17 Kasım'da görüldü; kalın hortum ve redüksiyon alınmayacak)
 - [ ] YF-S401'in 3,5 mm girişinin pompa debisini ne kadar kıstığı: ilk iş debi ölçülür; 0,3 L/dk altına düşerse sensör alt sınırın dışında kalır
 - [ ] Balkonun yönü ve yağmurdan korunan alanın boyutu
-- [ ] Yayın için GitHub deposu ve lisans (kaynak kod MIT, dokümantasyon ve veri CC BY 4.0 önerildi)
+- [ ] Yayın lisansı: GitHub deposu açıldı (`github.com/Berceste-Team/Su-z`); yalnızca `LICENSE` dosyası eklenecek (kaynak kod MIT, dokümantasyon ve veri CC BY 4.0 önerildi)
 
 ## Kaynaklar
 

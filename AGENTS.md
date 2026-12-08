@@ -35,8 +35,10 @@ Python kodu (`app/`, `simulation/`, `tests/`) için. Dal, PR, bitti tanımı ve 
 8. **Bağımlılık:** önce standart kütüphane. Yeni çalışma bağımlılığı gerekçesiyle ve sabit sürümle `requirements.txt`'e, test araçları `requirements-dev.txt`'e eklenir.
 9. **Deterministik testler:** sahte veri sabit seed ile üretilir; aynı test her çalıştırmada aynı sonucu verir.
 
-## Güncel durum (29 Kasım 2026)
+## Güncel durum (8 Aralık 2026)
 
+- 8 Aralık 2026 (takvim revizyonu): 7 Aralık'ta tezgâh testleri ve M0 tamamlandı; M1 hedefi en geç 10 Aralık'a, M2 (MVP + E3) en geç 15 Aralık'a çekildi. **16 Aralık kod dondurma ve 20 günlük A/B (17 Aralık – 5 Ocak) sabit kaldı.**
+- 7 Aralık 2026: UNO Q ağa alındı (`berceste`), şifre değiştirildi, SSH ve Tailscale (kişisel hesap + Share, Disable key expiry) kuruldu, Bridge PoC geçti (CPython 3.13.18; `suiz_reading`, `suiz_heartbeat`, `suiz_irrigate → OK`, 60 sn `HEARTBEAT_LOST`). Tezgâh testleri tamamlandı: adaptör kutupları, iki MOSFET kartı 3,3 V tetikle yük altında (`1N4007` flyback diyotla, ısınma yok), iki pompa 24 AWG ile uzatılıp 1–1,5 m yükseklikte, iki şamandıra ters çevrilerek (su varken kapalı), iki YF-S401 akış sensörü 10k/20k bölücüyle (max 2,50 V). Ayrıntı ve kalıcı ayar kaydı: `docs/donanim-plani.md §6.2`.
 - 29 Kasım 2026: roka 17.00'de ekildi (iki kasada 4 sıra, serpilerek; tohum sayısı yaklaşık, seyreltmeyle iki kasada eşit bitki sayısına inilir). Kasa 1 Özçiçek, kasa 2 Can Ticaret (özdeş). Kasa başına 50 L toprak (60 L + 40 L, aynı marka; ilk 30 L ıslanıp çöktükten sonra 9–10 cm kalmıştı), derinlik 16 cm; ekimden önce kasa başına 6400 mL, ekimden sonra 170 mL su. Planla farklar: astar siyah dokuma PP zemin örtüsü (keçe bulunamadı), yağmur örtüsü yarı saydam sera naylonu, drenaj tepsisi yok (kasalar takozlu; süzülen su ölçülmez). Ölçü kabı Aysima'dan ödünç. Ayrıntı docs/donanim-plani.md §7.
 - 28 Kasım 2026: iki kasa alındı, iç ölçü yaklaşık 47 × 36 cm, derinlik 25 cm; yatak alanı ≈ 0,17 m² (eski plan 0,24 m²). README ve yazılım planındaki litre değerleri buna göre güncellendi. İki kova alındı, hacim tam 12 L. Roka tohumu elde.
 - 28 Kasım 2026: belgelerde ve şemada yatak kabı için "saksı" değil "kasa" kullanılır.

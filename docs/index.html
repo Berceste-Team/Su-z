@@ -136,7 +136,7 @@ footer p{max-width:80ch}
     <p class="kicker">Arduino UNO Q Türkiye İnovasyon Proje Yarışması · Yapay Zekâ kategorisi</p>
     <h1>Toprak kuru mu diye değil, <em>su yetecek mi</em> diye sorar.</h1>
     <p class="lead">Suİz, Arduino UNO Q üzerinde çalışan kapalı döngülü bir sulama sistemidir. Sulama kararını kalan su bütçesine göre verir, pompayı kendisi çalıştırır ve suyun gerçekten gidip gitmediğini sensörlerle kontrol eder.</p>
-    <div class="status"><b>Durum</b><span id="durum-ozet">Kurulum aşamasında. Roka 29 Kasım'da iki kasaya ekildi; sistem kurulana kadar iki kasa ölçü kabıyla, eşit miktarda elle sulanıyor. Devre kuruldu ama henüz güç verilmedi ve hiçbir parça test edilmedi. Bu sayfadaki sonuç bölümleri deney bittikçe dolacak.</span></div>
+    <div class="status"><b>Durum</b><span id="durum-ozet">Kurulum ve kalibrasyon aşamasında. Roka 29 Kasım'da iki kasaya ekildi; sistem kurulana kadar ölçü kabıyla eşit elle sulanıyor. 7 Aralık'ta UNO Q ağa alındı (berceste), Tailscale ve Bridge PoC geçti; MOSFET (3,3 V), pompa (1–1,5 m), şamandıra ve akış sensörü bölücü testleri tamamlandı. Sırada UNO Q kesme/DHT22 doğrulaması, E1 kalibrasyonu ve sensörlerin toprağa yerleştirilmesi var (en geç 10 Aralık).</span></div>
   </div>
 </header>
 
@@ -302,9 +302,9 @@ footer p{max-width:80ch}
       <thead><tr><th>TARİH</th><th>NE</th></tr></thead>
       <tbody>
         <tr data-s="2026-11-24" data-e="2026-11-30"><td class="m">En geç 30 Kasım</td><td>Ekim (roka): 29 Kasım'da yapıldı. Sistem kurulana kadar iki kasaya ölçülü, eşit elle sulama</td></tr>
-        <tr data-s="2026-12-01" data-e="2026-12-07"><td class="m">En geç 7 Aralık</td><td>İlk güç verme ve testler bitti; nem sensörleri ve DHT22 toprakta, gerçek veri kaydediliyor</td></tr>
-        <tr data-s="2026-12-08" data-e="2026-12-14"><td class="m">En geç 14 Aralık</td><td>Kural tabanlı sulama iki yatakta uçtan uca (A zamanlayıcı, B eşik kuralı); güvenlik testleri</td></tr>
-        <tr data-s="2026-12-15" data-e="2026-12-16"><td class="m">16 Aralık</td><td>Kod dondurma: sonrasında yalnızca güvenlik düzeltmesi</td></tr>
+        <tr data-s="2026-12-01" data-e="2026-12-10"><td class="m">En geç 10 Aralık</td><td>İlk güç verme ve tezgâh testleri bitti (7 Aralık); nem sensörleri ve DHT22 toprakta, gerçek veri kaydediliyor (8 Aralık revizyonu: ilk plan 7 Aralık idi)</td></tr>
+        <tr data-s="2026-12-11" data-e="2026-12-15"><td class="m">En geç 15 Aralık</td><td>Kural tabanlı sulama iki yatakta uçtan uca (A zamanlayıcı, B eşik kuralı); güvenlik testleri (ilk plan 14 Aralık idi)</td></tr>
+        <tr data-s="2026-12-16" data-e="2026-12-16"><td class="m">16 Aralık</td><td>Kod dondurma: sonrasında yalnızca güvenlik düzeltmesi (sabit)</td></tr>
         <tr data-s="2026-12-17" data-e="2027-01-05"><td class="m">17 Aralık – 5 Ocak</td><td>A/B karşılaştırması, 20 gün: Yatak A zamanlayıcı, Yatak B Suİz</td></tr>
         <tr data-s="2027-01-06" data-e="2027-01-06"><td class="m">6 Ocak</td><td>Hasat, iki yatakta aynı gün</td></tr>
         <tr data-s="2027-01-07" data-e="2027-01-10"><td class="m">7–10 Ocak</td><td>Analiz ve sonuçların yayını</td></tr>
@@ -317,7 +317,7 @@ footer p{max-width:80ch}
 <section id="durum">
   <div class="wrap">
     <h2><small>09 · DURUM</small>Şu an neredeyiz</h2>
-    <p class="sub">Son güncelleme: 29 Kasım 2026.</p>
+    <p class="sub">Son güncelleme: 8 Aralık 2026.</p>
     <div class="grid2">
       <div>
         <h3>Tamam</h3>
@@ -332,24 +332,23 @@ footer p{max-width:80ch}
           <li>Roka tohumu, iki kasa (iç ölçü ≈ 47 × 36 cm, derinlik 25 cm) ve iki 12 L kova alındı</li>
           <li>Yataklar hazırlandı: kasa başına 50 L perlitli toprak, toprak derinliği iki kasada 16 cm; astar siyah dokuma zemin örtüsü; kasalar tepsisiz, masada takozların üstünde</li>
           <li>Roka ekildi (29 Kasım 2026, 17.00; iki kasada 4 sıra)</li>
+          <li>UNO Q ağa alındı (berceste), şifre değiştirildi, SSH ve Tailscale kuruldu, Bridge PoC geçti (CPython 3.13.18; 7 Aralık 2026)</li>
+          <li>Tezgâh güç verme ve modül testleri tamamlandı (7 Aralık 2026): adaptör kutupları, iki MOSFET kartı 3,3 V tetikle yük altında (1N4007 flyback diyotla, ısınma yok), iki pompa 24 AWG ile uzatılıp 1–1,5 m yükseklikte, iki şamandıra yönü (su varken kapalı), iki YF-S401 akış sensörü 10k/20k bölücüyle (en çok 2,50 V)</li>
         </ul>
         <h3 style="margin-top:22px">Sırada</h3>
         <ul class="check todo">
           <li>Sistem kurulana kadar iki kasaya eşit elle sulama ve kayıt; yağmurdan önce sera naylonunun gerilmesi</li>
           <li>Nem sensörlerinin kart kenarlarına şeffaf oje sürülmesi (toprağa girmeden önce)</li>
-          <li>İlk güç verme ve testler: adaptör kutupları, MOSFET kartı, pompa (suyun içinde), şamandıra, akış sensörü</li>
+          <li>UNO Q kesme (D2/D3) + DHT22 doğrulaması, debi/darbe ve nem sensörü kalibrasyonu (E1), sensörlerin toprağa yerleştirilmesi (en geç 10 Aralık)</li>
+          <li>Pompa ek makaron uçlarının silikonla mühürlenmesi ve sulama hattı montajı</li>
           <li>Seyreltme: iki kasada eşit bitki sayısı (A/B başlamadan önce)</li>
         </ul>
       </div>
       <div>
         <h3>Henüz doğrulanmadı</h3>
         <ul class="check no">
-          <li>MOSFET kartı 3,3 V sinyalle tam açılıyor mu</li>
-          <li>Şamandıra kontağı hangi konumda kapanıyor</li>
-          <li>Akış sensörünün gövdesindeki yön oku</li>
-          <li>Pompa suyu masa yüksekliğine kaldırabiliyor mu</li>
           <li>Debi, akış sensörünün alt sınırı olan 0,3 L/dk'nın üstünde mi</li>
-          <li>UNO Q dijital pinlerinin 5 V dayanımı (bölücü bu yüzden yerinde)</li>
+          <li>UNO Q dijital pinlerinin 5 V dayanımı (bölücü bu yüzden yerinde; bölücü çıkışı en çok 2,50 V doğrulandı)</li>
           <li>Kesme pinleri ve DHT22 kütüphanesi UNO Q çekirdeğinde çalışıyor mu</li>
         </ul>
       </div>
