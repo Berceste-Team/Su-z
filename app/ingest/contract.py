@@ -27,6 +27,11 @@ SUIZ_RESET_LOCK = "suiz_reset_lock"
 
 BEDS = ("A", "B")
 
+# §4.4 and §4.1 table: Python sends suiz_heartbeat every 15 s; after 60 s
+# without one (three missed, the fourth gone) the MCU stops the pump.
+HEARTBEAT_PERIOD_S = 15
+HEARTBEAT_TIMEOUT_S = 60
+
 
 class Reading(NamedTuple):
     v: int
