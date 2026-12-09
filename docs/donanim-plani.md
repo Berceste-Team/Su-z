@@ -215,6 +215,11 @@ Bu bölüm, kartta ve tezgâhta yapılan kalıcı ayarların kaydıdır *(parola
 - **Şamandıralar (×2):** Alttaki C-segman çıkarılarak iki şamandıranın yüzer gövdesi ters çevrildi; dik konumda (vidalı/telli uç yukarıda) su varken kapalı (bip), su yokken açık doğrulandı.
 - **Akış sensörleri (YF-S401 ×2) + 10k/20k bölücü:** Sarı sinyal → `10kΩ` → orta nokta → `20kΩ` → `GND` (orta nokta `D2`/`D3`'e bağlanır). Sensörün dahili `10kΩ` pull-up direnci nedeniyle çıkış **0 V / 2,50 V** (üflerken ortalama `~1,30 V`, en çok **2,50 V** — 3,3 V UNO Q girişleri için güvenli ve STM32 `V_IH ≈ 2,31 V` üstünde).
 
+**UNO Q çekirdek doğrulaması (9 Aralık 2026)**
+
+- **Akış darbesi kesmeleri (`D2`/`D3`):** `attachInterrupt(digitalPinToInterrupt(...), ..., RISING)` `arduino:zephyr 1.1.0` üzerinde kümülatif ve kararlı çalıştı (`2,50 V` bölücü çıkışı temiz tetikliyor; `yazilim-plani.md §4.7 madde 4` kesinleşti, 1 ms döngü yoklamasına gerek kalmadı).
+- **DHT22 (`D12`):** `3,3 V` beslemeyle **`DHT sensor library 1.4.7`** kararlı okudu (`T=24,4 °C`, `RH=40,6 %`).
+
 ## 7. Kasa (test yatağı) temini
 
 **28 Kasım 2026: kasalar alındı** (iç ölçü yaklaşık 47 × 36 cm, derinlik 25 cm; ≈ 0,17 m²). Aşağıdaki kaynak tablosu temin dönemine aittir.
