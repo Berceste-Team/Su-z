@@ -25,7 +25,7 @@
 | **Geliştirme dönemi** | 15 Ekim – 30 Aralık 2026 |
 | **Doğrulama** | A/B deneyi: Suİz ve zamanlayıcı tabanlı geleneksel sulama; hızlı döngülü model bitki: roka (3–4 hafta; bu deneyde 29 Kasım – 6 Ocak, 38 gün, kış koşulları) |
 | **Yayın** | GitHub, Arduino Project Hub ve maker.robotistan.com (yayın penceresi: 30 Aralık 2026 – 15 Ocak 2027) |
-| **Durum** | 29 Kasım 2026: roka iki kasaya ekildi (kasa başına 50 L toprak, derinlik 16 cm); sistem kurulana kadar iki kasa eşit miktarda elle sulanıyor. Parçalar teslim alındı, MOSFET kartları lehimlendi ve devrenin elektrik bağlantıları kuruldu; henüz güç verilmedi, testler yapılmadı. Tek ekim yapıldı; deney takvimi 15 Ocak 2027'de biter (§9.2, §11) |
+| **Durum** | 7 Aralık 2026: UNO Q ağa alındı (`berceste`), Tailscale ve Bridge PoC geçti (Python 3.13.18); MOSFET (3,3 V, `1N4007`), pompa (1–1,5 m), şamandıra ve YF-S401 bölücü (max 2,50 V) tezgâh testleri tamamlandı. Roka 29 Kasım'da iki kasaya ekildi (kasa başına 50 L toprak, derinlik 16 cm); sistem kurulana kadar eşit elle sulanıyor. 8 Aralık revizyonu: M1 en geç 10 Aralık, M2 en geç 15 Aralık; 16 Aralık kod dondurma ve 20 günlük A/B sabit (§9.2, §11) |
 | **Güncel takip** | [Proje sitesi](https://berceste-team.github.io/Su-z/) tek veri kaynağıdır; görevler GitHub issue'larında tutulur, bkz. yukarıdaki not ve [AGENTS.md](AGENTS.md) |
 
 ## 📑 İçindekiler
@@ -58,7 +58,7 @@ Sulamada klasik yaklaşım, toprak nemi bir eşiğin altına düştüğünde pom
 Ölç → Doğrula → Tahmin Et → Karar Ver → Uygula → Sonucu Doğrula
 ```
 
-- **Ölç:** Toprak nemi (iki derinlik), toprak ve ortam sıcaklığı, hava nemi, güneş radyasyonu (hava durumu servisinden), depo hacmi (akış sensöründen hesaplanır).
+- **Ölç:** Toprak nemi (iki derinlik), ortam sıcaklığı (opsiyonel toprak sıcaklığı), hava nemi, güneş radyasyonu (hava durumu servisinden), depo hacmi (akış sensöründen hesaplanır).
 - **Doğrula:** Sensör verisi, karar sürecine girmeden önce fiziksel ve istatistiksel tutarlılık kontrolünden geçer.
 - **Tahmin Et:** Model, toprak neminin önümüzdeki saatlerdeki seyrini tahmin eder.
 - **Karar Ver:** Politika; tahmini, ürünün su ihtiyacını ve **kalan su bütçesini** birlikte değerlendirir.
@@ -284,7 +284,7 @@ Aşağıdaki liste, iki yataklı çekirdek prototip içindir. Elektronik kalemle
 | **Sıcaklık / nem sensörü** (DHT22 modülü) | 1 (+1 yedek) | Ortam koşulları; VPD ve ET₀ hesabı |
 | **Düşük debili akış sensörü** (YF-S401, 0,3–6 L/dk, Hall etkili) | 2 (+1 yedek) | Sulama sırasında gerçek su akışının ve hacminin ölçümü; depo hacmi de bundan hesaplanır |
 | **Mini DC dalgıç pompa** (6 V, 120 L/sa) | 2 (+2 yedek) | Depoya daldırılmış, yatak başına sulama; 5 V hattan beslenir |
-| **Opto-izoleli MOSFET sürücü** (LR7843) + flyback diyot (1N5819) | 2 (+1 yedek) | Pompaların güvenli sürülmesi; kontrol tarafının güç hattından yalıtılması. Kart üç klemenslidir (−, LOAD, +): pompa + ile LOAD arasına bağlanır, kart pompanın eksi tarafını anahtarlar |
+| **Opto-izoleli MOSFET sürücü** (LR7843) + flyback diyot (1N5819; *uygulamada eldeki 1N4007 kullanıldı, 7 Aralık 2026*) | 2 (+1 yedek) | Pompaların güvenli sürülmesi; kontrol tarafının güç hattından yalıtılması. Kart üç klemenslidir (−, LOAD, +): pompa + ile LOAD arasına bağlanır, kart pompanın eksi tarafını anahtarlar |
 | **Şamandıra (float) anahtarı** (dik tip, Robotistan ürün kodu 18584) | 2 (+1 yedek) | Yazılımdan bağımsız, donanımsal düşük seviye kilidi. Su varken kontak kapalı olacak şekilde takılır: tel koparsa "su yok" okunur ve pompa kilitlenir |
 | **5 V 2 A DC adaptör** | 1 | Pompa ve akış sensörü hattı. UNO Q, USB-C şarj aletinden ayrı beslenir |
 | **1000 µF 16 V elektrolitik kondansatör** | 2 | 5 V pompa hattında, MOSFET kartlarının yanında; pompa açılışındaki gerilim düşüşünün analog nem okumalarını bozmasını önler |
@@ -327,7 +327,7 @@ Aşağıdaki liste, iki yataklı çekirdek prototip içindir. Elektronik kalemle
 
 | Grup | Özellikler |
 | :--- | :--- |
-| Toprak | Hacimsel nem (kök bölgesi ve süzülme bölgesi), 1 ve 3 saatlik değişim hızı, toprak sıcaklığı |
+| Toprak | Hacimsel nem (kök bölgesi ve süzülme bölgesi), 1 ve 3 saatlik değişim hızı, toprak sıcaklığı *(opsiyonel, DS18B20; v1'de yok)* |
 | Ortam | Hava sıcaklığı, bağıl nem, VPD (türetilmiş), güneş radyasyonu ve ET₀ (Open-Meteo) |
 | Sulama geçmişi | Son sulamadan geçen süre, son doz (mm), son 24 saatte toplam su |
 | Zaman ve ürün | Günün saati (sin/cos), ekimden geçen gün, ürün profili |
@@ -494,7 +494,7 @@ Prototipin başarısı yalnızca model doğruluğuyla değil, **kararın fizikse
 **Model bitki seçimi.** Dar takvim aralığında (3–4 hafta; bu deneyde 29 Kasım – 6 Ocak, 38 gün, kış koşulları) tohumdan hasada tüm vejetatif ve yaprak gelişim evrelerini tamamlayabilen hızlı döngülü bir bitki seçilmiştir: roka (*Eruca vesicaria*). Turp seçeneği 23 Kasım 2026'da düşürüldü; tohum alındı.
 
 **Karşılaştırmalı A/B düzeneği.**
-- **Kontrol grubu (Yatak A):** Geleneksel tarımda yaygın kullanılan, sabit zaman aralıklı ve tek eşikli zamanlayıcı kontrolü.
+- **Kontrol grubu (Yatak A):** Geleneksel tarımda yaygın kullanılan, sabit zaman aralıklı (günde iki kez sabit doz) zamanlayıcı kontrolü.
 - **Deney grubu (Yatak B):** Suİz dinamik bütçe optimizasyonu ve çift derinlikli tahminleme kontrolü.
 
 **Fiziksel doğrulama zinciri.** Her sulama döngüsü üç aşamalı olarak teyit edilir:
@@ -509,9 +509,9 @@ Depo hacmi akış sensörünün saydığı hacimden hesaplanır ve her dolumda k
 
 | Kod | Deney | Dönem | Amaç | Çıktı |
 | :--- | :--- | :--- | :--- | :--- |
-| **E1** | Sensör kalibrasyonu | Tarih netleşecek (sensörler toprağa girmeden önce, en geç 7 Aralık) | İki noktalı (kuru/doygun) ve gravimetrik kalibrasyon | Kalibrasyon eğrileri, ölçüm belirsizliği |
+| **E1** | Sensör kalibrasyonu | En geç 10 Aralık (sensörler toprağa girmeden önce; 8 Aralık revizyonu) | İki noktalı (kuru/doygun) ve gravimetrik kalibrasyon | Kalibrasyon eğrileri, ölçüm belirsizliği |
 | **E2** | Kuruma eğrisi (dry-down) | Sensörler toprağa girdikten sonra – 16 Aralık (deneme dönemi) | Aynı yataklarda, çimlenme öncesi (fiilen bitkisiz) ve bitkili dönemde, sulamalar arasında; farklı sıcaklık/nem/ışık altında toprak neminin doğal azalışı; ET aralığının kalibrasyonu | Model eğitim verisi, gerçek ET aralığı |
-| **E3** | Aktüatör ve güvenlik testleri | En geç 14 Aralık (kural tabanlı sulamayla birlikte) | Kuru çalışma kilidi, akış yok, hortum kesme, MPU heartbeat kaybı, elektrik kesintisi | Geçti/kaldı tablosu, debi doğrulaması |
+| **E3** | Aktüatör ve güvenlik testleri | En geç 15 Aralık (kural tabanlı sulamayla birlikte; 8 Aralık revizyonu) | Kuru çalışma kilidi, akış yok, hortum kesme, MPU heartbeat kaybı, elektrik kesintisi | Geçti/kaldı tablosu, debi doğrulaması |
 | **E4** | Anomali enjeksiyonu | Tarih netleşecek (dondurmadan önce) | Sensör sökme, sıçrama, donma, sentetik bozulma | Yakalama oranı, yanlış alarm sayısı |
 | **E5** | A/B sulama deneyi (tam veri) | 17 Aralık – 5 Ocak (20 gün) | Suİz (Yatak B) ile ayarlanmış zamanlayıcının (Yatak A) karşılaştırılması | Su kullanımı, nem kararlılığı, bitki gelişimi |
 | **E6** | Senaryo motoru doğrulama | 7–10 Ocak | Senaryo motorunun tahmin ettiği su kullanımının E5'te ölçülenle karşılaştırılması | MAPE / sapma |
@@ -520,7 +520,7 @@ Depo hacmi akış sensörünün saydığı hacimden hesaplanır ve her dolumda k
 
 Tek ekim yapılır (karar: 23 Kasım 2026, [yazılım planı](docs/yazilim-plani.md) §1). Aynı bitkiler iki dönemden geçer:
 
-- **Deneme dönemi (ekim – 16 Aralık):** Ekim 29 Kasım 2026'da yapıldı ve sistemden bağımsızdır; sistem kurulana kadar iki yatak ölçü kabıyla eşit hacimlerle elle sulanır ve kaydedilir. Sensörler en geç 7 Aralık'ta toprağa girer ve gerçek veri kaydı başlar. Kural tabanlı sulama (Yatak A zamanlayıcı, Yatak B eşik kuralı) ve güvenlik testleri (E3) en geç 14 Aralık'ta tamamlanır. Bu dönemde kalibrasyon yapılır, kuruma eğrileri (E2) kaydedilir, model **gölge modda** denenir (karar üretir ve kaydeder ama pompayı sürmez) ve roka eşikleri ayarlanır. Bu dönemin verisi yayımlanacak karşılaştırmaya girmez.
+- **Deneme dönemi (ekim – 16 Aralık):** Ekim 29 Kasım 2026'da yapıldı ve sistemden bağımsızdır; sistem kurulana kadar iki yatak ölçü kabıyla eşit hacimlerle elle sulanır ve kaydedilir. 7 Aralık'ta UNO Q ağ/Tailscale/Bridge PoC ve tezgâh testleri tamamlandı. Sensörler en geç 10 Aralık'ta toprağa girer ve gerçek veri kaydı başlar; kural tabanlı sulama (Yatak A zamanlayıcı, Yatak B eşik kuralı) ve güvenlik testleri (E3) en geç 15 Aralık'ta tamamlanır (8 Aralık revizyonu: ilk plan 7 ve 14 Aralık idi, 16 Aralık dondurma sabit). Bu dönemde kalibrasyon yapılır, kuruma eğrileri (E2) kaydedilir, model **gölge modda** denenir (karar üretir ve kaydeder ama pompayı sürmez) ve roka eşikleri ayarlanır. Bu dönemin verisi yayımlanacak karşılaştırmaya girmez.
 - **Kod dondurma (16 Aralık):** sistem deneme verisinde doğru çalışınca kod etiketlenir (`v1.0-freeze`); sonrasında yalnızca güvenlik hataları düzeltilir, donanım da yerinde kalır.
 - **A/B tam veri dönemi (17 Aralık – 5 Ocak, 20 gün):** aynı bitkiler Yatak A'da zamanlayıcıyla, Yatak B'de Suİz ile sulanır (E5). Yayımlanacak sonuçlar yalnızca bu dönemin verisinden çıkar. Hasat 6 Ocak'ta, iki yatakta aynı gün yapılır; analiz ve yayın 7–10 Ocak'tadır.
 
@@ -588,8 +588,8 @@ Takvim, yarışmanın resmî aşamalarına göre kurgulanmıştır: başvuru 1 E
 | Dönem | Faz | Temel görevler ve çıktılar |
 | :--- | :--- | :--- |
 | **Eylül – 8 Kasım** | **Hazırlık (plan gerisinde kalındı)** | Tasarım, donanım planı ve Robotistan siparişi |
-| **9 Kasım – 7 Aralık** | **Kurulum ve gerçek veri hattı (Faz 0–1)** | Lehim ve parça testleri, UNO Q ve Bridge testi, ekim (en geç 30 Kasım; elle eşit sulama), kalibrasyon (E1), sensörler toprakta ve gerçek veri SQLite'ta (en geç 7 Aralık) |
-| **7 – 14 Aralık** | **Kural tabanlı sulama (Faz 2, MVP)** | Yatak A zamanlayıcı, Yatak B eşik kuralı gerçek pompayı sürer; komutlar, heartbeat, karar kaydı, bütçe, kalite kontrolleri; güvenlik testleri (E3) |
+| **9 Kasım – 10 Aralık** | **Kurulum ve gerçek veri hattı (Faz 0–1)** | Lehim, parça testleri, UNO Q ve Bridge PoC (7 Aralık'ta bitti), ekim (29 Kasım'da yapıldı), kalibrasyon (E1), sensörler toprakta ve gerçek veri SQLite'ta (en geç 10 Aralık; 8 Aralık revizyonu) |
+| **11 – 15 Aralık** | **Kural tabanlı sulama (Faz 2, MVP)** | Yatak A zamanlayıcı, Yatak B eşik kuralı gerçek pompayı sürer; komutlar, heartbeat, karar kaydı, bütçe, kalite kontrolleri; güvenlik testleri (E3; en geç 15 Aralık) |
 | **7 – 16 Aralık** | **Model ve pano (Faz 3)** | Kuruma eğrileri (E2), gölge modda tahmin modeli, pano, senaryo motoru; Faz 2 ile paralel, öncelik Faz 2'dedir (28 Kasım 2026 kararı). **16 Aralık: kod dondurma** |
 | **17 Aralık – 5 Ocak** | **A/B tam veri (Faz 4, E5)** | Aynı bitkiler; Suİz ile zamanlayıcının karşılaştırması (20 gün); dokümantasyon ve video paralel yürür. Hasat 6 Ocak |
 | **7 – 15 Ocak** | **Analiz ve yayın (Faz 5)** | E6, grafikler; 7–10 Ocak'ta GitHub, Arduino Project Hub ve maker.robotistan.com'da sonuçlu yayın; yayın dönemi 15 Ocak'ta biter |
@@ -608,8 +608,8 @@ gantt
     section Kurulum ve deneme
     Lehim, parça testleri, Bridge           :d1, 2026-11-09, 2026-12-07
     Ekim (en geç)                           :milestone, m0, 2026-11-30, 0d
-    Sensörler toprakta, gerçek veri         :milestone, m1, 2026-12-07, 0d
-    Kural tabanlı sulama ve E3              :d2, 2026-12-07, 2026-12-14
+    Sensörler toprakta, gerçek veri         :milestone, m1, 2026-12-10, 0d
+    Kural tabanlı sulama ve E3              :d2, 2026-12-11, 2026-12-15
     E2, model gölge modda, pano             :v1, 2026-12-07, 2026-12-16
     Kod dondurma                            :milestone, m3, 2026-12-16, 0d
 
@@ -627,9 +627,9 @@ gantt
 
 | Kod | Tarih | Çıkış ölçütü |
 | :--- | :--- | :--- |
-| **M0** | Tarih netleşecek | UNO Q çalışıyor (16 Kasım: ilk program çalıştı); App Lab çalışıyor; MCU ve MPU arasında Bridge testi geçti |
-| **M1** | En geç 7 Aralık | Tüm sensörler MCU'dan okunuyor, Linux tarafında kaydediliyor; kalibrasyon eğrileri hazır |
-| **M2 (MVP)** | En geç 14 Aralık | Kural tabanlı sulama iki yatakta uçtan uca çalışıyor: pompa, akış doğrulama, depo kilidi, azami süre |
+| **M0** | 7 Aralık (tamamlandı) | UNO Q ağda (`berceste`), Tailscale kuruldu, App Lab ve Bridge PoC geçti (CPython 3.13.18) |
+| **M1** | En geç 10 Aralık *(8 Aralık revizyonu)* | Tüm sensörler MCU'dan okunuyor, Linux tarafında kaydediliyor; kalibrasyon eğrileri hazır |
+| **M2 (MVP)** | En geç 15 Aralık *(8 Aralık revizyonu)* | Kural tabanlı sulama iki yatakta uçtan uca çalışıyor: pompa, akış doğrulama, depo kilidi, azami süre |
 | **M3** | Tarih netleşecek (dondurmadan önce) | Model v1 (tahmin + anomali) gerçek test setinde baz çizgisine karşı raporlandı; pano ve senaryo motoru hazır |
 | **M4** | 16 Aralık | Kod ve donanım donduruldu; A/B tam veri (E5) 17 Aralık'ta başlar |
 | **M5** | 5 Ocak | A/B ölçümleri tamamlandı; hasat 6 Ocak |
@@ -714,7 +714,7 @@ suiz/
 
 - [x] Proje tasarımı ve kapsam tanımı
 - [x] Yarışma başvurusu (son tarih: 1 Ekim 2026)
-- [ ] M0 – UNO Q kurulumu
+- [x] M0 – UNO Q kurulumu (7 Aralık 2026: `berceste`, Tailscale, Bridge PoC)
 - [ ] M1 – Sensörler ve kalibrasyon
 - [ ] M2 – Kural tabanlı MVP
 - [ ] M3 – Model v1, pano ve senaryo motoru
