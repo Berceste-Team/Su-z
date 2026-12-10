@@ -6,8 +6,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 import sqlite3
 
-# §4.4 rule 3: req_id must fit a signed 32-bit integer on the MCU.
-REQ_ID_MAX = 2**31 - 1
+from app.ingest.contract import REQ_ID_MAX
 
 
 @dataclass(frozen=True)
