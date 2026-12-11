@@ -131,12 +131,10 @@ Ara toplam 1.500 TL'nin üstünde olduğu için kargo ücretsizdir.
 ```text
 USB-C şarj aleti (5 V 3 A) ──> UNO Q USB-C
 
-5 V 2 A adaptör ─> klemens (fiş kesildi) ─┬─> LR7843 A "+" ─> Pompa A ─> LR7843 A "LOAD"   [1N5819: + ile LOAD arasında, çizgili uç +'da]
-                                          ├─> LR7843 B "+" ─> Pompa B ─> LR7843 B "LOAD"
-                                          └─> YF-S401 A/B VCC
-Adaptör GND ──> LR7843 A/B "−" (kart pompanın eksi tarafını anahtarlar)
-Ortak GND: 5 V adaptör GND'si ile UNO Q GND'si birleştirilir (akış sinyali için şart)
-UNO Q 3,3 V ──> kapasitif sensörler ×4, DHT22
+5 V 2 A adaptör ─> klemens (fiş kesildi) ─┬─> LR7843 A "+" ─> Pompa A ─> LR7843 A "LOAD"   [1N4007: + ile LOAD arasında, çizgili uç +'da]
+                                          └─> LR7843 B "+" ─> Pompa B ─> LR7843 B "LOAD"
+Adaptör GND ──> LR7843 A/B "−" (kart pompanın eksi tarafını anahtarlar; opto-izoleli olduğundan UNO Q GND'siyle birleştirilmez — 10 Aralık 2026 kararı)
+UNO Q 3,3 V ──> kapasitif sensörler ×4, DHT22, YF-S401 A/B VCC (dirençsiz; pompa hattından galvanik yalıtımlı)
 ```
 
 | UNO Q pini | Bağlantı | Not |
@@ -144,12 +142,12 @@ UNO Q 3,3 V ──> kapasitif sensörler ×4, DHT22
 | A0, A1 | Yatak A toprak nemi (5 cm / 10 cm) | 3,3 V ile besle; çıkış 0–3 V |
 | A2, A3 | Yatak B toprak nemi (5 cm / 10 cm) | |
 | A4, A5 | Boş (yedek / 3. yatak) | |
-| D2, D3 | YF-S401 A / B darbe çıkışı | Kesme (interrupt) pinleri. 5 V darbe → 10k/20k bölücü → ≈ 3,3 V |
+| D2, D3 | YF-S401 A / B darbe çıkışı | Kesme (interrupt) pinleri. 10 Aralık 2026: UNO Q 3,3 V'tan doğrudan beslenir (dirençsiz, 2 ms ISR filtresi); bkz. §6.2 |
 | D4, D5 | Şamandıra A / B | INPUT_PULLUP; şamandıra GND'ye kapatır |
 | D10, D11 | LR7843 A / B PWM girişi | Açılışta LOW (pompa kapalı) |
 | D12 | DHT22 veri | Modül tipi; pull-up kartın üzerinde |
 
-> **UNO Q gerilim uyarısı:** MCU tarafı 3,3 V mantıktadır. Analog girişlere 3,3 V'tan yüksek gerilim uygulanmamalı. Dijital pinlerin 5 V toleransı resmi datasheet ile doğrulanana kadar akış darbe hatlarında bölücü kullanılır. Bölücü çıkışı, sensör UNO Q'ya bağlanmadan önce multimetreyle ölçülür.
+> **UNO Q gerilim uyarısı:** MCU tarafı 3,3 V mantıktadır. Analog ve dijital girişlere 3,3 V'tan yüksek gerilim uygulanmamalı. 10 Aralık 2026'da YF-S401'lerin doğrudan UNO Q 3,3 V hattından çalıştığı doğrulandığı için başlangıçta planlanan 10k/20k gerilim bölücülere gerek kalmadı (bkz. §6.2).
 
 ### 6.1 Parçalar masada: doğrulananlar (16 Kasım 2026)
 

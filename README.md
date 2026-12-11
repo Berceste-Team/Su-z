@@ -286,7 +286,7 @@ Aşağıdaki liste, iki yataklı çekirdek prototip içindir. Elektronik kalemle
 | **Mini DC dalgıç pompa** (6 V, 120 L/sa) | 2 (+2 yedek) | Depoya daldırılmış, yatak başına sulama; 5 V hattan beslenir |
 | **Opto-izoleli MOSFET sürücü** (LR7843) + flyback diyot (1N5819; *uygulamada eldeki 1N4007 kullanıldı, 7 Aralık 2026*) | 2 (+1 yedek) | Pompaların güvenli sürülmesi; kontrol tarafının güç hattından yalıtılması. Kart üç klemenslidir (−, LOAD, +): pompa + ile LOAD arasına bağlanır, kart pompanın eksi tarafını anahtarlar |
 | **Şamandıra (float) anahtarı** (dik tip, Robotistan ürün kodu 18584) | 2 (+1 yedek) | Yazılımdan bağımsız, donanımsal düşük seviye kilidi. Su varken kontak kapalı olacak şekilde takılır: tel koparsa "su yok" okunur ve pompa kilitlenir |
-| **5 V 2 A DC adaptör** | 1 | Pompa ve akış sensörü hattı. UNO Q, USB-C şarj aletinden ayrı beslenir |
+| **5 V 2 A DC adaptör** | 1 | Yalnızca pompa hattı (10 Aralık 2026 kararı: akış sensörleri UNO Q 3,3 V'tan beslenir). UNO Q, USB-C şarj aletinden ayrı beslenir |
 | **1000 µF 16 V elektrolitik kondansatör** | 2 | 5 V pompa hattında, MOSFET kartlarının yanında; pompa açılışındaki gerilim düşüşünün analog nem okumalarını bozmasını önler |
 | **Kova, 12 L** (ışık geçirmeyen, kapaklı, litre işaretli) | 2 | Bütçeli su kaynağı |
 | **Bitki yatağı kasası** (alınan: iç ölçü ≈ 47 × 36 cm, derinlik 25 cm, drenaj delikli), toprak (100 L perlitli, kasa başına 50 L), tohum | 2 | Test yatakları |
@@ -300,11 +300,11 @@ Aşağıdaki liste, iki yataklı çekirdek prototip içindir. Elektronik kalemle
 
 **Donanım tasarım notları**
 
-- Islak ortamda çalışıldığı için tüm güç hatları **düşük gerilimli DC** (UNO Q için 5 V USB-C, pompa ve sensörler için ayrı 5 V adaptör) olarak tasarlanır. Şebeke gerilimi su hattından ayrı tutulur ve topraklı, kaçak akım korumalı priz kullanılır.
-- Pompa motor yükü için flyback diyot (kartın + ve LOAD klemensleri arasında, çizgili ucu +'da) ve ayrı besleme hattı kullanılır; iki beslemenin GND'si birleştirilir (akış darbesinin okunabilmesi için şart).
-- UNO Q'nun MCU tarafı 3,3 V mantıktadır ve A0–A5 girişlerine 3,3 V üstü uygulanmaz. Robotistan'da seviye dönüştürücü bulunmadığından 5 V çıkışlı akış darbe sinyallerine dirençli gerilim bölücü (10k/20k) konur. Kapasitif sensörlerin çıkışı 0–3 V olduğundan bölücü gerekmez.
+- Islak ortamda çalışıldığı için tüm güç hatları **düşük gerilimli DC** (UNO Q ve sensörler için 5 V USB-C, yalnızca pompalar için ayrı 5 V adaptör) olarak tasarlanır. Şebeke gerilimi su hattından ayrı tutulur ve topraklı, kaçak akım korumalı priz kullanılır.
+- Pompa motor yükü için flyback diyot (kartın + ve LOAD klemensleri arasında, çizgili ucu +'da) ve ayrı besleme hattı kullanılır. LR7843 MOSFET kartları opto-izoleli olduğundan ve YF-S401'ler UNO Q 3,3 V hattından beslendiğinden iki besleme arasında ortak GND gerekmez (tam galvanik yalıtım, 10 Aralık 2026 kararı; bkz. [docs/donanim-plani.md §6.2](docs/donanim-plani.md#62-kart-ağ-ve-tezgâh-konfigürasyon-kaydı-7-aralık-2026)).
+- UNO Q'nun MCU tarafı 3,3 V mantıktadır ve A0–A5 ile dijital girişlere 3,3 V üstü uygulanmaz. 10 Aralık 2026 kalibrasyonunda YF-S401'lerin doğrudan UNO Q 3,3 V hattından (dirençsiz, 2 ms ISR filtresiyle) parazitsiz çalıştığı doğrulandı; başlangıçta planlanan 10k/20k gerilim bölücülere gerek kalmadı. Kapasitif sensörlerin çıkışı 0–3 V olduğundan bölücü gerekmez.
 - Kapasitif sensörler her yatak toprağı için **iki noktalı kalibrasyon** (kuru/doygun) ve gravimetrik kontrol ile kalibre edilir. Kart kenarları ve elektroniği nemden korunur.
-- Kurulu hattın gerçek pompa debisinin YF-S401'in belirtilen 0,3–6 L/dk ölçüm aralığına girip girmediği henüz doğrulanmadı. İlk donanım testinde debi ölçülecek ve litre başına darbe sayısı mezürle kalibre edilecek. Akış doğruluğu E3 deneyinde kontrol edilecek.
+- Kurulu hattın gerçek pompa debisi 10 Aralık 2026'da çekvalf takılıyken **0,40–0,41 L/dk** olarak ölçüldü (YF-S401'in 0,30–6 L/dk aralığının içinde); litre başına darbe katsayıları Sensör A için `1971 darbe/L`, Sensör B için `1896 darbe/L` bulundu. Akış doğruluğu E3 deneyinde tekrar kontrol edilecek.
 - **Hacim doğrulamasında akış sensörü birincildir.** Depo hacmi akıştan hesaplanır, her dolumda kova işaretleriyle elle sıfırlanır; alt sınır kilidi şamandıradadır.
 - Prototip balkonda (Adana) çalışır. Yağmur ölçülmeyen bir su girdisi olduğundan yataklar ve depolar yağmurdan korunur (saçak, şeffaf örtü veya mini sera; seçilen: iki kasanın üstüne gerilen yarı saydam sera naylonu); elektronik kutusu (şeffaf kapaklı buat) yağmur ve doğrudan güneş almayan yere konur.
 
