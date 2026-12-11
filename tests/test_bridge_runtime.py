@@ -1,0 +1,301 @@
+from dataclasses import replace
+from datetime import datetime, timedelta, timezone
+import sqlite3
+from threading import Event
+
+import pytest
+
+from app.control.heartbeat import HeartbeatSender
+from app.ingest.bridge_adapter import BridgeRecorder
+from app.ingest.contract import SUIZ_AMBIENT, SUIZ_HEARTBEAT, SUIZ_READING, Reading
+from app.runtime import run
+from app.storage.sqlite import SQLiteMeasurementStore
+
+
+START = datetime(2026, 12, 11, 9, tzinfo=timezone.utc)
+READING = Reading(1, "A", 4, 240_000, 0, -1, 1, 1, 83, 1, 1)
+AMBIENT = (1, 4, 240_000, -1.0, 55.0, 0)
+
+
+class FakeBridge:
+    def __init__(self):
+        self.handlers = {}
+        self.notifications = []
+        self.registration_failures = 0
+        self.notify_error = False
+
+    def provide(self, name, handler):
+        if name == SUIZ_AMBIENT and self.registration_failures:
+            self.registration_failures -= 1
+            raise ConnectionError("router unavailable")
+        assert name not in self.handlers
+        self.handlers[name] = handler
+
+    def unprovide(self, name):
+        del self.handlers[name]
+
+    def notify(self, name, *args):
+        if self.notify_error:
+            raise ConnectionError("router disconnected")
+        self.notifications.append((name, *args))
+
+    def emit(self, name, args):
+        self.handlers[name](*args)
+
+
+class Clock:
+    seconds = 0.0
+
+    def monotonic(self):
+        return self.seconds
+
+    def utcnow(self):
+        return START + timedelta(seconds=self.seconds)
+
+
+@pytest.fixture
+def recorder(tmp_path):
+    bridge = FakeBridge()
+    store = SQLiteMeasurementStore(tmp_path / "measurements.sqlite")
+    store.initialize()
+    clock = Clock()
+    service = BridgeRecorder(
+        bridge, store.save, utcnow=clock.utcnow, monotonic=clock.monotonic
+    )
+    service.start()
+    yield service, bridge, store, clock
+    service.close()
+
+
+def sample_round(bridge, seq):
+    sample = READING._replace(seq=seq, up_ms=seq * 60_000)
+    bridge.emit(SUIZ_READING, sample)
+    bridge.emit(SUIZ_READING, sample._replace(bed="B"))
+    bridge.emit(SUIZ_AMBIENT, (1, seq, seq * 60_000, *AMBIENT[3:]))
+
+
+def test_bridge_records_real_readings_with_raw_diagnostics(recorder):
+    _, bridge, store, _ = recorder
+    bridge.emit(SUIZ_READING, READING)
+    bridge.emit(SUIZ_READING, READING._replace(
+        bed="B", soil5_adc=2000, soil10_adc=4095, soil5_st=0
+    ))
+
+    a, b = store.read()
+    assert a.bed_id == "A" and b.bed_id == "B"
+    assert a.timestamp == b.timestamp == START
+    assert a.source == b.source == "uno-q-bridge"
+    assert a.is_synthetic is b.is_synthetic is False
+    assert store.read(is_synthetic=True) == []
+    assert a.sensors == {
+        "v": 1, "seq": 4, "up_ms": 240_000,
+        "soil_5cm_raw_adc": 0, "soil_10cm_raw_adc": None,
+        "soil_5cm_st": 1, "soil_10cm_st": 1,
+        "soil_5cm_adc": None, "soil_10cm_adc": None,
+        "flow_pulses_total": 83, "tank_ok": 1, "pump_on": 1,
+    }
+    assert b.sensors["soil_5cm_adc"] == 2000
+    assert b.sensors["soil_10cm_raw_adc"] == 4095
+    assert b.sensors["soil_10cm_adc"] is None
+
+
+@pytest.mark.parametrize(("sample", "status", "temp", "humidity"), [
+    (AMBIENT, 0, -1.0, 55.0),
+    ((1, 4, 240_000, -1.0, -1.0, 1), 1, None, None),
+])
+def test_bridge_records_ambient_with_dht_status(recorder, sample, status, temp, humidity):
+    _, bridge, store, _ = recorder
+    bridge.emit(SUIZ_AMBIENT, sample)
+    measurement, = store.read(bed_id="ENV")
+    assert measurement.is_synthetic is False
+    assert measurement.sensors == {
+        "v": 1, "seq": 4, "up_ms": 240_000, "dht_st": status,
+        "air_temperature_c": temp, "relative_humidity_pct": humidity,
+    }
+
+
+@pytest.mark.parametrize(("name", "args", "error"), [
+    (SUIZ_READING, READING[:-1], "requires 11 arguments"),
+    (SUIZ_READING, READING._replace(v=2), "v must be the integer 1"),
+    (SUIZ_READING, READING._replace(soil5_st=0), "normal ADC"),
+    (SUIZ_AMBIENT, (), "requires 6 arguments"),
+    (SUIZ_AMBIENT, (1, 4, 240_000, -1.0, 55.0, 1), "requires both"),
+])
+def test_invalid_frames_are_logged_without_rows(recorder, name, args, error, caplog):
+    service, bridge, store, _ = recorder
+    bridge.emit(name, args)
+    assert store.read(is_synthetic=None) == []
+    assert name in caplog.text
+    assert error in caplog.text
+    assert not service.healthy()
+
+
+def test_repeated_frame_keeps_first_receipt_and_conflict_preserves_first_row(recorder, caplog):
+    service, bridge, store, clock = recorder
+    sample_round(bridge, 4)
+    assert service.healthy()
+    first = store.read(bed_id="A")
+    clock.seconds = 1
+    bridge.emit(SUIZ_READING, READING)
+    assert store.read(bed_id="A") == first
+
+    bridge.emit(SUIZ_READING, READING._replace(flow_pulses=84))
+    assert store.read(bed_id="A") == first
+    assert "identity already exists" in caplog.text
+    assert not service.healthy()
+
+
+def test_failed_write_withholds_heartbeat_until_all_streams_recover(tmp_path, caplog):
+    bridge = FakeBridge()
+    store = SQLiteMeasurementStore(tmp_path / "write-error.sqlite")
+    store.initialize()
+    clock = Clock()
+    fail_write = False
+
+    def save(record):
+        if fail_write:
+            raise sqlite3.OperationalError("disk I/O error")
+        return store.save(record)
+
+    service = BridgeRecorder(bridge, save, utcnow=clock.utcnow, monotonic=clock.monotonic)
+    service.start()
+    heartbeat = HeartbeatSender(service, healthy=service.healthy)
+    sample_round(bridge, 4)
+    assert heartbeat.beat()
+    fail_write = True
+    clock.seconds = 60
+    sample_round(bridge, 5)
+    assert not heartbeat.beat()
+    assert len(store.read()) == 3
+    assert "disk I/O error" in caplog.text
+    fail_write = False
+    clock.seconds = 120
+    sample_round(bridge, 6)
+    assert heartbeat.beat()
+    assert len(store.read()) == 6
+    service.close()
+
+
+def test_heartbeat_requires_fresh_writes_and_replays_do_not_refresh_health(recorder):
+    service, bridge, _, clock = recorder
+    heartbeat = HeartbeatSender(service, healthy=service.healthy)
+    assert not heartbeat.beat()
+    bridge.emit(SUIZ_READING, READING)
+    assert not heartbeat.beat()
+    sample_round(bridge, 4)
+    assert heartbeat.beat()
+    clock.seconds = 80
+    sample_round(bridge, 4)
+    clock.seconds = 91
+    assert not heartbeat.beat()
+    sample_round(bridge, 5)
+    assert heartbeat.beat()
+    assert bridge.notifications == [(SUIZ_HEARTBEAT, 1, 0), (SUIZ_HEARTBEAT, 1, 1)]
+
+
+def test_bridge_send_error_invalidates_health_until_measurements_resume(recorder, caplog):
+    service, bridge, _, clock = recorder
+    heartbeat = HeartbeatSender(service, healthy=service.healthy)
+    sample_round(bridge, 4)
+    bridge.notify_error = True
+    assert not heartbeat.beat()
+    assert not service.healthy()
+    assert "router disconnected" in caplog.text
+    bridge.notify_error = False
+    assert not heartbeat.beat()
+    clock.seconds = 60
+    sample_round(bridge, 5)
+    assert heartbeat.beat()
+
+
+def test_close_unregisters_handlers_and_blocks_late_callbacks(recorder):
+    service, bridge, store, _ = recorder
+    late_reading = bridge.handlers[SUIZ_READING]
+    service.close()
+    late_reading(*READING)
+    assert bridge.handlers == {}
+    assert store.read() == []
+    assert not service.healthy()
+
+
+class RuntimeStop:
+    def __init__(self, on_wait):
+        self.on_wait = on_wait
+        self.stopped = Event()
+
+    def is_set(self):
+        return self.stopped.is_set()
+
+    def wait(self, seconds):
+        self.on_wait()
+        return self.is_set()
+
+
+def test_runtime_retries_registration_and_preserves_database_on_restart(tmp_path, caplog):
+    database = tmp_path / "data" / "suiz.sqlite"
+
+    def record(bridge, seq):
+        waits = []
+
+        def on_wait():
+            assert len(waits) < 4
+            waits.append(tuple(bridge.handlers))
+            if bridge.notifications:
+                stop.stopped.set()
+            elif bridge.handlers:
+                sample_round(bridge, seq)
+
+        stop = RuntimeStop(on_wait)
+        run(database, bridge=bridge, stop=stop)
+        assert bridge.handlers == {}
+        assert bridge.notifications == [(SUIZ_HEARTBEAT, 1, 0)]
+        return waits
+
+    bridge = FakeBridge()
+    bridge.registration_failures = 1
+    waits = record(bridge, 4)
+    assert waits[0] == ()
+    assert waits[1] == (SUIZ_READING, SUIZ_AMBIENT)
+    assert "router unavailable" in caplog.text
+
+    store = SQLiteMeasurementStore(database)
+    original = store.read()
+    assert len(original) == 3
+    mock = replace(original[0], source="mock", is_synthetic=True)
+    store.save(mock)
+
+    record(FakeBridge(), 5)
+    records = store.read()
+    assert len(records) == 6
+    assert [row for row in records if row.sensors["seq"] == 4] == original
+    assert {row.sensors["seq"] for row in records} == {4, 5}
+    assert store.read(is_synthetic=True) == [mock]
+
+
+def test_registration_does_not_drop_an_immediate_measurement(tmp_path):
+    class EagerBridge(FakeBridge):
+        def provide(self, name, handler):
+            super().provide(name, handler)
+            if name == SUIZ_READING:
+                handler(*READING)
+
+    store = SQLiteMeasurementStore(tmp_path / "startup.sqlite")
+    store.initialize()
+    service = BridgeRecorder(EagerBridge(), store.save)
+    service.start()
+    try:
+        record, = store.read()
+        assert record.bed_id == "A"
+        assert not service.healthy()
+    finally:
+        service.close()
+
+
+def test_failed_database_initialization_does_not_register_bridge(tmp_path):
+    database = tmp_path / "directory.sqlite"
+    database.mkdir()
+    bridge = FakeBridge()
+    with pytest.raises(sqlite3.OperationalError):
+        run(database, bridge=bridge, stop=Event())
+    assert bridge.handlers == {}
+    assert bridge.notifications == []
