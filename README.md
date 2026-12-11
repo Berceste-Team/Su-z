@@ -25,7 +25,7 @@
 | **Geliştirme dönemi** | 15 Ekim – 30 Aralık 2026 |
 | **Doğrulama** | A/B deneyi: Suİz ve zamanlayıcı tabanlı geleneksel sulama; hızlı döngülü model bitki: roka (3–4 hafta; bu deneyde 29 Kasım – 6 Ocak, 38 gün, kış koşulları) |
 | **Yayın** | GitHub, Arduino Project Hub ve maker.robotistan.com (yayın penceresi: 30 Aralık 2026 – 15 Ocak 2027) |
-| **Durum** | 7 Aralık 2026: UNO Q ağa alındı (`berceste`), Tailscale ve Bridge PoC geçti (Python 3.13.18); MOSFET (3,3 V, `1N4007`), pompa (1–1,5 m), şamandıra ve YF-S401 bölücü (max 2,50 V) tezgâh testleri tamamlandı. Roka 29 Kasım'da iki kasaya ekildi (kasa başına 50 L toprak, derinlik 16 cm); sistem kurulana kadar eşit elle sulanıyor. 8 Aralık revizyonu: M1 en geç 10 Aralık, M2 en geç 15 Aralık; 16 Aralık kod dondurma ve 20 günlük A/B sabit (§9.2, §11) |
+| **Durum** | 7–10 Aralık 2026: UNO Q ağa alındı (`berceste`), Tailscale, Bridge PoC (Python 3.13.18), tezgâh testleri (`1N4007`, MOSFET 3,3 V, pompa 1–1,5 m, şamandıra), `D2`/`D3` kesme, `D12` DHT22 (`DHT sensor library 1.4.7`) ve iki akış sensörünün kalibrasyonu (A: `1971 darbe/L`, `0,40 L/dk`; B: `1896 darbe/L`, `0,41 L/dk`; `3,3 V` doğrudan besleme) tamamlandı. Roka 29 Kasım'da ekildi; sistem kurulana kadar eşit elle sulanıyor. 11 Aralık revizyonu: M1 en geç 11 Aralık, M2 en geç 15 Aralık; 16 Aralık kod dondurma ve 20 günlük A/B sabit (§9.2, §11) |
 | **Güncel takip** | [Proje sitesi](https://berceste-team.github.io/Su-z/) tek veri kaynağıdır; görevler GitHub issue'larında tutulur, bkz. yukarıdaki not ve [AGENTS.md](AGENTS.md) |
 
 ## 📑 İçindekiler
@@ -161,9 +161,9 @@ Prototipte bütçe **A/B tam veri döneminin (E5) 20 günü** için tanımlanır
 | %20 kısıtlı | 34 mm | 5,8 L | ≈ 1,7 mm/gün |
 | %40 kısıtlı | 25 mm | 4,2 L | ≈ 1,3 mm/gün |
 
-Yaklaşık 0,17 m²'lik yatakta 1 mm su yaklaşık 170 mL'dir. Kurulu hortum ve akış sensörüyle pompa debisi tahminen 0,5–1 L/dk olduğundan bu zamanlayıcı dozu yaklaşık 10–20 saniye sürer. Gerçek süre debi ölçülünce belli olur. Yatak A'nın günde iki kez uygulanan yaklaşık 1 mm'lik dozu, bitkiyi strese sokmayacak şekilde **normal bütçeye yakın** ayarlanır.
+Yaklaşık 0,17 m²'lik yatakta 1 mm su yaklaşık 170 mL'dir. 10 Aralık 2026'da çekvalf, hortum ve akış sensörü takılıyken ölçülen gerçek pompa debisi **0,40–0,41 L/dk**'dır; bu nedenle 1 mm'lik zamanlayıcı dozu yaklaşık **25 saniye** (~322–335 darbe) sürer. Yatak A'nın günde iki kez uygulanan yaklaşık 1 mm'lik dozu, bitkiyi strese sokmayacak şekilde **normal bütçeye yakın** ayarlanır.
 
-Suİz, gerçek tüketime göre daha seyrek ve daha büyük dozlarla sulama yapabilir. MCU her pompa çalışmasını en çok 60 saniye ile sınırlar. Python büyük dozları, ölçülen debiye göre yaklaşık 50 saniyeye sığacak parçalara böler. Aynı yatakta parçalar arasında en az 20 dakika bekler ve parçaları tek karar olarak kaydeder. Parça büyüklüğü debi ölçülünce kesinleşir. [Yazılım planı §4.7](docs/yazilim-plani.md#47-donanım-tarafının-kararını-bekleyenler)
+Suİz, gerçek tüketime göre daha seyrek ve daha büyük dozlarla sulama yapabilir. MCU her pompa çalışmasını en çok 60 saniye ile sınırlar. Python büyük dozları, ölçülen debiyle yaklaşık 50 saniyeye sığacak parçalara (**≈ 335 mL**, **≈ 2,0 mm**) böler. Aynı yatakta parçalar arasında en az 20 dakika bekler ve parçaları tek karar olarak kaydeder. [Yazılım planı §4.7](docs/yazilim-plani.md#47-donanım-tarafının-kararını-bekleyenler)
 
 ### 4.4 Deney grupları
 
@@ -477,7 +477,7 @@ Tasarımın amacı yalnızca doğru karar üretmek değil, **yanlış kararları
 | Pompa çalışır ama su akmaz | Açılıştan sonra 3 sn içinde akış darbesi yoksa pompa durdurulur; art arda 2 başarısız denemede kilit | MCU |
 | Hortum kaçağı / tıkanıklık | Verilen hacim / hedef hacim oranı 0,8–1,2 dışında ise uyarı; sulama sonrası toprak tepkisi yoksa uyarı | MCU + MPU |
 | Depo boşalır | Şamandıra ile **donanımsal** kilit + yazılım eşiği (%10) | MCU (donanım) |
-| Aşırı sulama | MCU, her pompa çalışmasında istenen süre sınırı (`max_run_s`) ile 60 sn'den küçük olanı uygular. Aynı yatakta pompa durduktan sonra en az 20 dk bekler. Yatak başına son 24 saatin kayan penceresinde geçici tavan **9000 akış darbesi**. Tavanı aşacak istek `DAILY_LIMIT` ile reddedilir. Tipik sensör katsayısıyla bu tavan yaklaşık 1,5 L'ye karşılık gelir. Gerçek karşılık kalibrasyonla belirlenecek. [Yazılım planı §4.4](docs/yazilim-plani.md#44-python--mcu) ve [§4.7](docs/yazilim-plani.md#47-donanım-tarafının-kararını-bekleyenler) | MCU |
+| Aşırı sulama | MCU, her pompa çalışmasında istenen süre sınırı (`max_run_s`) ile 60 sn'den küçük olanı uygular. Aynı yatakta pompa durduktan sonra en az 20 dk bekler. Yatak başına son 24 saatin kayan penceresinde tavan **3000 akış darbesi** (≈ 1,5 L; 10 Aralık 2026 akış kalibrasyonuyla geçici 9000'den güncellendi: Sensör A `1971`, Sensör B `1896 darbe/L`). Tavanı aşacak istek `DAILY_LIMIT` ile reddedilir. [Yazılım planı §4.4](docs/yazilim-plani.md#44-python--mcu) ve [§4.7](docs/yazilim-plani.md#47-donanım-tarafının-kararını-bekleyenler) | MCU |
 | Kısa dönem su bütçesi aşılır | Python, son 72 saatte verilen suyu ve planlanan dozu mm cinsinden [su bütçesi kuralına](#75-karar-politikası-ve-su-bütçesi) göre değerlendirir. | MPU (Python) |
 | MPU (Linux) donar veya çöker | Heartbeat 60 sn kaybolursa pompa kapanır; MCU güvenli beklemeye geçer ve heartbeat geri gelene kadar sulama yapmaz (26 Kasım 2026 kararı; gerekçe [yazılım planı](docs/yazilim-plani.md) §4.7) | MCU |
 | İnternet kesilir | Ölçüm, karar, kayıt ve pano tamamen yerel çalışır | MPU |
@@ -509,7 +509,7 @@ Depo hacmi akış sensörünün saydığı hacimden hesaplanır ve her dolumda k
 
 | Kod | Deney | Dönem | Amaç | Çıktı |
 | :--- | :--- | :--- | :--- | :--- |
-| **E1** | Sensör kalibrasyonu | En geç 10 Aralık (sensörler toprağa girmeden önce; 8 Aralık revizyonu) | İki noktalı (kuru/doygun) ve gravimetrik kalibrasyon | Kalibrasyon eğrileri, ölçüm belirsizliği |
+| **E1** | Sensör kalibrasyonu | En geç 11 Aralık (sensörler toprağa girmeden önce; 11 Aralık revizyonu) | İki noktalı (kuru/doygun) ve gravimetrik kalibrasyon | Kalibrasyon eğrileri, ölçüm belirsizliği |
 | **E2** | Kuruma eğrisi (dry-down) | Sensörler toprağa girdikten sonra – 16 Aralık (deneme dönemi) | Aynı yataklarda, çimlenme öncesi (fiilen bitkisiz) ve bitkili dönemde, sulamalar arasında; farklı sıcaklık/nem/ışık altında toprak neminin doğal azalışı; ET aralığının kalibrasyonu | Model eğitim verisi, gerçek ET aralığı |
 | **E3** | Aktüatör ve güvenlik testleri | En geç 15 Aralık (kural tabanlı sulamayla birlikte; 8 Aralık revizyonu) | Kuru çalışma kilidi, akış yok, hortum kesme, MPU heartbeat kaybı, elektrik kesintisi | Geçti/kaldı tablosu, debi doğrulaması |
 | **E4** | Anomali enjeksiyonu | Tarih netleşecek (dondurmadan önce) | Sensör sökme, sıçrama, donma, sentetik bozulma | Yakalama oranı, yanlış alarm sayısı |
@@ -520,7 +520,7 @@ Depo hacmi akış sensörünün saydığı hacimden hesaplanır ve her dolumda k
 
 Tek ekim yapılır (karar: 23 Kasım 2026, [yazılım planı](docs/yazilim-plani.md) §1). Aynı bitkiler iki dönemden geçer:
 
-- **Deneme dönemi (ekim – 16 Aralık):** Ekim 29 Kasım 2026'da yapıldı ve sistemden bağımsızdır; sistem kurulana kadar iki yatak ölçü kabıyla eşit hacimlerle elle sulanır ve kaydedilir. 7 Aralık'ta UNO Q ağ/Tailscale/Bridge PoC ve tezgâh testleri tamamlandı. Sensörler en geç 10 Aralık'ta toprağa girer ve gerçek veri kaydı başlar; kural tabanlı sulama (Yatak A zamanlayıcı, Yatak B eşik kuralı) ve güvenlik testleri (E3) en geç 15 Aralık'ta tamamlanır (8 Aralık revizyonu: ilk plan 7 ve 14 Aralık idi, 16 Aralık dondurma sabit). Bu dönemde kalibrasyon yapılır, kuruma eğrileri (E2) kaydedilir, model **gölge modda** denenir (karar üretir ve kaydeder ama pompayı sürmez) ve roka eşikleri ayarlanır. Bu dönemin verisi yayımlanacak karşılaştırmaya girmez.
+- **Deneme dönemi (ekim – 16 Aralık):** Ekim 29 Kasım 2026'da yapıldı ve sistemden bağımsızdır; sistem kurulana kadar iki yatak ölçü kabıyla eşit hacimlerle elle sulanır ve kaydedilir. 7–10 Aralık'ta UNO Q ağ/Tailscale/Bridge PoC, tezgâh testleri, çekirdek doğrulaması ve akış kalibrasyonu tamamlandı. Sensörler en geç 11 Aralık'ta toprağa girer ve gerçek veri kaydı başlar; kural tabanlı sulama (Yatak A zamanlayıcı, Yatak B eşik kuralı) ve güvenlik testleri (E3) en geç 15 Aralık'ta tamamlanır (11 Aralık revizyonu: önceki M1 hedefleri 7 ve 10 Aralık idi; 16 Aralık dondurma sabit). Bu dönemde kalibrasyon yapılır, kuruma eğrileri (E2) kaydedilir, model **gölge modda** denenir (karar üretir ve kaydeder ama pompayı sürmez) ve roka eşikleri ayarlanır. Bu dönemin verisi yayımlanacak karşılaştırmaya girmez.
 - **Kod dondurma (16 Aralık):** sistem deneme verisinde doğru çalışınca kod etiketlenir (`v1.0-freeze`); sonrasında yalnızca güvenlik hataları düzeltilir, donanım da yerinde kalır.
 - **A/B tam veri dönemi (17 Aralık – 5 Ocak, 20 gün):** aynı bitkiler Yatak A'da zamanlayıcıyla, Yatak B'de Suİz ile sulanır (E5). Yayımlanacak sonuçlar yalnızca bu dönemin verisinden çıkar. Hasat 6 Ocak'ta, iki yatakta aynı gün yapılır; analiz ve yayın 7–10 Ocak'tadır.
 
@@ -588,8 +588,8 @@ Takvim, yarışmanın resmî aşamalarına göre kurgulanmıştır: başvuru 1 E
 | Dönem | Faz | Temel görevler ve çıktılar |
 | :--- | :--- | :--- |
 | **Eylül – 8 Kasım** | **Hazırlık (plan gerisinde kalındı)** | Tasarım, donanım planı ve Robotistan siparişi |
-| **9 Kasım – 10 Aralık** | **Kurulum ve gerçek veri hattı (Faz 0–1)** | Lehim, parça testleri, UNO Q ve Bridge PoC (7 Aralık'ta bitti), ekim (29 Kasım'da yapıldı), kalibrasyon (E1), sensörler toprakta ve gerçek veri SQLite'ta (en geç 10 Aralık; 8 Aralık revizyonu) |
-| **11 – 15 Aralık** | **Kural tabanlı sulama (Faz 2, MVP)** | Yatak A zamanlayıcı, Yatak B eşik kuralı gerçek pompayı sürer; komutlar, heartbeat, karar kaydı, bütçe, kalite kontrolleri; güvenlik testleri (E3; en geç 15 Aralık) |
+| **9 Kasım – 11 Aralık** | **Kurulum ve gerçek veri hattı (Faz 0–1)** | Lehim, parça testleri, UNO Q ve Bridge PoC (7 Aralık), çekirdek (9 Aralık), akış kalibrasyonu (10 Aralık), ekim (29 Kasım), nem kalibrasyonu (E1), sensörler toprakta ve gerçek veri SQLite'ta (en geç 11 Aralık; 11 Aralık revizyonu) |
+| **12 – 15 Aralık** | **Kural tabanlı sulama (Faz 2, MVP)** | Yatak A zamanlayıcı, Yatak B eşik kuralı gerçek pompayı sürer; komutlar, heartbeat, karar kaydı, bütçe, kalite kontrolleri; güvenlik testleri (E3; en geç 15 Aralık) |
 | **7 – 16 Aralık** | **Model ve pano (Faz 3)** | Kuruma eğrileri (E2), gölge modda tahmin modeli, pano, senaryo motoru; Faz 2 ile paralel, öncelik Faz 2'dedir (28 Kasım 2026 kararı). **16 Aralık: kod dondurma** |
 | **17 Aralık – 5 Ocak** | **A/B tam veri (Faz 4, E5)** | Aynı bitkiler; Suİz ile zamanlayıcının karşılaştırması (20 gün); dokümantasyon ve video paralel yürür. Hasat 6 Ocak |
 | **7 – 15 Ocak** | **Analiz ve yayın (Faz 5)** | E6, grafikler; 7–10 Ocak'ta GitHub, Arduino Project Hub ve maker.robotistan.com'da sonuçlu yayın; yayın dönemi 15 Ocak'ta biter |
@@ -608,8 +608,8 @@ gantt
     section Kurulum ve deneme
     Lehim, parça testleri, Bridge           :d1, 2026-11-09, 2026-12-07
     Ekim (en geç)                           :milestone, m0, 2026-11-30, 0d
-    Sensörler toprakta, gerçek veri         :milestone, m1, 2026-12-10, 0d
-    Kural tabanlı sulama ve E3              :d2, 2026-12-11, 2026-12-15
+    Sensörler toprakta, gerçek veri         :milestone, m1, 2026-12-11, 0d
+    Kural tabanlı sulama ve E3              :d2, 2026-12-12, 2026-12-15
     E2, model gölge modda, pano             :v1, 2026-12-07, 2026-12-16
     Kod dondurma                            :milestone, m3, 2026-12-16, 0d
 
@@ -628,7 +628,7 @@ gantt
 | Kod | Tarih | Çıkış ölçütü |
 | :--- | :--- | :--- |
 | **M0** | 7 Aralık (tamamlandı) | UNO Q ağda (`berceste`), Tailscale kuruldu, App Lab ve Bridge PoC geçti (CPython 3.13.18) |
-| **M1** | En geç 10 Aralık *(8 Aralık revizyonu)* | Tüm sensörler MCU'dan okunuyor, Linux tarafında kaydediliyor; kalibrasyon eğrileri hazır |
+| **M1** | En geç 11 Aralık *(11 Aralık revizyonu)* | Tüm sensörler MCU'dan okunuyor, Linux tarafında kaydediliyor; kalibrasyon eğrileri hazır |
 | **M2 (MVP)** | En geç 15 Aralık *(8 Aralık revizyonu)* | Kural tabanlı sulama iki yatakta uçtan uca çalışıyor: pompa, akış doğrulama, depo kilidi, azami süre |
 | **M3** | Tarih netleşecek (dondurmadan önce) | Model v1 (tahmin + anomali) gerçek test setinde baz çizgisine karşı raporlandı; pano ve senaryo motoru hazır |
 | **M4** | 16 Aralık | Kod ve donanım donduruldu; A/B tam veri (E5) 17 Aralık'ta başlar |

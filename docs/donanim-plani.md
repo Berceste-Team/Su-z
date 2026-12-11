@@ -9,7 +9,7 @@
 
 | Konu | Karar |
 | :--- | :--- |
-| **Hazırlık süresi** | Kurulum ve kural tabanlı sulama için 9 Kasım – 15 Aralık 2026; kod dondurma 16 Aralık (8 Aralık 2026 revizyonu: M1 10 Aralık, M2 15 Aralık; kod dondurma sabit). Tek ekim (23 Kasım 2026 kararı); A/B dahil toplam süre 15 Ocak 2027'ye kadar; güncel takvim proje sitesinde ve README §11'dedir |
+| **Hazırlık süresi** | Kurulum ve kural tabanlı sulama için 9 Kasım – 15 Aralık 2026; kod dondurma 16 Aralık (11 Aralık 2026 revizyonu: M1 11 Aralık, M2 15 Aralık; kod dondurma sabit). Tek ekim (23 Kasım 2026 kararı); A/B dahil toplam süre 15 Ocak 2027'ye kadar; güncel takvim proje sitesinde ve README §11'dedir |
 | **Konum** | Adana, balkon |
 | **Temin kuralı** | Elektronik kalemlerin tamamı Robotistan'dan alınır. Tek istisna kapasitif toprak nem sensörüdür (Robotistan'da yok, bkz. [Bölüm 3](#3-robotistan-dışı-kalemler)); aynı siparişe header ve kondansatör de eklendi |
 | **Bütçe** | 50 USD Robotistan hediye çeki. Çeki aşan kısım ve kargo eşiği ekip tarafından karşılanır |
@@ -220,6 +220,15 @@ Bu bölüm, kartta ve tezgâhta yapılan kalıcı ayarların kaydıdır *(parola
 - **Akış darbesi kesmeleri (`D2`/`D3`):** `attachInterrupt(digitalPinToInterrupt(...), ..., RISING)` `arduino:zephyr 1.1.0` üzerinde kümülatif ve kararlı çalıştı (`2,50 V` bölücü çıkışı temiz tetikliyor; `yazilim-plani.md §4.7 madde 4` kesinleşti, 1 ms döngü yoklamasına gerek kalmadı).
 - **DHT22 (`D12`):** `3,3 V` beslemeyle **`DHT sensor library 1.4.7`** kararlı okudu (`T=24,4 °C`, `RH=40,6 %`).
 
+**Akış sensörü ve debi kalibrasyonu (10 Aralık 2026)**
+
+- **Parazit ve besleme değişikliği:** 5 V ortak hatta ve `10k/20k` bölücüde (`2,50 V` HIGH, STM32 `V_IH ≈ 2,31 V` ile yalnızca `0,19 V` pay) fırçalı pompa çalışırken yüksek frekanslı (`minGapUs = 3 µs`) sahte darbeler görüldü. YF-S401'in doğrudan **UNO Q `3,3 V` ve `GND`** hattından (dirençsiz) beslenebildiği doğrulandı: çıkış tam `3,30 V` (gürültü payı ~5 kat arttı, `3,3 V` aşma riski kalmadı). Pompalar opto-izoleli LR7843 MOSFET'lerle ayrı 5 V adaptörden sürüldüğü için **pompa devresi ile UNO Q arasında ortak `GND` gerekmez (tam galvanik yalıtım)**. ISR'de `2 ms` (`2000 µs`) minimum darbe aralığı filtresi başlangıç/bitiş sıçramalarını temizler.
+- **Tesisat notu:** 4×6 mm silikon hortumun genişleyen ucu çekvalf ağzına gevşek geldi; çekvalf ağzı **teflon bant** ile kalınlaştırılarak sızdırmaz bağlantı sağlandı. Tüm ölçümler çekvalf takılıyken 1 L mezürle yapıldı.
+- **Kesin kalibrasyon sonuçları:**
+  - **Sensör A:** `500 mL` ×2 (`1020` darbe / `75,55 sn`; `949` darbe / `72,45 sn`) + `200 mL` (`395` darbe / `30,39 sn`) → ortalama **`1971 darbe/L`** (±%3,5), debi **`0,40 L/dk`**.
+  - **Sensör B:** `500 mL` (`936` darbe / `71,03 sn`) + `200 mL` (`384` darbe / `29,52 sn`) → ortalama **`1896 darbe/L`** (±%1,3), debi **`0,41 L/dk`**.
+- **Sisteme etkisi:** Gerçek debi (`0,40–0,41 L/dk`) sensör alt sınırı `0,30 L/dk`'nın üstündedir. İnternet varsayımı (`5880 darbe/L`) yerine ölçülen katsayılar yaklaşık 3 kat düşüktür: **1 mm (`170 mL`)** zamanlayıcı dozu `~335` (A) / `~322` (B) darbe ve **≈ 25 sn** sürer; **50 sn** parça boyu **≈ 335 mL (`≈ 2,0 mm`)**; MCU günlük tavanı (`DAILY_LIMIT`, ≈ 1,5 L) geçici `9000` yerine **`~3000 darbe`** olarak güncellenir.
+
 ## 7. Kasa (test yatağı) temini
 
 **28 Kasım 2026: kasalar alındı** (iç ölçü yaklaşık 47 × 36 cm, derinlik 25 cm; ≈ 0,17 m²). Aşağıdaki kaynak tablosu temin dönemine aittir.
@@ -273,8 +282,8 @@ Bu bölüm, kartta ve tezgâhta yapılan kalıcı ayarların kaydıdır *(parola
 | Dönem | Donanım ve tesisat | Yazılım |
 | :--- | :--- | :--- |
 | **23 – 30 Kasım** | Yataklar hazırlandı (kasa, astar, toprak); **ekim 29 Kasım'da yapıldı** (sistem kurulana kadar ölçü kabıyla eşit elle sulama ve kayıt; bkz. §7); sensörlere oje | Sözleşme v1, test hattı, Bridge PoC (yazılım planı Faz 0) |
-| **1 – 10 Aralık** | İlk güç verme ve tezgâh testleri + Bridge PoC (7 Aralık'ta bitti, §6.2); kalibrasyon (**E1**); **sensörler ve DHT22 toprakta, en geç 10 Aralık** *(8 Aralık revizyonu: ilk plan 7 Aralık idi)* | Gerçek veri hattı: Bridge → SQLite, kalibrasyon modülü (Faz 1) |
-| **11 – 15 Aralık** | Sulama hattı ve kural tabanlı sulama iki yatakta; **E3** güvenlik testleri; **E2** kuruma eğrileri *(en geç 15 Aralık; ilk plan 14 Aralık idi)* | Komutlar, heartbeat, zamanlayıcı ve eşik politikası, karar kaydı, bütçe, kalite kontrolleri (Faz 2). Paralelde, 7–16 Aralık: gölge modda model ve pano (Faz 3; öncelik Faz 2'de, 28 Kasım 2026 kararı) |
+| **1 – 11 Aralık** | İlk güç verme, tezgâh testleri ve Bridge PoC (7 Aralık), çekirdek doğrulaması (9 Aralık), akış kalibrasyonu (10 Aralık, §6.2); nem kalibrasyonu (**E1**); **sensörler ve DHT22 toprakta, en geç 11 Aralık** *(11 Aralık revizyonu: önceki hedefler 7 ve 10 Aralık idi)* | Gerçek veri hattı: Bridge → SQLite, kalibrasyon modülü (Faz 1) |
+| **12 – 15 Aralık** | Sulama hattı ve kural tabanlı sulama iki yatakta; **E3** güvenlik testleri; **E2** kuruma eğrileri *(en geç 15 Aralık; ilk plan 14 Aralık idi)* | Komutlar, heartbeat, zamanlayıcı ve eşik politikası, karar kaydı, bütçe, kalite kontrolleri (Faz 2). Paralelde, 7–16 Aralık: gölge modda model ve pano (Faz 3; öncelik Faz 2'de, 28 Kasım 2026 kararı) |
 | **15 – 16 Aralık** | Son kontroller; **16 Aralık kod ve donanım dondurma** | Son kontroller; `v1.0-freeze` etiketi |
 | **17 Aralık – 5 Ocak** | **E5** A/B tam veri (20 gün); **6 Ocak hasat** | Dokümantasyon, video |
 | **7 – 15 Ocak** | Analiz ve sonuçların yayını (7–10 Ocak); yayın dönemi 15 Ocak'ta biter | **E6**, grafikler, yayın |
@@ -283,12 +292,12 @@ Sorumlular ekip içinde belirlenir; atama GitHub issue'larında yapılır.
 
 ## 10. Açık noktalar
 
-- [ ] **Oje:** 6 kapasitif nem sensörünün kart kenarlarına şeffaf oje; sensörler toprağa girmeden önce (en geç 7 Aralık). Ayrıntı şemada, sensörlerin yanındaki kırmızı uyarıda
+- [ ] **Oje:** 6 kapasitif nem sensörünün kart kenarlarına şeffaf oje; sensörler toprağa girmeden önce (en geç 11 Aralık). Ayrıntı şemada, sensörlerin yanındaki kırmızı uyarıda
 - [ ] Kapasitif sensörlerin ilk testi: AOUT–GND havada ve suda ölçülecek (bkz. §3)
 - [x] MOSFET kartının 3,3 V sinyalle tam açılıp açılmadığı, şamandıranın hangi konumda kapandığı, akış sensörünün yön oku (7 Aralık 2026: doğrulandı, bkz. §6.2)
 - [ ] UNO Q dijital pinlerinin 5 V toleransının ve USB-C güç gereksiniminin resmi datasheet'ten doğrulanması
-- [ ] 4×6 mm hortumun YF-S401 ağızlarına uyumu sulama hattı kurulurken denenecek (pompaya uyduğu 17 Kasım'da görüldü; kalın hortum ve redüksiyon alınmayacak)
-- [ ] YF-S401'in 3,5 mm girişinin pompa debisini ne kadar kıstığı: ilk iş debi ölçülür; 0,3 L/dk altına düşerse sensör alt sınırın dışında kalır
+- [x] 4×6 mm hortumun YF-S401 ağızlarına uyumu doğrulandı (10 Aralık 2026; çekvalf ağzı teflon bantla kalınlaştırılarak sızdırmazlık sağlandı)
+- [x] YF-S401'in 3,5 mm girişiyle gerçek pompa debisi ölçüldü (10 Aralık 2026): çekvalfle **0,40–0,41 L/dk** (> 0,30 L/dk alt sınır, bkz. §6.2)
 - [ ] Balkonun yönü ve yağmurdan korunan alanın boyutu
 - [ ] Yayın lisansı: GitHub deposu açıldı (`github.com/Berceste-Team/Su-z`); yalnızca `LICENSE` dosyası eklenecek (kaynak kod MIT, dokümantasyon ve veri CC BY 4.0 önerildi)
 
