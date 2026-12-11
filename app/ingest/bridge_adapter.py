@@ -1,0 +1,160 @@
+"""Record validated UNO Q measurements through the Arduino Bridge."""
+
+from collections.abc import Callable
+from dataclasses import replace
+from datetime import datetime, timezone
+from functools import partial
+import logging
+from math import isfinite
+from threading import Lock
+import time
+from typing import Protocol
+
+from app.control.heartbeat import NotifyBridge
+from app.storage.measurement import Measurement
+
+from .contract import Ambient, BEDS, SUIZ_AMBIENT, SUIZ_READING, VERSION
+from .mock_adapter import v1_to_measurement
+
+
+logger = logging.getLogger(__name__)
+DEFAULT_STALE_AFTER_S = 90.0
+
+
+class BridgeTransport(NotifyBridge, Protocol):
+    def provide(self, name: str, handler: Callable[..., None]) -> None: ...
+
+    def unprovide(self, name: str) -> None: ...
+
+
+def board_bridge() -> BridgeTransport:
+    """Load the App Lab SDK only for the on-board runtime."""
+    from arduino.app_utils import Bridge
+
+    return Bridge
+
+
+def _utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class BridgeRecorder:
+    """Save real messages and expose recent ingress and write health.
+
+    The MCU has no UTC timestamp or boot ID. For a retry of the latest frame
+    on a stream, reuse its receipt time and let SQLite check the payload.
+    Freshness advances only after a new row is committed.
+    """
+
+    def __init__(
+        self,
+        bridge: BridgeTransport,
+        save: Callable[[Measurement], bool],
+        *,
+        stale_after_s: float = DEFAULT_STALE_AFTER_S,
+        utcnow: Callable[[], datetime] = _utc_now,
+        monotonic: Callable[[], float] = time.monotonic,
+    ) -> None:
+        if not isfinite(stale_after_s) or stale_after_s <= 0:
+            raise ValueError("stale_after_s must be a positive finite duration")
+        self._bridge = bridge
+        self._save = save
+        self._stale_after_s = stale_after_s
+        self._utcnow = utcnow
+        self._monotonic = monotonic
+        self._lock = Lock()
+        self._active = False
+        self._registered: list[str] = []
+        self._latest: dict[str, Measurement] = {}
+        self._saved_at: dict[str, float] = {}
+
+    def start(self) -> None:
+        """Install handlers. The Arduino SDK re-registers them on reconnect."""
+        with self._lock:
+            self._active = True
+        try:
+            for name in (SUIZ_READING, SUIZ_AMBIENT):
+                self._bridge.provide(name, partial(self._receive, name))
+                self._registered.append(name)
+        except Exception:
+            self.close()
+            raise
+
+    def close(self) -> None:
+        """Wait for an in-flight write and turn off handlers and health."""
+        with self._lock:
+            self._active = False
+            self._saved_at.clear()
+        while self._registered:
+            name = self._registered.pop()
+            try:
+                self._bridge.unprovide(name)
+            except Exception:
+                logger.exception("Could not unregister Bridge handler %s", name)
+
+    def _receive(self, name: str, *args: object) -> None:
+        received_at = self._monotonic()
+        try:
+            measurement = v1_to_measurement(
+                {
+                    "name": name,
+                    "args": args,
+                    "timestamp": self._utcnow().isoformat(),
+                    "is_synthetic": False,
+                },
+                source="uno-q-bridge",
+            )
+        except ValueError as error:
+            logger.warning("Rejected Bridge message %s: %s", name, error)
+            return
+
+        sensors = {**measurement.sensors, "v": VERSION}
+        if name == SUIZ_AMBIENT:
+            sensors["dht_st"] = Ambient(*args).dht_st
+
+        bed = measurement.bed_id
+        with self._lock:
+            if not self._active:
+                return
+            previous = self._latest.get(bed)
+            if previous is not None and (
+                sensors["seq"], sensors["up_ms"]
+            ) == (previous.sensors["seq"], previous.sensors["up_ms"]):
+                measurement = replace(measurement, timestamp=previous.timestamp, sensors=sensors)
+            else:
+                measurement = replace(measurement, sensors=sensors)
+            try:
+                inserted = self._save(measurement)
+            except Exception:
+                self._saved_at.clear()
+                logger.exception("Could not store Bridge message %s for bed %s", name, bed)
+                return
+
+            self._latest[bed] = measurement
+            if inserted:
+                self._saved_at[bed] = received_at
+
+        if inserted:
+            logger.info("Stored real measurement: bed=%s seq=%s", bed, sensors["seq"])
+
+    def healthy(self) -> bool:
+        """Require a fresh successful write from every stream before heartbeat."""
+        if not self._lock.acquire(blocking=False):
+            return False
+        try:
+            now = self._monotonic()
+            return self._active and all(
+                bed in self._saved_at and now - self._saved_at[bed] < self._stale_after_s
+                for bed in (*BEDS, "ENV")
+            )
+        finally:
+            self._lock.release()
+
+    def notify(self, name: str, *args: object) -> None:
+        """Forward heartbeat notifications and invalidate health on send errors."""
+        try:
+            self._bridge.notify(name, *args)
+        except Exception:
+            with self._lock:
+                self._saved_at.clear()
+            raise
