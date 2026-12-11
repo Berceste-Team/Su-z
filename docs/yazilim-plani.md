@@ -38,7 +38,7 @@ Bir ölçüm soldan sağa ilerler: kaydedilir, kontrol edilir, tahmine girer, ka
 | 5. Nem tahmini | Sulama yapılmazsa toprağın 1, 3 ve 6 saat sonra ne kadar kuruyacağını tahmin eder. | 3 saat sonra %25 |
 | 6. Politika + bütçe | Tahmini, roka için sulama eşiğini ve kalan su bütçesini (mm) birlikte değerlendirir; gerekiyorsa doz hesaplayıp sulama isteği oluşturur. Yatak A için yalnızca zamanlayıcı çalışır. | Yatak B'ye 4 mm (0,68 L) |
 | 7. MCU güvenlik kapısı | Donanım tarafındadır. Python pompayı doğrudan açamaz; yalnızca istek gönderir. MCU isteği depo seviyesi, azami süre, iki sulama arası bekleme ve günlük tavan kurallarına göre onaylar ya da reddeder, pompayı açar ve sonucu geri bildirir. Python çökse de pompa güvenli kalır. | Depo boş → `TANK_LOW`, ret |
-| 8. Pano | SQLite'tan okur; son ölçümleri, kararları ve gerekçelerini, bütçeyi gösterir. FastAPI ile yazılır, port 8000'den açılır. | `http://suiz-unoq:8000` |
+| 8. Pano | SQLite'tan okur; son ölçümleri, kararları ve gerekçelerini, bütçeyi gösterir. FastAPI ile yazılır, port 8000'den açılır. | `http://berceste:8000` |
 
 **Pano neden App Lab'de değil?** App Lab, Arduino'nun sketch'i ve Python kodunu karta yükleyip birlikte çalıştıran aracıdır. Bridge'i kullanan Python kodu (adım 1–7) bir App Lab uygulaması olarak çalışmak zorundadır; bu değişmez. Pano ise yalnızca SQLite dosyasını okuduğu için Bridge'e ihtiyaç duymaz. Bu yüzden FastAPI ile ayrı bir servis olarak yazılır: Windows'ta mock veriyle geliştirilir, kartta kendi başına çalışır ve App yeniden başlasa bile açık kalır.
 
@@ -76,11 +76,11 @@ App Lab'in Network Mode'u kartı yerel ağda otomatik bulur (mDNS); farklı evle
 
 ### 3.3 Bir kerelik kurulum
 
-1. **Kart hazırlığı (donanım tarafı):** kart App Lab ilk kurulumuyla ev Wi-Fi'ına bağlanır, varsayılan `arduino` şifresi değiştirilir, kartın adı `suiz-unoq` yapılır.
-2. **Tailscale hesabı:** ekip için tek bir Tailscale hesabı açılır ve tüm ekip üyeleri davet edilir.
-3. **Kartı ağa eklemek:** kartta SSH ile Tailscale kurulur ve ekip ağına bağlanır. Kartın bağlantısı kendiliğinden düşmesin diye yönetim panelinde kart için "Disable key expiry" seçilir.
-4. **Bilgisayarları ağa eklemek:** her ekip üyesi kendi bilgisayarına (Windows) Tailscale'i kurar ve davetli hesapla girer.
-5. **Bağlantı testi:** herkes kendi bilgisayarından `ssh arduino@suiz-unoq` ile kartın terminaline girebilmeli.
+1. **Kart hazırlığı (donanım tarafı):** kart App Lab ilk kurulumuyla ev Wi-Fi'ına bağlanır, varsayılan `arduino` şifresi değiştirilir. Kartın adı `berceste`'dir (ilk kurulumdan kalma; plandaki `suiz-unoq` yerine bu ad kullanılır, 7 Aralık 2026; donanım planı §6.2).
+2. **Tailscale hesabı:** kart, donanım tarafının kişisel Tailscale hesabındadır. Ekip üyeleri kendi hesaplarıyla girer; kart onlarla **Share** (cihaz paylaşımı) bağlantısıyla paylaşılır ve paylaşılanlar yalnızca bu cihaza erişir (7 Aralık 2026).
+3. **Kartı ağa eklemek:** kartta SSH ile Tailscale kurulur ve hesaba bağlanır. Kartın bağlantısı kendiliğinden düşmesin diye yönetim panelinde kart için "Disable key expiry" seçilir.
+4. **Bilgisayarları ağa eklemek:** her ekip üyesi kendi bilgisayarına (Windows) Tailscale'i kurar, kendi hesabıyla girer ve paylaşım bağlantısını aynı hesapla kabul eder.
+5. **Bağlantı testi:** herkes kendi bilgisayarından `ssh arduino@berceste` ile kartın terminaline girebilmeli. Paylaşılan cihazda kısa ad çözülmeyebilir; o zaman `tailscale status` çıktısındaki tam ad ya da `100.` ile başlayan IP kullanılır.
 6. **Uygulamayı kurmak:** `suiz` App'i oluşturulur, Bridge PoC (§4.6) çalıştırılır, "Run at startup" açılır; pano servisi kurulur.
 
 ### 3.4 Günlük kullanım: veriye nasıl ulaşırız?
@@ -89,10 +89,10 @@ Tüm ekip üyeleri verinin tamamına aynı yollardan erişir.
 
 | İhtiyaç | Yol |
 | --- | --- |
-| Son durumu görmek | Tarayıcıdan pano: `http://suiz-unoq:8000` |
+| Son durumu görmek | Tarayıcıdan pano: `http://berceste:8000` (kısa ad çözülmezse §3.3 madde 5'teki tam ad ya da IP) |
 | Ham veriyi analiz için almak | WinSCP veya `scp` ile `~/ArduinoApps/suiz/data/export/` altındaki günlük CSV'leri indirmek |
 | Tüm veritabanını almak | Aynı yoldan `~/ArduinoApps/suiz/data/suiz.sqlite` dosyasını indirmek |
-| Canlı log izlemek | `ssh arduino@suiz-unoq` ile girip App loglarına bakmak |
+| Canlı log izlemek | `ssh arduino@berceste` ile girip App loglarına bakmak |
 | Python kodunu güncellemek | Main'e merge → kartta `git pull` → `scripts/deploy.sh` kodu App klasörüne kopyalar ve App'i yeniden başlatır |
 | Sketch'i güncellemek | App Lab ile, kartın bulunduğu yerel ağdan |
 
@@ -262,10 +262,11 @@ answer = Bridge.call("suiz_irrigate", 1, req_id, "B", target_pulses, 60)
    **Karar (26 Kasım 2026, donanım):** son 24 saatlik kayan pencere (`millis()` ile), yatak başına sabit tavan. Geçici tavan **9000 darbe**: YF-S401'in tipik ~5880 darbe/L değeriyle ≈ 1,5 L, normal günlük ihtiyacın yaklaşık 4 katı (≈ 0,17 m² yatak, 2,1 mm/gün). Litre başına darbe kalibrasyonla ölçülünce güncellenir. MCU yeniden başlarsa pencere sıfırlanır; kabul edildi.
 3. **Yedek kural modu (heartbeat kaybı).** README §8 eskiden "MCU sınırlı hacimli yedek kural moduna geçer" diyordu ama modun ayrıntısı tanımlı değildi.
    **Karar (26 Kasım 2026, donanım):** heartbeat kaybında güvenli bekleme: pompa hiç çalışmaz, ilk heartbeat'te normal moda dönülür. Gerekçe: Python birkaç dakikada yeniden başlar; olası bir yedek sulama ise kaydı ve bütçeyi karıştırır. Proje sitesi ve README §5, §8 bu karara göre güncellendi.
-4. ⏳ **Akış darbelerinin kesmeyle sayılması.** Kesme pinlerinin UNO Q çekirdeğinde çalıştığı henüz doğrulanmadı (proje sitesi, "Henüz doğrulanmadı").
-   **Karar (26 Kasım 2026, donanım): test sonrası.** `attachInterrupt` D2/D3'te ilk güç verme haftasında (en geç 7 Aralık) denenir. Çalışmazsa yedek yöntem: ana döngüde yaklaşık 1 ms'de bir pini yoklayıp kenar saymak (§4.1 madde 9). `target_pulses` iki durumda da aynı kalır. Test sonucu buraya yazılınca ⏳ kaldırılır.
+4. **Akış darbelerinin kesmeyle sayılması.** Sözleşme darbelerin kesmeyle sayıldığını varsayar; kesme pinlerinin UNO Q çekirdeğinde çalıştığı ilk güç verme haftasında denenecekti.
+   **Karar (26 Kasım 2026, donanım): test sonrası.** Çalışmazsa yedek yöntem, ana döngüde yaklaşık 1 ms'de bir pini yoklayıp kenar saymaktı (§4.1 madde 9).
+   **Sonuç (9 Aralık 2026, donanım, #21):** `attachInterrupt` D2/D3'te (`arduino:zephyr 1.1.0`) kümülatif ve kararlı sayıyor; yoklamaya gerek kalmadı. `target_pulses` değişmedi.
 5. **60 sn sınırı ve debi.** Tahmini 0,5–1 L/dk debide 60 saniyelik bir pompa çalışması yaklaşık 0,5–1 L (≈ 3–6 mm) su verir. Gerçek debi donanım testinde ölçülecek. [README §4.3](../README.md#43-prototip-su-bütçesi)
-   **Karar (28 Kasım 2026, donanım, #11):** MCU'daki 60 sn sabit sınırı değişmez. Python büyük bir dozu, ölçülen debiyle yaklaşık 50 saniyeye sığan parçalara böler; parçalar arasında en az 20 dk (`MIN_INTERVAL`) bekler ve parçaları tek karar olarak kaydeder. Parça büyüklüğü debi ölçülünce (en geç 7 Aralık) kesinleşir. Gerekçe: ≈ 170 mL'lik zamanlayıcı dozu (≈ 1 mm, ≈ 0,17 m² yatak) 10–20 sn sürer, sınırın altındadır; sorun yalnızca büyük Suİz dozlarında çıkar.
+   **Karar (28 Kasım 2026, donanım, #11):** MCU'daki 60 sn sabit sınırı değişmez. Python büyük bir dozu, ölçülen debiyle yaklaşık 50 saniyeye sığan parçalara böler; parçalar arasında en az 20 dk (`MIN_INTERVAL`) bekler ve parçaları tek karar olarak kaydeder. Parça büyüklüğü debi ölçülünce (en geç 10 Aralık, 8 Aralık 2026 takvim revizyonu) kesinleşir. Gerekçe: ≈ 170 mL'lik zamanlayıcı dozu (≈ 1 mm, ≈ 0,17 m² yatak) 10–20 sn sürer, sınırın altındadır; sorun yalnızca büyük Suİz dozlarında çıkar.
 
 ## 5. Şu ana kadar yapılanlar
 
@@ -385,7 +386,7 @@ flowchart LR
     F4 --> F5["Faz 5<br/>Analiz ve yayın"]
 ```
 
-Faz 0–2 tarihten çok **sırayla** bağlıdır: bir faz bitmeden sonrakinin verisi güvenilir olmaz. **Faz 3, 7–16 Aralık arasında Faz 2 ile paralel yürür; öncelik Faz 2'dedir** (28 Kasım 2026 kararı, #17). Gerekçe: tek ekimde fazlar sırayla yürürse takvime sığmıyor (14 Aralık kural tabanlı sulama, 16 Aralık kod dondurma). Güncel görevler GitHub Issues üzerinden takip edilir (bkz. §11).
+Faz 0–2 tarihten çok **sırayla** bağlıdır: bir faz bitmeden sonrakinin verisi güvenilir olmaz. **Faz 3, 7–16 Aralık arasında Faz 2 ile paralel yürür; öncelik Faz 2'dedir** (28 Kasım 2026 kararı, #17). Gerekçe: tek ekimde fazlar sırayla yürürse takvime sığmıyor (15 Aralık kural tabanlı sulama, 8 Aralık 2026 revizyonuyla 14'ten kaydırıldı; 16 Aralık kod dondurma). Güncel görevler GitHub Issues üzerinden takip edilir (bkz. §11).
 
 - **Faz 0 — Sözleşme, altyapı, PoC:** bu rapor ve sözleşme v1 onaylanır, test hattı ve Tailscale kurulur, Bridge PoC çalışır.
 - **Faz 1 — Gerçek veri hattı:** gerçek ölçümler SQLite'a girmeye başlar; kalibrasyon ve CSV dışa aktarımı hazırdır. Bu andan itibaren kaydedilen her ölçüm deneme verisidir.
@@ -429,8 +430,8 @@ Sketch §4'teki adlarla ve alan sıralarıyla yazılır. Aşağıdaki maddeler d
 
 **Kart ve ağ**
 
-- [ ] Kart ev Wi-Fi'ında ve sürekli fişte kalır; adı `suiz-unoq` yapılır, varsayılan şifre değiştirilir.
-- [ ] Kartta Tailscale kurulur ve ekip ağına eklenir (§3.3).
+- [x] Kart ev Wi-Fi'ına bağlandı, varsayılan şifre değiştirildi; adı `berceste` (7 Aralık 2026). Kart sürekli fişte ve ağda kalmalıdır.
+- [x] Kartta Tailscale kuruldu ve ekiple Share bağlantısıyla paylaşıldı (7 Aralık 2026, §3.3).
 
 **Ölçüm kalitesi**
 
