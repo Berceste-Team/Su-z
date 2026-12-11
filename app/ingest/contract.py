@@ -31,6 +31,8 @@ BEDS = ("A", "B")
 # without one (three missed, the fourth gone) the MCU stops the pump.
 HEARTBEAT_PERIOD_S = 15
 HEARTBEAT_TIMEOUT_S = 60
+# §4.4 rule 2 and README §8: the MCU stops any single pump run after 60 s.
+MCU_MAX_RUN_S = 60
 
 
 class Reading(NamedTuple):
