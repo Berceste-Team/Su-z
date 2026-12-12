@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from functools import partial
 import logging
 from math import isfinite
+import sqlite3
 from threading import Lock
 import time
 from typing import Protocol
@@ -62,7 +63,8 @@ class BridgeRecorder:
         self._stale_after_s = stale_after_s
         self._utcnow = utcnow
         self._monotonic = monotonic
-        self._lock = Lock()
+        self._write_lock = Lock()
+        self._health_lock = Lock()
         self._active = False
         self._registered: list[str] = []
         self._latest: dict[str, Measurement] = {}
@@ -70,7 +72,7 @@ class BridgeRecorder:
 
     def start(self) -> None:
         """Install handlers. The Arduino SDK re-registers them on reconnect."""
-        with self._lock:
+        with self._health_lock:
             self._active = True
         try:
             for name in (SUIZ_READING, SUIZ_AMBIENT):
@@ -82,7 +84,7 @@ class BridgeRecorder:
 
     def close(self) -> None:
         """Wait for an in-flight write and turn off handlers and health."""
-        with self._lock:
+        with self._write_lock, self._health_lock:
             self._active = False
             self._saved_at.clear()
         while self._registered:
@@ -113,9 +115,10 @@ class BridgeRecorder:
             sensors["dht_st"] = Ambient(*args).dht_st
 
         bed = measurement.bed_id
-        with self._lock:
-            if not self._active:
-                return
+        with self._write_lock:
+            with self._health_lock:
+                if not self._active:
+                    return
             previous = self._latest.get(bed)
             if previous is not None and (
                 sensors["seq"], sensors["up_ms"]
@@ -125,36 +128,38 @@ class BridgeRecorder:
                 measurement = replace(measurement, sensors=sensors)
             try:
                 inserted = self._save(measurement)
-            except Exception:
-                self._saved_at.clear()
+            except Exception as error:
+                # A SQLite write failure leaves the last committed frame valid until it expires.
+                # Identity conflicts and unexpected errors still invalidate recorder health.
+                if not isinstance(error, sqlite3.Error):
+                    with self._health_lock:
+                        self._saved_at.clear()
                 logger.exception("Could not store Bridge message %s for bed %s", name, bed)
                 return
 
             self._latest[bed] = measurement
             if inserted:
-                self._saved_at[bed] = received_at
+                with self._health_lock:
+                    self._saved_at[bed] = received_at
 
         if inserted:
             logger.info("Stored real measurement: bed=%s seq=%s", bed, sensors["seq"])
 
     def healthy(self) -> bool:
         """Require a fresh successful write from every stream before heartbeat."""
-        if not self._lock.acquire(blocking=False):
-            return False
-        try:
+        # Checking freshness must not wait for SQLite to finish writing.
+        with self._health_lock:
             now = self._monotonic()
             return self._active and all(
                 bed in self._saved_at and now - self._saved_at[bed] < self._stale_after_s
                 for bed in (*BEDS, "ENV")
             )
-        finally:
-            self._lock.release()
 
     def notify(self, name: str, *args: object) -> None:
         """Forward heartbeat notifications and invalidate health on send errors."""
         try:
             self._bridge.notify(name, *args)
         except Exception:
-            with self._lock:
+            with self._health_lock:
                 self._saved_at.clear()
             raise

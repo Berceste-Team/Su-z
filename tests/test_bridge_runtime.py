@@ -7,7 +7,14 @@ import pytest
 
 from app.control.heartbeat import HeartbeatSender
 from app.ingest.bridge_adapter import BridgeRecorder
-from app.ingest.contract import SUIZ_AMBIENT, SUIZ_HEARTBEAT, SUIZ_READING, Reading
+from app.ingest.contract import (
+    HEARTBEAT_PERIOD_S,
+    HEARTBEAT_TIMEOUT_S,
+    SUIZ_AMBIENT,
+    SUIZ_HEARTBEAT,
+    SUIZ_READING,
+    Reading,
+)
 from app.runtime import run
 from app.storage.sqlite import SQLiteMeasurementStore
 
@@ -60,7 +67,7 @@ def recorder(tmp_path):
     store.initialize()
     clock = Clock()
     service = BridgeRecorder(
-        bridge, store.save, utcnow=clock.utcnow, monotonic=clock.monotonic
+        bridge, lambda record: store.save(record), utcnow=clock.utcnow, monotonic=clock.monotonic
     )
     service.start()
     yield service, bridge, store, clock
@@ -145,35 +152,153 @@ def test_repeated_frame_keeps_first_receipt_and_conflict_preserves_first_row(rec
     assert not service.healthy()
 
 
-def test_failed_write_withholds_heartbeat_until_all_streams_recover(tmp_path, caplog):
-    bridge = FakeBridge()
-    store = SQLiteMeasurementStore(tmp_path / "write-error.sqlite")
-    store.initialize()
-    clock = Clock()
-    fail_write = False
+@pytest.fixture
+def a_write_failures(recorder, monkeypatch):
+    _, _, store, _ = recorder
+    save_measurement = store.save
+    failed_sequences = set()
 
     def save(record):
-        if fail_write:
-            raise sqlite3.OperationalError("disk I/O error")
-        return store.save(record)
+        if record.bed_id == "A" and record.sensors["seq"] in failed_sequences:
+            raise sqlite3.OperationalError("database is locked")
+        return save_measurement(record)
 
-    service = BridgeRecorder(bridge, save, utcnow=clock.utcnow, monotonic=clock.monotonic)
-    service.start()
+    monkeypatch.setattr(store, "save", save)
+    return failed_sequences
+
+
+class Timeline:
+    """Advance the fake clock, delivering Bridge messages during sender waits."""
+
+    def __init__(self, clock, *, actions, until):
+        self.clock = clock
+        self.actions = iter(actions)
+        self.next_action = next(self.actions, None)
+        self.until = until
+
+    def is_set(self):
+        return self.clock.seconds >= self.until
+
+    def wait(self, delay):
+        end = min(self.clock.seconds + delay, self.until)
+        while self.next_action is not None and self.next_action[0] <= end:
+            self.clock.seconds, action = self.next_action
+            action()
+            self.next_action = next(self.actions, None)
+        self.clock.seconds = end
+        return self.is_set()
+
+
+@pytest.fixture
+def beat_times(recorder, monkeypatch):
+    _, bridge, _, clock = recorder
+    times = []
+    notify = bridge.notify
+
+    def timed_notify(name, *args):
+        notify(name, *args)
+        times.append(clock.seconds)
+
+    monkeypatch.setattr(bridge, "notify", timed_notify)
+    return times
+
+
+@pytest.mark.parametrize(("recovery_at", "first_recovery_beat"), [
+    (119.999, 120),
+    (120.001, 121),
+], ids=["just-before-tick", "just-after-tick"])
+def test_single_write_failure_does_not_reach_mcu_heartbeat_timeout(
+    recorder, a_write_failures, beat_times, caplog, recovery_at, first_recovery_beat
+):
+    service, bridge, store, clock = recorder
+    heartbeat = HeartbeatSender(service, healthy=service.healthy, monotonic=clock.monotonic)
+    a_write_failures.add(5)
+    sample_round(bridge, 4)
+    timeline = Timeline(clock, actions=[
+        (60, lambda: sample_round(bridge, 5)),
+        (recovery_at, lambda: sample_round(bridge, 6)),
+    ], until=152)
+    heartbeat.run(timeline)
+
+    assert beat_times == [
+        0, 15, 30, 45, 60, 75, first_recovery_beat,
+        first_recovery_beat + HEARTBEAT_PERIOD_S,
+        first_recovery_beat + 2 * HEARTBEAT_PERIOD_S,
+    ]
+    assert max(b - a for a, b in zip(beat_times, beat_times[1:])) < HEARTBEAT_TIMEOUT_S
+    assert [row.sensors["seq"] for row in store.read(bed_id="A")] == [4, 6]
+    assert [row.sensors["seq"] for row in store.read(bed_id="B")] == [4, 5, 6]
+    assert "database is locked" in caplog.text
+
+
+def test_repeated_write_failures_can_recover_without_heartbeat_bursts(
+    recorder, a_write_failures, beat_times
+):
+    service, bridge, _, clock = recorder
+    heartbeat = HeartbeatSender(service, healthy=service.healthy, monotonic=clock.monotonic)
+    a_write_failures.update((5, 7))
+    sample_round(bridge, 4)
+    timeline = Timeline(clock, actions=[
+        (60, lambda: sample_round(bridge, 5)),
+        (120.001, lambda: sample_round(bridge, 6)),
+        (180, lambda: sample_round(bridge, 7)),
+        (240.001, lambda: sample_round(bridge, 8)),
+    ], until=258)
+    heartbeat.run(timeline)
+
+    assert beat_times == [0, 15, 30, 45, 60, 75, 121, 136, 151, 166, 181, 196, 241, 256]
+    gaps = [b - a for a, b in zip(beat_times, beat_times[1:])]
+    assert min(gaps) == HEARTBEAT_PERIOD_S
+    assert max(gaps) < HEARTBEAT_TIMEOUT_S
+
+
+@pytest.mark.parametrize(("elapsed", "expected_beat"), [(60, True), (90, False)])
+def test_in_flight_write_neither_blocks_fresh_health_nor_refreshes_stale_health(
+    recorder, monkeypatch, elapsed, expected_beat
+):
+    service, bridge, store, clock = recorder
     heartbeat = HeartbeatSender(service, healthy=service.healthy)
     sample_round(bridge, 4)
+    clock.seconds = elapsed
+    save_measurement = store.save
+    during_write = []
+
+    def save(record):
+        during_write.append(heartbeat.beat())
+        return save_measurement(record)
+
+    monkeypatch.setattr(store, "save", save)
+    bridge.emit(SUIZ_READING, READING._replace(seq=5, up_ms=300_000))
+
+    assert during_write == [expected_beat]
+    assert [row.sensors["seq"] for row in store.read(bed_id="A")] == [4, 5]
+
+
+def test_persistent_write_failure_expires_at_90_seconds_and_recovers(
+    recorder, a_write_failures
+):
+    service, bridge, store, clock = recorder
+    heartbeat = HeartbeatSender(service, healthy=service.healthy)
+    a_write_failures.update((5, 6))
+    sample_round(bridge, 4)
     assert heartbeat.beat()
-    fail_write = True
+
     clock.seconds = 60
     sample_round(bridge, 5)
+    clock.seconds = 89
+    assert heartbeat.beat()
+    clock.seconds = 90
     assert not heartbeat.beat()
-    assert len(store.read()) == 3
-    assert "disk I/O error" in caplog.text
-    fail_write = False
+
     clock.seconds = 120
     sample_round(bridge, 6)
+    assert not heartbeat.beat()
+
+    clock.seconds = 135
+    bridge.emit(SUIZ_READING, READING._replace(seq=7, up_ms=375_000))
     assert heartbeat.beat()
-    assert len(store.read()) == 6
-    service.close()
+    assert [row.sensors["seq"] for row in store.read(bed_id="A")] == [4, 7]
+    assert [row.sensors["seq"] for row in store.read(bed_id="ENV")] == [4, 5, 6]
 
 
 def test_heartbeat_requires_fresh_writes_and_replays_do_not_refresh_health(recorder):

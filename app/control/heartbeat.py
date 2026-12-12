@@ -21,6 +21,7 @@ from app.ingest.contract import (
 )
 
 logger = logging.getLogger(__name__)
+RECOVERY_CHECK_S = 1.0
 
 
 class NotifyBridge(Protocol):
@@ -56,17 +57,21 @@ class HeartbeatSender:
         self._monotonic = monotonic
         self._seq = 0
 
-    def beat(self) -> bool:
-        """Send one heartbeat if healthy. Return whether it was sent."""
+    def _is_healthy(self) -> bool:
         try:
-            healthy = self._healthy() is True
+            return self._healthy() is True
         except Exception:
             logger.exception("health check failed; heartbeat withheld")
             return False
-        if not healthy:
+
+    def beat(self) -> bool:
+        """Send one heartbeat if healthy. Return whether it was sent."""
+        if not self._is_healthy():
             logger.warning("Python is not healthy; heartbeat withheld")
             return False
+        return self._send()
 
+    def _send(self) -> bool:
         seq = self._seq
         self._seq += 1
         try:
@@ -77,15 +82,24 @@ class HeartbeatSender:
         return True
 
     def run(self, stop: StopSignal) -> None:
-        """Beat once per period until stop is set.
+        """Send on the normal cadence, or recheck health after a withheld beat.
 
-        The next beat is scheduled from the previous one, so time spent
-        sending does not stretch the period. When sending runs late, the
-        next beat goes at once instead of a burst of catch-up beats.
+        A recovered sender starts a new period from the recovery beat. Send
+        time does not stretch the cadence, and a late beat causes no burst.
         """
         next_beat = self._monotonic()
+        waiting_for_recovery = False
         while not stop.is_set():
-            self.beat()
+            if not self._is_healthy():
+                if not waiting_for_recovery:
+                    logger.warning("Python is not healthy; heartbeat withheld")
+                waiting_for_recovery = True
+                stop.wait(RECOVERY_CHECK_S)
+                continue
+            if waiting_for_recovery:
+                next_beat = self._monotonic()
+                waiting_for_recovery = False
+            self._send()
             next_beat += self._period_s
             delay = next_beat - self._monotonic()
             if delay < 0:
