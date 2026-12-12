@@ -56,11 +56,28 @@ class Ambient(NamedTuple):
     dht_st: int
 
 
+class IrrigationResult(NamedTuple):
+    v: int
+    req_id: int
+    bed: str
+    result: str
+    reason: str
+    run_ms: int
+    pulses: int
+
+
+class Safety(NamedTuple):
+    v: int
+    bed: str
+    code: str
+    up_ms: int
+
+
 MESSAGE_FIELDS = {
     SUIZ_READING: Reading._fields,
     SUIZ_AMBIENT: Ambient._fields,
-    SUIZ_IRRIGATION_RESULT: ("v", "req_id", "bed", "result", "reason", "run_ms", "pulses"),
-    SUIZ_SAFETY: ("v", "bed", "code", "up_ms"),
+    SUIZ_IRRIGATION_RESULT: IrrigationResult._fields,
+    SUIZ_SAFETY: Safety._fields,
     SUIZ_IRRIGATE: ("v", "req_id", "bed", "target_pulses", "max_run_s"),
     SUIZ_HEARTBEAT: ("v", "seq"),
     SUIZ_RESET_LOCK: ("v", "bed"),
@@ -75,6 +92,19 @@ IRRIGATE_REJECT_CODES = frozenset({
 })
 # §4.4: suiz_reset_lock always clears the lock, so LOCKED is not an answer.
 RESET_LOCK_ANSWERS = frozenset({"OK", "BAD_ARGS"})
+
+# §4.3 suiz_irrigation_result: only accepted requests end in a result (#11).
+RESULT_DONE = "done"
+RESULT_ABORTED = "aborted"
+# §4.5 codes marked "aborted": why an accepted irrigation stopped early.
+ABORT_REASONS = frozenset({"TANK_LOW", "NO_FLOW", "MAX_RUNTIME", "HEARTBEAT_LOST"})
+# §4.3 leaves the reason of a finished irrigation open; "OK" pending hardware confirmation.
+DONE_REASON = "OK"
+# §4.5 codes marked "safety", and the bed value for events that concern no single bed.
+SAFETY_CODES = frozenset({"TANK_LOW", "LOCKED", "NO_FLOW", "MAX_RUNTIME", "HEARTBEAT_LOST", "BOOT"})
+GENERAL_BED = "-"
+# §4.4 rule 3: req_id fits a signed 32-bit integer on the MCU.
+REQ_ID_MAX = 2**31 - 1
 
 
 def _require_counter(field: str, value: int) -> None:
@@ -139,3 +169,46 @@ def validate_message(name: str, args: Sequence) -> Reading | Ambient:
     elif not 0 <= ambient.air_rh_pct <= 100:
         raise ValueError("air_rh_pct must be between 0 and 100")
     return ambient
+
+
+def _require_args(name: str, args: Sequence) -> None:
+    if not isinstance(args, Sequence) or isinstance(args, (str, bytes, bytearray)):
+        raise ValueError("message arguments must be a positional sequence")
+    fields = MESSAGE_FIELDS[name]
+    if len(args) != len(fields):
+        raise ValueError(f"{name} requires {len(fields)} arguments")
+    if type(args[0]) is not int or args[0] != VERSION:
+        raise ValueError(f"v must be the integer {VERSION}")
+
+
+def validate_event(name: str, args: Sequence) -> IrrigationResult | Safety:
+    """Validate one suiz_irrigation_result or suiz_safety message (§4.3, §4.5)."""
+    if name not in (SUIZ_IRRIGATION_RESULT, SUIZ_SAFETY):
+        raise ValueError(f"unsupported event message: {name!r}")
+    _require_args(name, args)
+
+    if name == SUIZ_IRRIGATION_RESULT:
+        result = IrrigationResult(*args)
+        if type(result.req_id) is not int or not 0 < result.req_id <= REQ_ID_MAX:
+            raise ValueError("req_id must be a positive 32-bit integer")
+        if result.bed not in BEDS:
+            raise ValueError("bed must be A or B")
+        if result.result == RESULT_DONE:
+            if result.reason != DONE_REASON:
+                raise ValueError(f"reason of a done irrigation must be {DONE_REASON}")
+        elif result.result == RESULT_ABORTED:
+            if not isinstance(result.reason, str) or result.reason not in ABORT_REASONS:
+                raise ValueError(f"reason of an aborted irrigation must be one of {sorted(ABORT_REASONS)}")
+        else:
+            raise ValueError(f"result must be {RESULT_DONE} or {RESULT_ABORTED}")
+        _require_counter("run_ms", result.run_ms)
+        _require_counter("pulses", result.pulses)
+        return result
+
+    safety = Safety(*args)
+    if safety.bed not in (*BEDS, GENERAL_BED):
+        raise ValueError(f"bed must be A, B or {GENERAL_BED}")
+    if not isinstance(safety.code, str) or safety.code not in SAFETY_CODES:
+        raise ValueError(f"code must be one of {sorted(SAFETY_CODES)}")
+    _require_counter("up_ms", safety.up_ms)
+    return safety

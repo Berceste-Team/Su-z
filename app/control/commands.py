@@ -13,12 +13,13 @@ from typing import Protocol
 from app.ingest.contract import (
     BEDS,
     IRRIGATE_REJECT_CODES,
+    REQ_ID_MAX,
     RESET_LOCK_ANSWERS,
     SUIZ_IRRIGATE,
     SUIZ_RESET_LOCK,
     VERSION,
 )
-from app.storage.commands import REQ_ID_MAX, SQLiteCommandLog
+from app.storage.commands import SQLiteCommandLog
 
 IRRIGATE = "irrigate"
 RESET_LOCK = "reset_lock"
