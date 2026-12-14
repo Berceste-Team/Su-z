@@ -9,7 +9,7 @@
 
 | Konu | Karar |
 | :--- | :--- |
-| **Hazırlık süresi** | Kurulum ve kural tabanlı sulama için 9 Kasım – 15 Aralık 2026; kod dondurma 16 Aralık (11 Aralık 2026 revizyonu: M1 11 Aralık, M2 15 Aralık; kod dondurma sabit). Tek ekim (23 Kasım 2026 kararı); A/B dahil toplam süre 15 Ocak 2027'ye kadar; güncel takvim proje sitesinde ve README §11'dedir |
+| **Hazırlık süresi** | Kurulum ve kural tabanlı sulama için 9 Kasım – 18 Aralık 2026; kod ve donanım dondurma **20 Aralık** (14 Aralık 2026 revizyonu: M1+M2+E3 18 Aralık, M4 20 Aralık, E5 A/B **21 Aralık – 5 Ocak, 16 gün**). Tek ekim (23 Kasım 2026 kararı); A/B dahil toplam süre 15 Ocak 2027'ye kadar; güncel takvim proje sitesinde ve README §11'dedir |
 | **Konum** | Adana, balkon |
 | **Temin kuralı** | Elektronik kalemlerin tamamı Robotistan'dan alınır. Tek istisna kapasitif toprak nem sensörüdür (Robotistan'da yok, bkz. [Bölüm 3](#3-robotistan-dışı-kalemler)); aynı siparişe header ve kondansatör de eklendi |
 | **Bütçe** | 50 USD Robotistan hediye çeki. Çeki aşan kısım ve kargo eşiği ekip tarafından karşılanır |
@@ -24,16 +24,16 @@ Tüm kalemler 20.10.2026'da **stokta**, sipariş **teslim alındı** (Kasım 202
 
 | # | Ürün (Robotistan adı) | Kullanılan | Alınacak | Birim (TL) | Toplam (TL) | Rolü / not |
 | :-: | :--- | :-: | :-: | --: | --: | :--- |
-| 1 | [Su Akış Sensörü YF-S401 Debimetre 0.3-6L/Min 3.5mm - Beyaz](https://www.robotistan.com/yfs401-akis-sensoru-3mm) | 2 | **3** | 226,33 | 678,99 | Yatak başına akış ve hacim. Depo hacmi de bundan hesaplanır. Üç tel 3'lü dişi JST konnektörle biter (sarı sinyal, siyah GND, kırmızı 5 V); erkek jumper doğrudan girer |
+| 1 | [Su Akış Sensörü YF-S401 Debimetre 0.3-6L/Min 3.5mm - Beyaz](https://www.robotistan.com/yfs401-akis-sensoru-3mm) | 2 | **3** | 226,33 | 678,99 | Yatak başına akış ve hacim. Depo hacmi de bundan hesaplanır. Üç tel 3'lü dişi JST konnektörle biter (sarı sinyal, siyah GND, kırmızı VCC); erkek jumper doğrudan girer. *10 Aralık 2026: UNO Q 3,3 V'tan doğrudan beslenir (dirençsiz, bkz. §6.2)* |
 | 2 | [Mini Dalgıç Su Pompası 6V 120 Litre/Saat](https://www.robotistan.com/mini-dalgic-pompa-6v-120-litresaat) | 2 | **4** | 50,09 | 200,36 | 2,5–6 V, 130–220 mA. Giriş 4,7 mm, çıkış 7,5 mm. 5 V ile doğrudan çalışır. Tek siyah kılıfta ince kırmızı ve siyah tel; uçlar soyulup klemense sıkılır |
-| 3 | [LR7843 MOSFET Sürücü Kartı](https://www.robotistan.com/lr7843-mosfet-kontrol-modulu) | 2 | **3** | 48,89 | 146,67 | Optokuplörlü, 3,3–5 V sinyalle tetiklenir (3,3 V ile açıldığı henüz ölçülmedi). Lehimsiz gelir; üç klemensli: −, LOAD, + (bkz. §6.1) |
+| 3 | [LR7843 MOSFET Sürücü Kartı](https://www.robotistan.com/lr7843-mosfet-kontrol-modulu) | 2 | **3** | 48,89 | 146,67 | Optokuplörlü, 3,3–5 V sinyalle tetiklenir *(7 Aralık 2026: 3,3 V ile yük altında doğrulandı, bkz. §6.2)*. Lehimsiz gelir; üç klemensli: −, LOAD, + (bkz. §6.1) |
 | 4 | Şamandıra, dik tip (Robotistan ürün kodu 18584) | 2 | **3** | 145,45 | 436,35 | Şamandıra: yazılımdan bağımsız düşük seviye kilidi. Dik tip, iki sarı tel, polarite yok; kovanın iç duvarına sarkıtılan şeride takılır (bkz. §6.1). Fiyat ilk plandaki üründen (ZP7510) kalmadır; 18584 için doğrulanmadı |
 | 5 | [DHT22 Dijital Sıcaklık ve Nem Sensörü Modülü](https://www.robotistan.com/dht22-sicaklik-nem-sensoru-modulu) | 1 | **2** | 105,62 | 211,24 | Modül tipi (3,3–5 V). Ortam sıcaklık/nem, VPD ve ET₀ hesabı |
-| 6 | [5V 2A DC Adaptör 5.5mm x 2.1mm - 1 Metre Kablo](https://www.robotistan.com/5v-2a-dc-adaptor-55mm-x-21mm-1-metre-kablo) | 1 | **1** | 142,44 | 142,44 | Pompa ve sensör hattı. UNO Q ayrı beslenir (bkz. §6) |
+| 6 | [5V 2A DC Adaptör 5.5mm x 2.1mm - 1 Metre Kablo](https://www.robotistan.com/5v-2a-dc-adaptor-55mm-x-21mm-1-metre-kablo) | 1 | **1** | 142,44 | 142,44 | Yalnızca pompa hattı *(10 Aralık 2026: YF-S401 UNO Q 3,3 V'tan beslenir)*. UNO Q ayrı beslenir (bkz. §6) |
 | 7 | [Klemens Girişli DC Barrel Jack](https://www.robotistan.com/klemens-girisli-dc-barrel-jack-dc-barrel-to-wire-jack) | 1 | **2** | 9,66 | 19,32 | Adaptör girişi olarak alındı, ama gelen parça erkek fişli çıktı ve adaptöre takılamıyor. 21 Kasım 2026: adaptörün fişi kesildi, iki tel klemensle bağlandı; bu parça kullanılmıyor (fişi geri takmak için saklanıyor) |
 | 8 | [1N5819 Diyot](https://www.robotistan.com/1n5819-diyot) | 2 | **10** | 2,96 | 29,60 | Pompa flyback koruması. *7 Aralık 2026: elde bulunan 1N4007 aksiyel diyotlar kullanıldı (5 V ~220 mA pompa için yeterli).* |
-| 9 | [1/4 W 10K Direnç Paketi](https://www.robotistan.com/14w-10k-direnc-paketi-10-adet) | 2 | **20** | 0,24 | 4,80 | Akış darbe hatlarında 5 V → 3,3 V bölücü (üst direnç) |
-| 10 | [1/4 W 20K Direnç Paketi](https://www.robotistan.com/14w-20k-direnc-paketi-10-adet) | 2 | **20** | 0,24 | 4,80 | Bölücünün alt direnci |
+| 9 | [1/4 W 10K Direnç Paketi](https://www.robotistan.com/14w-10k-direnc-paketi-10-adet) | 0 | **20** | 0,24 | 4,80 | İlk planda akış bölücüsü içindi; *10 Aralık 2026 3,3 V doğrudan besleme kararıyla kullanılmıyor* |
+| 10 | [1/4 W 20K Direnç Paketi](https://www.robotistan.com/14w-20k-direnc-paketi-10-adet) | 0 | **20** | 0,24 | 4,80 | İlk planda bölücü alt direnciydi; *10 Aralık 2026 kararıyla kullanılmıyor* |
 | | **Çekirdek toplam** | | | | **≈ 1.874,57** | |
 
 ### 2.2 Bağlantı ve montaj
@@ -58,7 +58,7 @@ Tüm kalemler 20.10.2026'da **stokta**, sipariş **teslim alındı** (Kasım 202
 
 | # | Ürün | Alınacak | Birim (TL) | Not |
 | :-: | :--- | :-: | --: | :--- |
-| 23 | [DT830D Dijital Multimetre](https://www.robotistan.com/dt830d-dijital-multimetre-siyah-1) | 1 | 298,76 | **İlk kez kuran biri için en önemli alet:** gerilim, süreklilik ve bölücü çıkışı (≤ 3,3 V) kontrolü |
+| 23 | [DT830D Dijital Multimetre](https://www.robotistan.com/dt830d-dijital-multimetre-siyah-1) | 1 | 298,76 | **İlk kez kuran biri için en önemli alet:** gerilim, süreklilik ve sensör çıkışı (≤ 3,3 V) kontrolü |
 | 24 | [Marxlow ZD-30C 30 W Havya](https://www.robotistan.com/havya) | 1 | 325,01 | Pertinaks ve pompa kablosu lehimi |
 | 25 | [ZD-10A Kalem Havya Standı](https://www.robotistan.com/havya-standi) | 1 | 155,53 | |
 | 26 | [Kurtel Sn60/Pb40 Lehim Teli (100 gr) 1 mm](https://www.robotistan.com/kurtel-sn60-pb40-lehim-teli-100-gr-makara-1-mm) | 1 | 434,55 | Hırdavatta daha küçük makara daha ucuza bulunabilir |
@@ -82,13 +82,14 @@ Ara toplam 1.500 TL'nin üstünde olduğu için kargo ücretsizdir.
 
 | Kalem | Kaynak | Alınacak | Birim (TL) | Toplam (TL) | Not |
 | :--- | :--- | :-: | --: | --: | :--- |
-| [Kapasitif Toprak Nem Sensörü - Higrometre](https://robocombo.com/kapasitif-toprak-nem-sensoru-higrometre-3237) | Robocombo (sipariş no. 3767, 11 Kasım 2026) | **6** (4 + 2 yedek) | 42,50 | 255,00 | Gelen kart v2.0 (HW-390). 3,3–5,5 V, üzerinde regülatör var. Çıkış 0–3 V, yani UNO Q analog girişleri için güvenli |
+| [Kapasitif Toprak Nem Sensörü - Higrometre](https://robocombo.com/kapasitif-toprak-nem-sensoru-higrometre-3237) | Robocombo (sipariş no. 3767, 11 Kasım 2026) | **6** *(elendi / yedek)* | 42,50 | 255,00 | Gelen kart v2.0 (HW-390). 11–12 Aralık testinde 4'ü kararsız çıktığı için elendi; 2 sağlam v2.0 donanım tutarlılığı için deney dışı bırakıldı (bkz. §6.2) |
+| Kapasitif Toprak Nem Sensörü (v1.2) | Ek sipariş (12 Aralık 2026) | **8** (4 + 4 yedek) | — | — | A/B deneyinde 4 özdeş v1.2 sensör kullanılacak (teslimat ~17 Aralık); besleme (`3,3 V`/`5 V`) ve çıkış tavanı (`≤ 3,3 V`) teslimatta multimetreyle doğrulanacak |
 | 40 pin erkek header (altın kaplı) | Robocombo (aynı sipariş) | 3 | 5,00 | 15,00 | Modülleri pertinaksa sökülebilir bağlamak |
 | 40 pin dişi header | Robocombo (aynı sipariş) | 3 | 6,50 | 19,50 | Aynı amaç |
 | 1000 µF 16 V elektrolitik kondansatör | Robocombo (aynı sipariş) | 2 | 5,00 | 10,00 | 5 V pompa hattında, MOSFET kartlarının yanında (şemada C1, C2); pompa açılışındaki gerilim düşüşünün analog nem okumalarını bozmasını önler |
 | | **Toplam** (150,00 TL HepsiJet kargo dahil) | | | **449,50** | |
 
-**Durum (16 Kasım 2026): 6 kapasitif sensör teslim alındı ve parçadan doğrulandı.** İlk planda kaynak direnc.net'ti (20.10.2026'da 50,56 TL, stokta); sipariş anında orada stok olmadığı için Robocombo'dan verildi (sipariş no. 3767, 11 Kasım 2026). Gelen sensör "Capacitive Soil Moisture Sensor v2.0" (HW-390): tek parça siyah bıçak, üç pin (GND, VCC, AOUT), 3'lü JST kablo (siyah GND, kırmızı VCC, sarı AOUT). 3,3 V'tan beslenir; bıçak yalnızca beyaz çizgiye kadar toprağa girer. **Toprağa girmeden önce yapılacak:** kart kenarlarına şeffaf oje sürülür (kesik kenarlar nem çekip okumayı kaydırır), elektronik kısım oje ya da makaronla korunur. İlk test: AOUT–GND arası havada ve suda ölçülür; iki değer belirgin farklı olmalıdır. Elde ayrıca dirençli tip sensörler (iki bacaklı çıplak metal çatal, dört pinli karşılaştırıcı kartla) var; toprakta haftalar içinde paslandıkları için deneyde kullanılmazlar, yalnızca tezgâh denemesi içindir.
+**Durum (14 Aralık 2026): İlk 6× v2.0 (HW-390) deneyden çıkarıldı, 8× yeni v1.2 sipariş edildi.** İlk alınan 6 adet Robocombo v2.0 (HW-390) sensör 11–12 Aralık'ta test edildi: kartlar üzerindeki `662K` 3,3 V LDO nedeniyle 3,3 V'ta çalışmadı (`5 V` gerekti), üst elektroniğine oje değen 4 sensör soğuyunca 0 V'a düştüğü için elendi, sağlam kalan 2 v2.0 ise A/B deneyinde v2.0 vs v1.2 kaynaklı sapma oluşmaması için kenarda bırakıldı (bkz. §6.2). **12 Aralık 2026'da 8 adet kapasitif toprak nem sensörü (v1.2) sipariş edildi** (teslimat ~17 Aralık); bunlardan en tutarlı **4 özdeş sensör** deneyde kullanılacak. Yeni sensörlerin üst elektroniğine kesinlikle hiçbir şey sürülmeyecek; teslimatta önce multimetreyle besleme gerilimi (`3,3 V` vs `5 V`), çıkış tavanı (`≤ 3,3 V`) ve hava/su kararlılığı ölçülecek. Elde ayrıca dirençli tip sensörler (iki bacaklı çıplak metal çatal) var; toprakta paslandıkları için deneyde kullanılmaz.
 
 **Neden dışarıdan:** Robotistan'da yalnızca rezistif toprak sensörleri var. Rezistif problar 2,5 ayda korozyona uğrar ve README'deki "korozyona dayanıklı kapasitif sensör" iddiasını bozar. Kart kenarları ve üstteki elektronik oje veya makaronla kaplanır.
 
@@ -120,7 +121,7 @@ Ara toplam 1.500 TL'nin üstünde olduğu için kargo ücretsizdir.
 | :--- | :--- | :--- |
 | **HC-SR04 ×2** ve 2 gerilim bölücüsü | Depo hacmi **akış sensörünün saydığı hacimden** hesaplanır (başlangıç hacmi − toplam akış). Her dolumda kova işaretinden veya mezürle elle sıfırlanır. Alt sınır kilidi şamandırada kalır | Plan zaten "akış birincil, seviye kaba kontrol" diyordu. Doğrulama zincirinde akış ve toprak tepkisi korunur |
 | **TEMT6000** | MPU, **Open-Meteo**'dan güneş radyasyonu ve ET₀ alır. İnternet yoksa DHT22 sıcaklığıyla **Hargreaves** (FAO-56) yöntemine düşer | Buharlaşma tahmini FAO'nun kendi girdisine dayanır; yerel ölçüm DHT22 ile sürer |
-| **12 V 2 A adaptör + LM2596** | UNO Q evdeki USB-C şarj aletinden, pompa ve sensörler 5 V 2 A adaptörden beslenir | Ayar gerektiren voltaj düşürücü kalkar; VIN pini belirsizliği ortadan kalkar |
+| **12 V 2 A adaptör + LM2596** | UNO Q evdeki USB-C şarj aletinden, yalnızca pompalar 5 V 2 A adaptörden beslenir *(10 Aralık 2026 kararı)* | Ayar gerektiren voltaj düşürücü kalkar; VIN pini belirsizliği ortadan kalkar |
 | **Proje kutusu** | Kapaklı plastik saklama kabı; 12 Kasım 2026'da onun yerine şeffaf kapaklı termoplastik buat alındı (§4) | Daha ucuz, sudan daha iyi korur |
 | **AJ-SR04M** (yedek) | — | Ultrasonik sensör kullanılmıyor |
 
@@ -134,12 +135,13 @@ USB-C şarj aleti (5 V 3 A) ──> UNO Q USB-C
 5 V 2 A adaptör ─> klemens (fiş kesildi) ─┬─> LR7843 A "+" ─> Pompa A ─> LR7843 A "LOAD"   [1N4007: + ile LOAD arasında, çizgili uç +'da]
                                           └─> LR7843 B "+" ─> Pompa B ─> LR7843 B "LOAD"
 Adaptör GND ──> LR7843 A/B "−" (kart pompanın eksi tarafını anahtarlar; opto-izoleli olduğundan UNO Q GND'siyle birleştirilmez — 10 Aralık 2026 kararı)
-UNO Q 3,3 V ──> kapasitif sensörler ×4, DHT22, YF-S401 A/B VCC (dirençsiz; pompa hattından galvanik yalıtımlı)
+UNO Q 3,3 V ──> DHT22, YF-S401 A/B VCC (dirençsiz; pompa hattından galvanik yalıtımlı)
+UNO Q (3,3 V veya 5 V — 17 Aralık v1.2 testiyle kesinleşecek) ──> kapasitif sensörler v1.2 ×4 (çıkış ≤ 3,3 V doğrulanacak)
 ```
 
 | UNO Q pini | Bağlantı | Not |
 | :--- | :--- | :--- |
-| A0, A1 | Yatak A toprak nemi (5 cm / 10 cm) | 3,3 V ile besle; çıkış 0–3 V |
+| A0, A1 | Yatak A toprak nemi (5 cm / 10 cm) | 4 özdeş v1.2 sensör; besleme (`3,3 V`/`5 V`) ve çıkış tavanı (`≤ 3,3 V`) 17 Aralık'ta multimetreyle doğrulanır |
 | A2, A3 | Yatak B toprak nemi (5 cm / 10 cm) | |
 | A4, A5 | Boş (yedek / 3. yatak) | |
 | D2, D3 | YF-S401 A / B darbe çıkışı | Kesme (interrupt) pinleri. 10 Aralık 2026: UNO Q 3,3 V'tan doğrudan beslenir (dirençsiz, 2 ms ISR filtresi); bkz. §6.2 |
@@ -227,6 +229,12 @@ Bu bölüm, kartta ve tezgâhta yapılan kalıcı ayarların kaydıdır *(parola
   - **Sensör B:** `500 mL` (`936` darbe / `71,03 sn`) + `200 mL` (`384` darbe / `29,52 sn`) → ortalama **`1896 darbe/L`** (±%1,3), debi **`0,41 L/dk`**.
 - **Sisteme etkisi:** Gerçek debi (`0,40–0,41 L/dk`) sensör alt sınırı `0,30 L/dk`'nın üstündedir. İnternet varsayımı (`5880 darbe/L`) yerine ölçülen katsayılar yaklaşık 3 kat düşüktür: **1 mm (`170 mL`)** zamanlayıcı dozu `~335` (A) / `~322` (B) darbe ve **≈ 25 sn** sürer; **50 sn** parça boyu **≈ 335 mL (`≈ 2,0 mm`)**; MCU günlük tavanı (`DAILY_LIMIT`, ≈ 1,5 L) geçici `9000` yerine **`~3000 darbe`** olarak güncellenir.
 
+**Kapasitif nem sensörü testi ve v1.2 kararı (11–14 Aralık 2026)**
+
+- **v2.0 (HW-390) besleme bulgusu:** Eldeki 6 adet Robocombo v2.0 (HW-390) kart, üzerindeki `662K` (3,3 V LDO) regülatör gerilimi ~2,9 V'a düşürüp osilatörü susturduğu için `3,3 V` beslemede çalışmadı; `5 V` besleme (UNO Q `5V` pini) gerekti. Sağlam kartların çıkışı `≤ 2,20 V` olduğu için UNO Q `A0–A3` pinleri açısından güvenlidir.
+- **Eleme ve tek tip donanım kararı:** Üst elektroniğine oje sürülmüş 4 sensör temizlendikten sonra dahi ısınınca geçici çalışıp soğuyunca `0 V`'a düştüğü için deneyden elendi. Dokunulmamış 2 sağlam sensör (U1: hava `2,20 V` / su `1,20 V`; U2: hava `1,74 V` / su `0,40 V`) ise A/B deneyinde iki yatak arasında v2.0 vs v1.2 donanım farkı oluşturmamak amacıyla deney dışı bırakıldı (kenarda yedek/tezgâh).
+- **Yeni sipariş:** 12 Aralık 2026'da **8 adet kapasitif toprak nem sensörü (v1.2)** sipariş edildi (teslimat ~17 Aralık). Deneydeki tüm 4 kanal bu 8 sensör içinden seçilecek **4 özdeş v1.2** ile kurulacak; teslimatta önce multimetreyle `3,3 V` / `5 V` besleme davranışı, çıkış tavanı (`≤ 3,3 V`) ve hava/su kararlılığı doğrulandıktan sonra E1 gravimetrik kalibrasyon yapılacaktır.
+
 ## 7. Kasa (test yatağı) temini
 
 **28 Kasım 2026: kasalar alındı** (iç ölçü yaklaşık 47 × 36 cm, derinlik 25 cm; ≈ 0,17 m²). Aşağıdaki kaynak tablosu temin dönemine aittir.
@@ -259,12 +267,12 @@ Bu bölüm, kartta ve tezgâhta yapılan kalıcı ayarların kaydıdır *(parola
 | Ekimden sonra su | 170 mL | 170 mL |
 
 - İki kasa özdeştir (iç ölçü ≈ 47 × 36 × 25 cm). Hangisinin Yatak A, hangisinin Yatak B olacağı henüz belirlenmedi.
-- Tohumlar sayılmadan serpildi; tohum sayısı yaklaşıktır, bu yüzden çimlenme oranı yalnızca yaklaşık verilir. Fideler iki aşamada seyreltilir; son seyreltmede iki kasada eşit sayıda bitki bırakılır (≈ 4 cm arayla), en geç A/B başlamadan (17 Aralık).
+- Tohumlar sayılmadan serpildi; tohum sayısı yaklaşıktır, bu yüzden çimlenme oranı yalnızca yaklaşık verilir. Fideler iki aşamada seyreltilir; son seyreltmede iki kasada eşit sayıda bitki bırakılır (≈ 4 cm arayla), en geç A/B başlamadan (18 Aralık; A/B 21 Aralık'ta başlar).
 - Sistem kurulana kadar iki kasa ölçü kabıyla eşit miktarda elle sulanır: üstteki 1 cm kuruyunca kasa başına ≈ 170 mL (≈ 1 mm). Her sulamanın tarihi, saati ve kasa başına mL'si kaydedilir.
 
 ## 8. Balkon kurulumu — Adana
 
-- **Yağmur deneyi bozar.** Yağmur ölçülmeyen bir su girdisidir (P); su bütçesini ve A/B karşılaştırmasını geçersiz kılar. Adana'da yağışlı dönem Kasım–Şubat'tır ve A/B dönemi (17 Aralık – 5 Ocak) tam bu döneme denk gelir. Yataklar yağmur almamalı:
+- **Yağmur deneyi bozar.** Yağmur ölçülmeyen bir su girdisidir (P); su bütçesini ve A/B karşılaştırmasını geçersiz kılar. Adana'da yağışlı dönem Kasım–Şubat'tır ve A/B dönemi (21 Aralık – 5 Ocak) tam bu döneme denk gelir. Yataklar yağmur almamalı:
   - saçak / kapalı balkon bölümü, **veya**
   - şeffaf PE / polikarbonat örtü (yanları havalandırmalı; seçilen, 29 Kasım 2026: yarı saydam sera naylonu), **veya**
   - raflı mini balkon serası (~2.000 TL; ılık havada kapağı açık tutulmalı, aşırı ısınmaya dikkat).
@@ -280,20 +288,21 @@ Bu bölüm, kartta ve tezgâhta yapılan kalıcı ayarların kaydıdır *(parola
 | Dönem | Donanım ve tesisat | Yazılım |
 | :--- | :--- | :--- |
 | **23 – 30 Kasım** | Yataklar hazırlandı (kasa, astar, toprak); **ekim 29 Kasım'da yapıldı** (sistem kurulana kadar ölçü kabıyla eşit elle sulama ve kayıt; bkz. §7); sensörlere oje | Sözleşme v1, test hattı, Bridge PoC (yazılım planı Faz 0) |
-| **1 – 11 Aralık** | İlk güç verme, tezgâh testleri ve Bridge PoC (7 Aralık), çekirdek doğrulaması (9 Aralık), akış kalibrasyonu (10 Aralık, §6.2); nem kalibrasyonu (**E1**); **sensörler ve DHT22 toprakta, en geç 11 Aralık** *(11 Aralık revizyonu: önceki hedefler 7 ve 10 Aralık idi)* | Gerçek veri hattı: Bridge → SQLite, kalibrasyon modülü (Faz 1) |
-| **12 – 15 Aralık** | Sulama hattı ve kural tabanlı sulama iki yatakta; **E3** güvenlik testleri; **E2** kuruma eğrileri *(en geç 15 Aralık; ilk plan 14 Aralık idi)* | Komutlar, heartbeat, zamanlayıcı ve eşik politikası, karar kaydı, bütçe, kalite kontrolleri (Faz 2). Paralelde, 7–16 Aralık: gölge modda model ve pano (Faz 3; öncelik Faz 2'de, 28 Kasım 2026 kararı) |
-| **15 – 16 Aralık** | Son kontroller; **16 Aralık kod ve donanım dondurma** | Son kontroller; `v1.0-freeze` etiketi |
-| **17 Aralık – 5 Ocak** | **E5** A/B tam veri (20 gün); **6 Ocak hasat** | Dokümantasyon, video |
+| **1 – 16 Aralık** | Tezgâh testleri ve Bridge PoC (7 Aralık), çekirdek doğrulaması (9 Aralık), akış kalibrasyonu (10 Aralık, §6.2), v2.0 testi ve 8× v1.2 siparişi (11–12 Aralık); **14–16 Aralık:** kalıcı tesisat/buat, sızdırmazlık testi, kasa derinlik/etiket, DHT22 yerleşimi ve tam MCU güvenlik sketch'i | Gerçek veri hattı (SQLite), kural tabanlı sulama modülleri (Faz 1–2) ve gölge modda model/pano (Faz 3) |
+| **17 Aralık** | 8× yeni **v1.2** teslimatı: multimetreyle besleme/çıkış (`≤ 3,3 V`) ve kararlılık testi, 4 özdeş sensör seçimi, **E1** gravimetrik kalibrasyon | `config/calibration.yaml` değerlerinin işlenmesi |
+| **18 Aralık** | **M1 + M2:** 4× v1.2 sensör toprakta, SQLite gerçek veri (`is_synthetic=false`); iki yatakta kural tabanlı sulama + **E3** güvenlik testleri; seyreltme ve donanım sabitleme *(14 Aralık revizyonu)* | Uçtan uca doğrulama, **E2** kuruma eğrileri |
+| **19 – 20 Aralık** | 24 saatlik kararlılık testi; **20 Aralık kod ve donanım dondurma (M4)** | Son kontroller; `v1.0-freeze` etiketi |
+| **21 Aralık – 5 Ocak** | **E5** A/B tam veri (16 gün); **6 Ocak hasat** | Dokümantasyon, video |
 | **7 – 15 Ocak** | Analiz ve sonuçların yayını (7–10 Ocak); yayın dönemi 15 Ocak'ta biter | **E6**, grafikler, yayın |
 
 Sorumlular ekip içinde belirlenir; atama GitHub issue'larında yapılır.
 
 ## 10. Açık noktalar
 
-- [ ] **Oje:** 6 kapasitif nem sensörünün kart kenarlarına şeffaf oje; sensörler toprağa girmeden önce (en geç 11 Aralık). Ayrıntı şemada, sensörlerin yanındaki kırmızı uyarıda
-- [ ] Kapasitif sensörlerin ilk testi: AOUT–GND havada ve suda ölçülecek (bkz. §3)
+- [ ] **Kenar yalıtımı (v1.2):** Yeni 8× v1.2 içinden seçilecek 4 sensörün yalnızca kart kenarlarının yalıtılması (üst elektroniğe kesinlikle sürülmez; 17–18 Aralık)
+- [ ] Yeni **v1.2** kapasitif sensörlerin ilk testi: `3,3 V`/`5 V` besleme, çıkış tavanı (`≤ 3,3 V`), havada/suda kararlılık ve E1 kalibrasyonu (17 Aralık; eski 6× v2.0 11–12 Aralık'ta test edilip deney dışı bırakıldı, bkz. §6.2)
 - [x] MOSFET kartının 3,3 V sinyalle tam açılıp açılmadığı, şamandıranın hangi konumda kapandığı, akış sensörünün yön oku (7 Aralık 2026: doğrulandı, bkz. §6.2)
-- [ ] UNO Q dijital pinlerinin 5 V toleransının ve USB-C güç gereksiniminin resmi datasheet'ten doğrulanması
+- [ ] UNO Q USB-C güç gereksiniminin resmi datasheet'ten doğrulanması *(D2/D3 5 V toleransı, YF-S401 10 Aralık'ta doğrudan 3,3 V'a alındığı için artık gerekmiyor; v1.2 analog çıkışının ≤ 3,3 V olduğu 17 Aralık'ta multimetreyle doğrulanacak)*
 - [x] 4×6 mm hortumun YF-S401 ağızlarına uyumu doğrulandı (10 Aralık 2026; çekvalf ağzı teflon bantla kalınlaştırılarak sızdırmazlık sağlandı)
 - [x] YF-S401'in 3,5 mm girişiyle gerçek pompa debisi ölçüldü (10 Aralık 2026): çekvalfle **0,40–0,41 L/dk** (> 0,30 L/dk alt sınır, bkz. §6.2)
 - [ ] Balkonun yönü ve yağmurdan korunan alanın boyutu
