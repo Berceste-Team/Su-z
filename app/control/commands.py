@@ -102,6 +102,11 @@ class CommandSender:
         self._is_synthetic = is_synthetic
         self._clock = clock
 
+    @property
+    def is_synthetic(self) -> bool:
+        """Whether the commands this sender logs are synthetic."""
+        return self._is_synthetic
+
     def irrigate(self, request: IrrigationRequest) -> CommandOutcome:
         if not isinstance(request, IrrigationRequest):
             raise ValueError("request must be an IrrigationRequest")

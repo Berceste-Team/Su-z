@@ -1,0 +1,164 @@
+"""Fixed-time irrigation: bed A's timer and bed B's sensor-fault backup dose.
+
+Bed A is watered twice a day with about 1 mm, without looking at moisture or
+budget (README §4.3–4.4). Decision (15 Dec 2026, software): at 08:00 and
+18:00 Turkey time, away from the midday heat. Bed B's backup dose reuses the
+same schedule while both of its moisture sensors are suspect (#14, #34).
+
+Each slot is handled once and recorded in the decision log, so a restart
+does not water twice. Python only asks; the MCU safety rules decide (§4.4):
+- BUSY: the slot stays open and is asked again on the next tick (rule 4).
+- any other rejection or a Bridge failure: the slot is closed, the reason is
+  recorded, and the request is not resent (rule 4).
+- Python not running at the slot time: the dose is still given within the
+  grace period; later, the slot is recorded as missed and not watered.
+If Python dies right after the MCU accepted but before the decision is
+recorded, a resend is rejected by the MCU's 20-minute rule.
+"""
+
+from dataclasses import dataclass
+from datetime import datetime, time, timedelta, timezone, tzinfo
+from math import ceil
+
+from app.control.commands import CommandOutcome, CommandSender, IrrigationRequest
+from app.ingest.contract import BEDS, MCU_MAX_RUN_S, MCU_MIN_INTERVAL_S
+from app.policy.budget import BedHydraulics
+from app.storage.decisions import Decision, SQLiteDecisionLog
+
+# Turkey has used UTC+3 all year since 2016; no time zone database is needed.
+TURKEY = timezone(timedelta(hours=3), "TRT")
+TIMER_POLICIES = frozenset({"timer", "backup_dose"})
+DEFAULT_PART_S = 50  # #11: dose parts of about 50 s
+RUNTIME_MARGIN = 1.5  # max_run_s = expected run time × 1.5, never above the MCU limit
+
+
+@dataclass(frozen=True)
+class TimerSchedule:
+    """Daily slot times (local, naive), dose per slot, grace period, time zone."""
+
+    times: tuple[time, ...] = (time(8, 0), time(18, 0))
+    dose_mm: float = 1.0
+    grace: timedelta = timedelta(hours=2)
+    tz: tzinfo = TURKEY
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.tz, tzinfo):
+            raise ValueError("tz must be a tzinfo")
+        times = self.times
+        if (not isinstance(times, tuple) or not times
+                or any(not isinstance(t, time) or t.tzinfo is not None for t in times)):
+            raise ValueError("times must be a nonempty tuple of local times without tzinfo")
+        ordered = sorted(times)
+        minutes = [t.hour * 60 + t.minute + t.second / 60 for t in ordered]
+        gaps = [b - a for a, b in zip(minutes, minutes[1:])] + [minutes[0] + 24 * 60 - minutes[-1]]
+        if min(gaps) * 60 < MCU_MIN_INTERVAL_S:
+            raise ValueError("slots must be at least the MCU's 20 minutes apart")
+        if type(self.dose_mm) not in (int, float) or not 0 < self.dose_mm < float("inf"):
+            raise ValueError("dose_mm must be a positive finite number")
+        if not isinstance(self.grace, timedelta) or self.grace <= timedelta(0):
+            raise ValueError("grace must be a positive timedelta")
+        if self.grace >= timedelta(minutes=min(gaps)):
+            raise ValueError("grace must be shorter than the gap between slots")
+        object.__setattr__(self, "times", tuple(ordered))
+
+    def latest_slot(self, now: datetime) -> datetime | None:
+        """The most recent slot at or before now, in the schedule's time zone."""
+        local = now.astimezone(self.tz)
+        candidates = [
+            datetime.combine(day, slot, tzinfo=self.tz)
+            for day in (local.date() - timedelta(days=1), local.date())
+            for slot in self.times
+        ]
+        past = [slot for slot in candidates if slot <= local]
+        return max(past) if past else None
+
+
+class BedTimer:
+    """Ask for one fixed dose per slot and keep the trail in the decision log."""
+
+    def __init__(
+        self,
+        *,
+        bed: str,
+        schedule: TimerSchedule,
+        hydraulics: BedHydraulics,
+        sender: CommandSender,
+        decisions: SQLiteDecisionLog,
+        policy: str = "timer",
+        is_synthetic: bool,
+        part_s: float = DEFAULT_PART_S,
+    ) -> None:
+        if bed not in BEDS:
+            raise ValueError(f"bed must be one of {BEDS}")
+        if not isinstance(policy, str) or policy not in TIMER_POLICIES:
+            raise ValueError(f"policy must be one of {sorted(TIMER_POLICIES)}")
+        if type(is_synthetic) is not bool or sender.is_synthetic is not is_synthetic:
+            raise ValueError("is_synthetic must be a boolean that matches the sender")
+        if schedule.dose_mm > hydraulics.max_part_mm(part_s):
+            raise ValueError("a timer dose must fit one dose part of the measured flow")
+        self._bed = bed
+        self._schedule = schedule
+        self._sender = sender
+        self._decisions = decisions
+        self._policy = policy
+        self._is_synthetic = is_synthetic
+        self._pulses = hydraulics.mm_to_pulses(schedule.dose_mm)
+        expected_s = hydraulics.mm_to_ml(schedule.dose_mm) / 1000 / hydraulics.flow_l_per_min * 60
+        self._max_run_s = min(MCU_MAX_RUN_S, ceil(expected_s * RUNTIME_MARGIN))
+
+    def tick(self, now: datetime) -> CommandOutcome | None:
+        """Handle the latest slot if it is still open. Call every decision period."""
+        if not isinstance(now, datetime) or now.utcoffset() is None:
+            raise ValueError("now must be a timezone-aware datetime")
+        slot = self._schedule.latest_slot(now)
+        if slot is None or self._closed(slot):
+            return None
+        if now - slot > self._schedule.grace:
+            self._record(now, slot, action="wait", reason=(
+                f"missed slot {slot:%H:%M}: Python was not running within "
+                f"{self._schedule.grace} of it; not watered"
+            ))
+            return None
+
+        outcome = self._sender.irrigate(
+            IrrigationRequest(bed=self._bed, target_pulses=self._pulses, max_run_s=self._max_run_s)
+        )
+        if outcome.retry_allowed:
+            return outcome  # BUSY: the slot stays open for the next tick
+        label = f"{self._policy} dose for slot {slot:%H:%M} (≈ {self._schedule.dose_mm} mm)"
+        if outcome.accepted:
+            reason = f"{label} accepted by the MCU"
+        elif outcome.answer is not None:
+            reason = f"{label} rejected by the MCU: {outcome.answer}"
+        else:
+            reason = f"{label} not confirmed: {outcome.error}"
+        decision_id = self._record(now, slot, action="irrigate", reason=reason)
+        self._decisions.attach_command(decision_id, outcome.req_id)
+        return outcome
+
+    def _closed(self, slot: datetime) -> bool:
+        key = slot.isoformat()
+        return any(
+            stored.decision.policy == self._policy and stored.decision.inputs.get("slot") == key
+            for stored in self._decisions.read(bed=self._bed, is_synthetic=self._is_synthetic)
+        )
+
+    def _record(self, now: datetime, slot: datetime, *, action: str, reason: str) -> int:
+        irrigate = action == "irrigate"
+        return self._decisions.record(Decision(
+            decided_at=now,
+            bed=self._bed,
+            policy=self._policy,
+            action=action,
+            state=None,
+            dose_mm=self._schedule.dose_mm if irrigate else None,
+            reason=reason,
+            inputs={
+                "slot": slot.isoformat(),
+                "target_pulses": self._pulses if irrigate else None,
+                "max_run_s": self._max_run_s if irrigate else None,
+            },
+            confidence=None,
+            shadow=False,
+            is_synthetic=self._is_synthetic,
+        ))
