@@ -136,7 +136,7 @@ footer p{max-width:80ch}
     <p class="kicker">Arduino UNO Q Türkiye İnovasyon Proje Yarışması · Yapay Zekâ kategorisi</p>
     <h1>Toprak kuru mu diye değil, <em>su yetecek mi</em> diye sorar.</h1>
     <p class="lead">Suİz, Arduino UNO Q üzerinde çalışan kapalı döngülü bir sulama sistemidir. Sulama kararını kalan su bütçesine göre verir, pompayı kendisi çalıştırır ve suyun gerçekten gidip gitmediğini sensörlerle kontrol eder.</p>
-    <div class="status"><b>Durum</b><span id="durum-ozet">Kurulum ve kalibrasyon aşamasında. Roka 29 Kasım'da iki kasaya ekildi; sistem kurulana kadar ölçü kabıyla eşit elle sulanıyor. 7 Aralık'ta UNO Q ağa alındı (berceste), Tailscale ve Bridge PoC geçti; MOSFET (3,3 V), pompa (1–1,5 m), şamandıra ve akış sensörü bölücü testleri tamamlandı. 9 Aralık'ta D2/D3 akış kesme ve D12 DHT22 doğrulandı; sırada akış/debi ve E1 nem kalibrasyonu ile sensörlerin toprağa yerleştirilmesi var (en geç 10 Aralık).</span></div>
+    <div class="status"><b>Durum</b><span id="durum-ozet">Tesisat ve son hazırlık aşamasında. Roka 29 Kasım'da iki kasaya ekildi; sistem kurulana kadar ölçü kabıyla eşit elle sulanıyor. UNO Q ağ/Tailscale/Bridge PoC ve tezgâh testleri (7 Aralık), D2/D3 kesme ve D12 DHT22 (9 Aralık) ile akış kalibrasyonu (10 Aralık; A: 1971, B: 1896 darbe/L; 0,40–0,41 L/dk; 3,3 V doğrudan besleme) tamamlandı. 11–12 Aralık testinde 6 adet v2.0 nem sensöründen 4'ü kararsız çıktığı için elendi, 2 sağlam v2.0 donanım tutarlılığı için deney dışı bırakıldı; 12 Aralık'ta 8 adet v1.2 sipariş edildi (teslimat ~17 Aralık). 14–16 Aralık'ta tesisat/buat ve tam MCU güvenlik sketch'i tamamlanıyor; M1+M2 hedefi 18 Aralık, kod dondurma 20 Aralık, E5 A/B 21 Aralık – 5 Ocak (16 gün).</span></div>
   </div>
 </header>
 
@@ -226,7 +226,7 @@ footer p{max-width:80ch}
     <p class="sub">Şema iki görünümden oluşur: <b>Elektrik</b> (hangi kablo nereden nereye) ve <b>Yerleşim</b> (kasalar, kovalar, su hattı). Bir kabloya dokununca öne çıkar; taktığın kabloyu listeden işaretleyebilirsin.</p>
     <div class="schema"><iframe src="sema/index.html" title="Suİz bağlantı şeması" loading="lazy"></iframe></div>
     <a class="btn" href="sema/index.html">Şemayı tam sayfa aç</a>
-    <p class="rule" style="border-color:var(--warn)"><b>Taslak.</b> MOSFET kartı, akış sensörü, pompa ve şamandıra 16 Kasım 2026'da eldeki parçalarla karşılaştırıldı ve şema düzeltildi; kapasitif nem sensörleri (v2.0) de parçadan doğrulandı. MOSFET kartı üç klemenslidir: çizimde sıra +, −, LOAD; gerçek kartta −, LOAD, +. Kartın üzerindeki yazı çizimle çelişirse yazı doğrudur.</p>
+    <p class="rule" style="border-color:var(--warn)"><b>Taslak.</b> MOSFET kartı, akış sensörü, pompa ve şamandıra 16 Kasım 2026'da eldeki parçalarla karşılaştırıldı. 10 Aralık'ta YF-S401 doğrudan 3,3 V + ortak GND'siz galvanik yalıtım kesinleşti; 12 Aralık'ta deney için 8 adet kapasitif nem sensörü (v1.2) sipariş edildi. Şema, v1.2 sensörlerin besleme gerilimi 17 Aralık'ta doğrulandıktan sonra bu değişikliklerle güncellenecektir. MOSFET kartı üç klemenslidir: çizimde sıra +, −, LOAD; gerçek kartta −, LOAD, +. Kartın üzerindeki yazı çizimle çelişirse yazı doğrudur.</p>
   </div>
 </section>
 
@@ -236,14 +236,14 @@ footer p{max-width:80ch}
     <div class="tw"><table>
       <thead><tr><th>İŞ</th><th>YATAK A</th><th>YATAK B</th><th>NOT</th></tr></thead>
       <tbody>
-        <tr><td>Toprak nemi (üst / alt)</td><td class="m">A0 · A1</td><td class="m">A2 · A3</td><td>3,3 V ile beslenir, çıkış 0–3 V</td></tr>
-        <tr><td>Akış sensörü darbesi</td><td class="m">D2</td><td class="m">D3</td><td>5 V darbe, 10k/20k bölücüyle ≈ 3,3 V'a iner</td></tr>
+        <tr><td>Toprak nemi (üst / alt)</td><td class="m">A0 · A1</td><td class="m">A2 · A3</td><td>4 özdeş v1.2 sensör; besleme (3,3 V veya UNO Q 5 V) ve çıkış tavanı (≤ 3,3 V) 17 Aralık teslimatında multimetreyle doğrulanır</td></tr>
+        <tr><td>Akış sensörü darbesi</td><td class="m">D2</td><td class="m">D3</td><td>UNO Q 3,3 V'tan doğrudan beslenir (dirençsiz, 2 ms ISR filtresi; pompa hattından galvanik yalıtımlı — 10 Aralık kararı)</td></tr>
         <tr><td>Şamandıra</td><td class="m">D4</td><td class="m">D5</td><td>Dahili pull-up; şamandıra GND'ye kapatır. Su varken kontak kapalı: tel koparsa pompa kilitlenir</td></tr>
         <tr><td>Pompa (MOSFET sürücü)</td><td class="m">D10</td><td class="m">D11</td><td>Açılışta LOW: pompa kapalı başlar. Pompa kartın + ve LOAD klemensleri arasındadır</td></tr>
         <tr><td>DHT22</td><td class="m" colspan="2">D12 (ortak)</td><td>Modül tipi, pull-up kartın üzerinde</td></tr>
       </tbody>
     </table></div>
-    <p style="margin-top:16px">Güç iki ayrı kaynaktan gelir: UNO Q kendi USB-C adaptöründen, pompalar ve akış sensörleri ayrı 5 V adaptörden. İki kaynağın GND hattı birleşiktir. Breadboard'da üst hatlar 5 V, alt hatlar 3,3 V taşır.</p>
+    <p style="margin-top:16px">Güç iki ayrı kaynaktan gelir: UNO Q ile DHT22 ve YF-S401'ler USB-C 3,3 V hattından, yalnızca pompalar ayrı 5 V adaptörden. Yeni v1.2 nem sensörlerinin beslemesi (3,3 V veya UNO Q 5 V, çıkış ≤ 3,3 V) 17 Aralık'ta multimetreyle kesinleştirilir. LR7843 MOSFET kartları opto-izoleli olduğundan pompa güç hattı ile UNO Q arasında ortak GND gerekmez (tam galvanik yalıtım, 10 Aralık 2026 kararı).</p>
   </div>
 </section>
 
@@ -256,13 +256,13 @@ footer p{max-width:80ch}
       <tbody>
         <tr><td>Kova boşalır</td><td>Şamandıra düşük seviyeyi bildirir, pompa çalıştırılmaz</td></tr>
         <tr><td>Pompa çalışır ama su akmaz</td><td>3 saniye içinde akış darbesi gelmezse pompa durur; iki başarısız denemede kilit</td></tr>
-        <tr><td>Aşırı sulama</td><td>MCU her pompa çalışmasını en çok 60 saniye ile sınırlar ve aynı yatakta sulamalar arasında en az 20 dakika bekler. Yatak başına son 24 saatin kayan penceresinde geçici tavan <strong>9000 akış darbesi</strong>. Bu tavanı aşacak istek reddedilir.</td></tr>
+        <tr><td>Aşırı sulama</td><td>MCU her pompa çalışmasını en çok 60 saniye ile sınırlar ve aynı yatakta sulamalar arasında en az 20 dakika bekler. Yatak başına son 24 saatin kayan penceresinde tavan <strong>3000 akış darbesi</strong> (≈ 1,5 L; 10 Aralık kalibrasyonuyla geçici 9000'den güncellendi). Bu tavanı aşacak istek reddedilir.</td></tr>
         <tr><td>Linux tarafı donar</td><td>60 saniye sinyal gelmezse pompa kapanır; Linux yeniden haber verene kadar sulama yapılmaz</td></tr>
         <tr><td>Elektrik gidip gelir</td><td>Pompa kapalı başlar; bütçe durumu kayıttan geri yüklenir</td></tr>
         <tr><td>Sensör saçmalar</td><td>Şüpheli sensör karara alınmaz; Yatak B'de karar diğer sensöre göre verilir. İki sensör birden şüpheliyse sulama yapılmaz ve uyarı verilir; bu 24 saatten uzun sürerse Yatak A'nın zamanlayıcı dozu uygulanır ve sonuçlarda işaretlenir</td></tr>
       </tbody>
     </table></div>
-    <p style="margin-top:16px">Python, su bütçesini mm cinsinden ayrı bir 72 saatlik kayan pencerede izler. Büyük dozları ölçülen debiye göre yaklaşık 50 saniyeye sığan parçalara böler, parçalar arasında aynı yatakta en az 20 dakika bekler ve hepsini tek karar olarak kaydeder. Gerçek pompa debisi ve litre başına darbe sayısı ilk donanım testinde ölçülecek. Ayrıntılar <a href="https://github.com/Berceste-Team/Su-z/blob/main/docs/yazilim-plani.md#47-donanım-tarafının-kararını-bekleyenler">yazılım planı §4.7</a> bölümünde.</p>
+    <p style="margin-top:16px">Python, su bütçesini mm cinsinden ayrı bir 72 saatlik kayan pencerede izler. Büyük dozları ölçülen debiye (0,40–0,41 L/dk) göre yaklaşık 50 saniyeye sığan parçalara (≈ 335 mL, ≈ 2,0 mm) böler, parçalar arasında aynı yatakta en az 20 dakika bekler ve hepsini tek karar olarak kaydeder. Ayrıntılar <a href="https://github.com/Berceste-Team/Su-z/blob/main/docs/yazilim-plani.md#47-donanım-tarafının-kararını-bekleyenler">yazılım planı §4.7</a> bölümünde.</p>
   </div>
 </section>
 
@@ -302,10 +302,11 @@ footer p{max-width:80ch}
       <thead><tr><th>TARİH</th><th>NE</th></tr></thead>
       <tbody>
         <tr data-s="2026-11-24" data-e="2026-11-30"><td class="m">En geç 30 Kasım</td><td>Ekim (roka): 29 Kasım'da yapıldı. Sistem kurulana kadar iki kasaya ölçülü, eşit elle sulama</td></tr>
-        <tr data-s="2026-12-01" data-e="2026-12-10"><td class="m">En geç 10 Aralık</td><td>İlk güç verme ve tezgâh testleri bitti (7 Aralık); nem sensörleri ve DHT22 toprakta, gerçek veri kaydediliyor (8 Aralık revizyonu: ilk plan 7 Aralık idi)</td></tr>
-        <tr data-s="2026-12-11" data-e="2026-12-15"><td class="m">En geç 15 Aralık</td><td>Kural tabanlı sulama iki yatakta uçtan uca (A zamanlayıcı, B eşik kuralı); güvenlik testleri (ilk plan 14 Aralık idi)</td></tr>
-        <tr data-s="2026-12-16" data-e="2026-12-16"><td class="m">16 Aralık</td><td>Kod dondurma: sonrasında yalnızca güvenlik düzeltmesi (sabit)</td></tr>
-        <tr data-s="2026-12-17" data-e="2027-01-05"><td class="m">17 Aralık – 5 Ocak</td><td>A/B karşılaştırması, 20 gün: Yatak A zamanlayıcı, Yatak B Suİz</td></tr>
+        <tr data-s="2026-12-01" data-e="2026-12-16"><td class="m">1–16 Aralık</td><td>Tezgâh testleri (7 Aralık), çekirdek (9 Aralık) ve akış kalibrasyonu (10 Aralık) bitti; 14–16 Aralık'ta kalıcı tesisat/buat, sızdırmazlık testi ve tam MCU güvenlik sketch'i tamamlanır</td></tr>
+        <tr data-s="2026-12-17" data-e="2026-12-17"><td class="m">17 Aralık</td><td>8 adet yeni v1.2 nem sensörü teslimatı: multimetreyle besleme/çıkış (≤ 3,3 V) ve kararlılık testi, 4 özdeş sensör seçimi ve E1 gravimetrik kalibrasyon</td></tr>
+        <tr data-s="2026-12-18" data-e="2026-12-18"><td class="m">18 Aralık</td><td>M1 (4 v1.2 sensör toprakta, SQLite gerçek veri) + M2 (iki yatakta kural tabanlı sulama ve E3 güvenlik testleri) + seyreltme ve donanım sabitleme (14 Aralık revizyonu)</td></tr>
+        <tr data-s="2026-12-19" data-e="2026-12-20"><td class="m">20 Aralık</td><td>Kod ve donanım dondurma (24 saatlik kararlılık sonrası): sonrasında yalnızca güvenlik düzeltmesi</td></tr>
+        <tr data-s="2026-12-21" data-e="2027-01-05"><td class="m">21 Aralık – 5 Ocak</td><td>A/B karşılaştırması, 16 gün: Yatak A zamanlayıcı, Yatak B Suİz</td></tr>
         <tr data-s="2027-01-06" data-e="2027-01-06"><td class="m">6 Ocak</td><td>Hasat, iki yatakta aynı gün</td></tr>
         <tr data-s="2027-01-07" data-e="2027-01-10"><td class="m">7–10 Ocak</td><td>Analiz ve sonuçların yayını</td></tr>
         <tr data-s="2027-01-11" data-e="2027-01-15"><td class="m">15 Ocak</td><td>Yarışma yayın döneminin sonu</td></tr>
@@ -317,17 +318,17 @@ footer p{max-width:80ch}
 <section id="durum">
   <div class="wrap">
     <h2><small>09 · DURUM</small>Şu an neredeyiz</h2>
-    <p class="sub">Son güncelleme: 9 Aralık 2026.</p>
+    <p class="sub">Son güncelleme: 14 Aralık 2026.</p>
     <div class="grid2">
       <div>
         <h3>Tamam</h3>
         <ul class="check yes">
           <li>Tasarım, pin planı ve bağlantı şeması taslağı</li>
-          <li>Elektronik parçalar ve 6 kapasitif nem sensörü (v2.0) teslim alındı</li>
+          <li>Elektronik parçalar ve 6 kapasitif nem sensörü (v2.0, HW-390) teslim alındı; 11–12 Aralık testinde 4'ü elendi, 2 sağlam v2.0 donanım tutarlılığı için deney dışı bırakıldı ve 12 Aralık'ta 8 adet v1.2 sipariş edildi</li>
           <li>UNO Q açıldı, ilk program (Blink) çalıştı</li>
           <li>MOSFET kartı, akış sensörü, pompa ve şamandıra şemayla karşılaştırıldı; şema düzeltildi</li>
           <li>MOSFET kartları lehimlendi</li>
-          <li>Devrenin elektrik bağlantıları kuruldu (henüz güç verilmedi)</li>
+          <li>Devrenin ilk elektrik bağlantıları kuruldu (21 Kasım; güç ve yük testleri 7 Aralık'ta tamamlandı)</li>
           <li>5 V adaptörün fişi kesildi, iki tel klemensle bağlandı (gelen klemensli jak erkek çıktı)</li>
           <li>Roka tohumu, iki kasa (iç ölçü ≈ 47 × 36 cm, derinlik 25 cm) ve iki 12 L kova alındı</li>
           <li>Yataklar hazırlandı: kasa başına 50 L perlitli toprak, toprak derinliği iki kasada 16 cm; astar siyah dokuma zemin örtüsü; kasalar tepsisiz, masada takozların üstünde</li>
@@ -335,21 +336,21 @@ footer p{max-width:80ch}
           <li>UNO Q ağa alındı (berceste), şifre değiştirildi, SSH ve Tailscale kuruldu, Bridge PoC geçti (CPython 3.13.18; 7 Aralık 2026)</li>
           <li>Tezgâh güç verme ve modül testleri tamamlandı (7 Aralık 2026): adaptör kutupları, iki MOSFET kartı 3,3 V tetikle yük altında (1N4007 flyback diyotla, ısınma yok), iki pompa 24 AWG ile uzatılıp 1–1,5 m yükseklikte, iki şamandıra yönü (su varken kapalı), iki YF-S401 akış sensörü 10k/20k bölücüyle (en çok 2,50 V)</li>
           <li>UNO Q çekirdek doğrulaması (9 Aralık 2026): D2/D3 attachInterrupt (arduino:zephyr 1.1.0) ve D12 DHT22 (DHT sensor library 1.4.7) sorunsuz çalıştı</li>
+          <li>Akış sensörü ve debi kalibrasyonu tamamlandı (10 Aralık 2026): YF-S401 doğrudan 3,3 V + 2 ms ISR filtresiyle parazitsiz ve galvanik yalıtımlı çalıştı; Sensör A = 1971 darbe/L (0,40 L/dk), Sensör B = 1896 darbe/L (0,41 L/dk; çekvalfli, teflon bantlı)</li>
         </ul>
         <h3 style="margin-top:22px">Sırada</h3>
         <ul class="check todo">
           <li>Sistem kurulana kadar iki kasaya eşit elle sulama ve kayıt; yağmurdan önce sera naylonunun gerilmesi</li>
-          <li>Nem sensörlerinin kart kenarlarına şeffaf oje sürülmesi (toprağa girmeden önce)</li>
-          <li>Debi/darbe ve nem sensörü kalibrasyonu (E1), sensörlerin toprağa yerleştirilmesi (en geç 10 Aralık)</li>
-          <li>Pompa ek makaron uçlarının silikonla mühürlenmesi ve sulama hattı montajı</li>
-          <li>Seyreltme: iki kasada eşit bitki sayısı (A/B başlamadan önce)</li>
+          <li>Kalıcı tesisat, buat, pompa makaron yalıtımı, sızdırmazlık testi ve tam MCU güvenlik sketch'i (14–16 Aralık)</li>
+          <li>Yeni 8× v1.2 nem sensörünün testi (besleme/çıkış kontrolü, kenar yalıtımı) ve E1 kalibrasyonu (17 Aralık)</li>
+          <li>4 özdeş v1.2 sensörün toprağa yerleştirilmesi, SQLite gerçek veri (M1), kural tabanlı sulama + E3 (M2) ve seyreltme (18 Aralık)</li>
+          <li>24 saatlik kararlılık testi ve kod/donanım dondurma (20 Aralık)</li>
         </ul>
       </div>
       <div>
         <h3>Henüz doğrulanmadı</h3>
         <ul class="check no">
-          <li>Debi, akış sensörünün alt sınırı olan 0,3 L/dk'nın üstünde mi</li>
-          <li>UNO Q dijital pinlerinin 5 V dayanımı (bölücü bu yüzden yerinde; bölücü çıkışı en çok 2,50 V doğrulandı)</li>
+          <li>Yeni v1.2 kapasitif nem sensörlerinin çalışma gerilimi (3,3 V / 5 V, çıkış ≤ 3,3 V) ve 4 kanaldaki kuru/doygun ADC kalibrasyon eğrileri (E1, 17 Aralık)</li>
         </ul>
       </div>
     </div>
