@@ -83,13 +83,13 @@ Ara toplam 1.500 TL'nin üstünde olduğu için kargo ücretsizdir.
 | Kalem | Kaynak | Alınacak | Birim (TL) | Toplam (TL) | Not |
 | :--- | :--- | :-: | --: | --: | :--- |
 | [Kapasitif Toprak Nem Sensörü - Higrometre](https://robocombo.com/kapasitif-toprak-nem-sensoru-higrometre-3237) | Robocombo (sipariş no. 3767, 11 Kasım 2026) | **6** *(elendi / yedek)* | 42,50 | 255,00 | Gelen kart v2.0 (HW-390). 11–12 Aralık testinde 4'ü kararsız çıktığı için elendi; 2 sağlam v2.0 donanım tutarlılığı için deney dışı bırakıldı (bkz. §6.2) |
-| Kapasitif Toprak Nem Sensörü (v1.2) | Ek sipariş (12 Aralık 2026) | **8** (4 + 4 yedek) | — | — | A/B deneyinde 4 özdeş v1.2 sensör kullanılacak (teslimat ~17 Aralık); besleme (`3,3 V`/`5 V`) ve çıkış tavanı (`≤ 3,3 V`) teslimatta multimetreyle doğrulanacak |
+| Kapasitif Toprak Nem Sensörü (v1.2) | Ek sipariş (12 Aralık 2026) | **8** (4 + 4 yedek) | — | — | 16 Aralık'ta teslim alındı ve `3,3 V` testi 8/8 geçti (`0,87–2,15 V ≤ 3,3 V`); seçilen 4 özdeş sensör: `S2 (A0)`, `S3 (A1)`, `S7 (A2)`, `S8 (A3)` (bkz. §6.2) |
 | 40 pin erkek header (altın kaplı) | Robocombo (aynı sipariş) | 3 | 5,00 | 15,00 | Modülleri pertinaksa sökülebilir bağlamak |
 | 40 pin dişi header | Robocombo (aynı sipariş) | 3 | 6,50 | 19,50 | Aynı amaç |
 | 1000 µF 16 V elektrolitik kondansatör | Robocombo (aynı sipariş) | 2 | 5,00 | 10,00 | 5 V pompa hattında, MOSFET kartlarının yanında (şemada C1, C2); pompa açılışındaki gerilim düşüşünün analog nem okumalarını bozmasını önler |
 | | **Toplam** (150,00 TL HepsiJet kargo dahil) | | | **449,50** | |
 
-**Durum (14 Aralık 2026): İlk 6× v2.0 (HW-390) deneyden çıkarıldı, 8× yeni v1.2 sipariş edildi.** İlk alınan 6 adet Robocombo v2.0 (HW-390) sensör 11–12 Aralık'ta test edildi: kartlar üzerindeki `662K` 3,3 V LDO nedeniyle 3,3 V'ta çalışmadı (`5 V` gerekti), üst elektroniğine oje değen 4 sensör soğuyunca 0 V'a düştüğü için elendi, sağlam kalan 2 v2.0 ise A/B deneyinde v2.0 vs v1.2 kaynaklı sapma oluşmaması için kenarda bırakıldı (bkz. §6.2). **12 Aralık 2026'da 8 adet kapasitif toprak nem sensörü (v1.2) sipariş edildi** (teslimat ~17 Aralık); bunlardan en tutarlı **4 özdeş sensör** deneyde kullanılacak. Yeni sensörlerin üst elektroniğine kesinlikle hiçbir şey sürülmeyecek; teslimatta önce multimetreyle besleme gerilimi (`3,3 V` vs `5 V`), çıkış tavanı (`≤ 3,3 V`) ve hava/su kararlılığı ölçülecek. Elde ayrıca dirençli tip sensörler (iki bacaklı çıplak metal çatal) var; toprakta paslandıkları için deneyde kullanılmaz.
+**Durum (16 Aralık 2026): 8× yeni v1.2 teslim alındı ve `3,3 V` testi 8/8 geçti.** İlk alınan 6 adet Robocombo v2.0 (HW-390) sensör 11–12 Aralık'ta test edilip elenmiş/deney dışı bırakılmıştı (bkz. §6.2). 12 Aralık'ta sipariş edilen **8 adet v1.2** sensör 16 Aralık'ta elimize ulaştı ve doğrudan UNO Q **`3,3 V`** beslemeyle multimetrede ölçüldü: **8/8 sağlam** (hava `2,13–2,15 V`, su `0,87–0,95 V`; `max 2,15 V ≤ 3,3 V`). En sıkı eşleşen **4 özdeş sensör** seçildi (`S2=A0`, `S3=A1`, `S7=A2`, `S8=A3`; 4 sağlam yedek: `S1, S4, S5, S6`). Üst elektroniğe kesinlikle hiçbir şey sürülmez. Elde ayrıca dirençli tip sensörler var; toprakta paslandıkları için deneyde kullanılmaz.
 
 **Neden dışarıdan:** Robotistan'da yalnızca rezistif toprak sensörleri var. Rezistif problar 2,5 ayda korozyona uğrar ve README'deki "korozyona dayanıklı kapasitif sensör" iddiasını bozar. Kart kenarları ve üstteki elektronik oje veya makaronla kaplanır.
 
@@ -135,13 +135,12 @@ USB-C şarj aleti (5 V 3 A) ──> UNO Q USB-C
 5 V 2 A adaptör ─> klemens (fiş kesildi) ─┬─> LR7843 A "+" ─> Pompa A ─> LR7843 A "LOAD"   [1N4007: + ile LOAD arasında, çizgili uç +'da]
                                           └─> LR7843 B "+" ─> Pompa B ─> LR7843 B "LOAD"
 Adaptör GND ──> LR7843 A/B "−" (kart pompanın eksi tarafını anahtarlar; opto-izoleli olduğundan UNO Q GND'siyle birleştirilmez — 10 Aralık 2026 kararı)
-UNO Q 3,3 V ──> DHT22, YF-S401 A/B VCC (dirençsiz; pompa hattından galvanik yalıtımlı)
-UNO Q (3,3 V veya 5 V — 17 Aralık v1.2 testiyle kesinleşecek) ──> kapasitif sensörler v1.2 ×4 (çıkış ≤ 3,3 V doğrulanacak)
+UNO Q 3,3 V ──> 4× v1.2 kapasitif sensör (S2, S3, S7, S8), DHT22, YF-S401 A/B VCC (tümü 3,3 V, dirençsiz; pompa hattından galvanik yalıtımlı — 10 & 16 Aralık doğrulamaları)
 ```
 
 | UNO Q pini | Bağlantı | Not |
 | :--- | :--- | :--- |
-| A0, A1 | Yatak A toprak nemi (5 cm / 10 cm) | 4 özdeş v1.2 sensör; besleme (`3,3 V`/`5 V`) ve çıkış tavanı (`≤ 3,3 V`) 17 Aralık'ta multimetreyle doğrulanır |
+| A0, A1 | Yatak A toprak nemi (5 cm / 10 cm) | 4 özdeş v1.2 sensör (`A0: S2`, `A1: S3`, `A2: S7`, `A3: S8`); UNO Q `3,3 V` besleme, çıkış `0,91–2,15 V` (16 Aralık'ta doğrulandı) |
 | A2, A3 | Yatak B toprak nemi (5 cm / 10 cm) | |
 | A4, A5 | Boş (yedek / 3. yatak) | |
 | D2, D3 | YF-S401 A / B darbe çıkışı | Kesme (interrupt) pinleri. 10 Aralık 2026: UNO Q 3,3 V'tan doğrudan beslenir (dirençsiz, 2 ms ISR filtresi); bkz. §6.2 |
@@ -233,7 +232,10 @@ Bu bölüm, kartta ve tezgâhta yapılan kalıcı ayarların kaydıdır *(parola
 
 - **v2.0 (HW-390) besleme bulgusu:** Eldeki 6 adet Robocombo v2.0 (HW-390) kart, üzerindeki `662K` (3,3 V LDO) regülatör gerilimi ~2,9 V'a düşürüp osilatörü susturduğu için `3,3 V` beslemede çalışmadı; `5 V` besleme (UNO Q `5V` pini) gerekti. Sağlam kartların çıkışı `≤ 2,20 V` olduğu için UNO Q `A0–A3` pinleri açısından güvenlidir.
 - **Eleme ve tek tip donanım kararı:** Üst elektroniğine oje sürülmüş 4 sensör temizlendikten sonra dahi ısınınca geçici çalışıp soğuyunca `0 V`'a düştüğü için deneyden elendi. Dokunulmamış 2 sağlam sensör (U1: hava `2,20 V` / su `1,20 V`; U2: hava `1,74 V` / su `0,40 V`) ise A/B deneyinde iki yatak arasında v2.0 vs v1.2 donanım farkı oluşturmamak amacıyla deney dışı bırakıldı (kenarda yedek/tezgâh).
-- **Yeni sipariş:** 12 Aralık 2026'da **8 adet kapasitif toprak nem sensörü (v1.2)** sipariş edildi (teslimat ~17 Aralık). Deneydeki tüm 4 kanal bu 8 sensör içinden seçilecek **4 özdeş v1.2** ile kurulacak; teslimatta önce multimetreyle `3,3 V` / `5 V` besleme davranışı, çıkış tavanı (`≤ 3,3 V`) ve hava/su kararlılığı doğrulandıktan sonra E1 gravimetrik kalibrasyon yapılacaktır.
+- **16 Aralık 2026 — 8× v1.2 teslimatı ve `3,3 V` testi (8/8 geçti):** 12 Aralık'ta sipariş edilen 8 adet **v1.2** sensör 1 gün erken teslim alındı ve UNO Q `3,3 V` ile ölçüldü:
+  - `S1`: `2,15 / 0,94 V` · **`S2`**: `2,14 / 0,91 V` · **`S3`**: `2,13 / 0,92 V` · `S4`: `2,14 / 0,87 V` · `S5`: `2,14 / 0,95 V` · `S6`: `2,14 / 0,94 V` · **`S7`**: `2,15 / 0,91 V` · **`S8`**: `2,13 / 0,91 V`.
+  - **Seçilen 4 özdeş sensör:** `A0` (`Yatak A 5 cm`) = **`S2`**, `A1` (`Yatak A 10 cm`) = **`S3`**, `A2` (`Yatak B 5 cm`) = **`S7`**, `A3` (`Yatak B 10 cm`) = **`S8`** (havada ±0,01 V, suda ±0,005 V yayılım; `S1, S4, S5, S6` sağlam yedek). Tüm sensör beslemesi kesin olarak **`3,3 V`** (`max 2,15 V ≤ 3,3 V`).
+- **14–15 Aralık 2026 — Kalıcı elektrik kutusu, buat ve MCU sketch'i:** İki GND fiziksel olarak iki ayrı pertinaks kartına bölündü (**Ada 1:** 3×7 cm çift yüzlü kartta 5 V adaptör, `2× 1000 µF` C1/C2 ve 24 AWG MOSFET çıkışları; **Ada 2:** 10×10 cm tek yüzlü kartta `3,3 V`, `UNO_GND` ve `NEM_VCC` dişi header baraları). Buat içi montaj, 7 kablo grubu ve 6 enerjisiz multimetre kontrolü (galvanik yalıtım dâhil) sorunsuz geçti. Pompa makaron uçları sıcak silikonla mühürlendi; balkon prizinde **Schneider Electric Easy9 `EZ9R05440` (`40 A / 30 mA`)** kaçak akım rölesi doğrulandı; sera naylonu gerildi (alt kenarlarda 5 cm havalandırma aralığı). Tam MCU güvenlik sketch'i (`uno-q-app/sketch/sketch.ino`) derlenip (%12 flash, %16 RAM) STM32U585'e yüklendi (PR #61).
 
 ## 7. Kasa (test yatağı) temini
 
@@ -266,7 +268,7 @@ Bu bölüm, kartta ve tezgâhta yapılan kalıcı ayarların kaydıdır *(parola
 | Ekim | 17.00, 4 sıra, serpilerek | 17.00, 4 sıra, serpilerek |
 | Ekimden sonra su | 170 mL | 170 mL |
 
-- İki kasa özdeştir (iç ölçü ≈ 47 × 36 × 25 cm). Hangisinin Yatak A, hangisinin Yatak B olacağı henüz belirlenmedi.
+- İki kasa özdeştir (iç ölçü ≈ 47 × 36 × 25 cm). **16 Aralık 2026 (Adım 4A):** **Yatak A (Kontrol) = Kasa 1 (Özçiçek)**, **Yatak B (Suİz) = Kasa 2 (Can Ticaret)** olarak kesinleştirilip etiketlendi; her iki kasada güncel toprak derinliği **`15 cm`** ölçüldü (29 Kasım'dan bu yana 1 cm doğal çökme; 10 cm alt sensör için ideal). İki kasanın ortası için koli bandıyla nem geçirmez kaplanmış karton **DHT22** gölgeliği hazırlandı.
 - Tohumlar sayılmadan serpildi; tohum sayısı yaklaşıktır, bu yüzden çimlenme oranı yalnızca yaklaşık verilir. Fideler iki aşamada seyreltilir; son seyreltmede iki kasada eşit sayıda bitki bırakılır (≈ 4 cm arayla), en geç A/B başlamadan (18 Aralık; A/B 21 Aralık'ta başlar).
 - Sistem kurulana kadar iki kasa ölçü kabıyla eşit miktarda elle sulanır: üstteki 1 cm kuruyunca kasa başına ≈ 170 mL (≈ 1 mm). Her sulamanın tarihi, saati ve kasa başına mL'si kaydedilir.
 
@@ -300,9 +302,10 @@ Sorumlular ekip içinde belirlenir; atama GitHub issue'larında yapılır.
 ## 10. Açık noktalar
 
 - [ ] **Kenar yalıtımı (v1.2):** Yeni 8× v1.2 içinden seçilecek 4 sensörün yalnızca kart kenarlarının yalıtılması (üst elektroniğe kesinlikle sürülmez; 17–18 Aralık)
-- [ ] Yeni **v1.2** kapasitif sensörlerin ilk testi: `3,3 V`/`5 V` besleme, çıkış tavanı (`≤ 3,3 V`), havada/suda kararlılık ve E1 kalibrasyonu (17 Aralık; eski 6× v2.0 11–12 Aralık'ta test edilip deney dışı bırakıldı, bkz. §6.2)
+- [x] Yeni **v1.2** kapasitif sensörlerin ilk testi (`3,3 V` besleme, çıkış `0,87–2,15 V ≤ 3,3 V`, 8/8 sağlam; 16 Aralık 2026, bkz. §6.2) — sırada **E1** gravimetrik kalibrasyon (17 Aralık)
 - [x] MOSFET kartının 3,3 V sinyalle tam açılıp açılmadığı, şamandıranın hangi konumda kapandığı, akış sensörünün yön oku (7 Aralık 2026: doğrulandı, bkz. §6.2)
-- [ ] UNO Q USB-C güç gereksiniminin resmi datasheet'ten doğrulanması *(D2/D3 5 V toleransı, YF-S401 10 Aralık'ta doğrudan 3,3 V'a alındığı için artık gerekmiyor; v1.2 analog çıkışının ≤ 3,3 V olduğu 17 Aralık'ta multimetreyle doğrulanacak)*
+- [x] 30 mA kaçak akım koruması doğrulandı (15 Aralık 2026: ev sigorta panosunda Schneider Electric Easy9 `EZ9R05440`, 40 A / 30 mA)
+- [ ] UNO Q USB-C güç gereksiniminin resmi datasheet'ten doğrulanması *(D2/D3 ve A0–A3 pinlerinin tümü 3,3 V'ta doğrulandı)*
 - [x] 4×6 mm hortumun YF-S401 ağızlarına uyumu doğrulandı (10 Aralık 2026; çekvalf ağzı teflon bantla kalınlaştırılarak sızdırmazlık sağlandı)
 - [x] YF-S401'in 3,5 mm girişiyle gerçek pompa debisi ölçüldü (10 Aralık 2026): çekvalfle **0,40–0,41 L/dk** (> 0,30 L/dk alt sınır, bkz. §6.2)
 - [ ] Balkonun yönü ve yağmurdan korunan alanın boyutu
