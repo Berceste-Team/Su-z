@@ -1,6 +1,6 @@
 # Suİz — Yazılım Planı ve Durum Raporu
 
-23 Kasım 2026 · @Aysima · Durum bilgisi 1 Aralık 2026'da güncellendi.
+23 Kasım 2026 · @Aysima · Durum bilgisi 1 Aralık 2026 · Plan revizyonu 15 Aralık 2026
 
 ## 1. Amaç ve kapsam
 
@@ -138,7 +138,7 @@ Bu bölüm donanımcı ile yazılım ekibinin ortak referansıdır. **Sketch ve 
 
 **Tarla gözüyle dikkat edilecekler:**
 
-- **Doz küçüktür:** ≈ 0,17 m²'lik yatakta 1 mm su yaklaşık 170 mL'dir. İnce hortum ve akış sensörü üzerinden debi tahminen dakikada 0,5–1 L olduğundan zamanlayıcının her dozu (≈ 1 mm) yaklaşık 10–20 saniyelik çalışmaya denk gelir; kesin süre debi ölçülünce belli olur. Akış sensörünün bu küçük hacmi doğru sayması deneme döneminde mezürle kontrol edilmelidir.
+- **Zamanlayıcı dozu.** Yaklaşık 0,17 m²'lik yatakta 1 mm su yaklaşık 170 mL'dir. 10 Aralık 2026'da ölçülen **0,40–0,41 L/dk** debide bu doz yaklaşık **25 saniye** sürer ve **322–335 darbeye** karşılık gelir (bkz. §4.7 madde 5).
 - **Kapasitif sensörler sıcaklıktan etkilenir:** balkonda gece-gündüz farkı okumada günlük dalgalanma yaratabilir. Kuruma eğrileri sıcaklıkla birlikte kaydedilir; dalgalanma büyükse sıcaklık düzeltmesi eklenir.
 - **Roka eşikleri başlangıçta tahmindir:** sulama eşiği ve hedef nem `crops/roka.yaml`'da tutulur ve deneme verisiyle (kalibrasyon ve kuruma eğrileri) ayarlanır. Tek ekim olduğu için bu ayar tam veri dönemi başlamadan bitmiş olmalıdır.
 
@@ -196,7 +196,7 @@ Bu bölüm donanımcı ile yazılım ekibinin ortak referansıdır. **Sketch ve 
 3. Kilit yalnızca `suiz_reset_lock` ile açılır. Kullanıcı arızayı (hortum, pompa) giderdikten sonra çağırır; MCU arızanın giderildiğini doğrulayamaz, bu yüzden isteği her zaman uygular. Arıza sürüyorsa sonraki 2 sulamada kilit yeniden devreye girer.
 4. Depo boşken (`tank_ok = 0`) pompa çalıştırılmaz (README §8'deki şamandıra kilidi) ama yatak `LOCKED` durumuna geçmez: istekler `TANK_LOW` ile reddedilir, kova doldurulunca `suiz_reset_lock` gerekmeden yeniden kabul edilir.
 
-**Yatak A'nın zamanlayıcısı Python'dadır:** `policy/timer.py` günde iki kez `suiz_irrigate` gönderir. Böylece iki yatağın sulaması aynı yoldan geçer, aynı güvenlik kurallarına tabi olur ve aynı biçimde kaydedilir. MCU yalnızca istekleri uygular ve denetler.
+**Yatak A'nın zamanlayıcısı (15 Aralık 2026, yazılım).** Python, `policy/timer.py` üzerinden her gün **08:00 ve 18:00'de (Türkiye saati, UTC+3)** yaklaşık **1 mm** için `suiz_irrigate` isteği gönderir. Saatler gün ortası buharlaşmasından kaçınmak için seçildi ve ayarlardan değiştirilebilir. Gündüz iki doz arasında 10 saat vardır. Yatak B'nin yedek dozu da devreye girdiğinde aynı saatleri kullanır (#34, §4.6). İki yatak aynı MCU güvenlik kurallarına tabidir ve istekler aynı biçimde kaydedilir. [Yazılım kararı](https://github.com/Berceste-Team/Su-z/issues/55#issuecomment-7742920067)
 
 ### 4.5 Kodlar
 
@@ -206,7 +206,7 @@ Bu bölüm donanımcı ile yazılım ekibinin ortak referansıdır. **Sketch ve 
 | `TANK_LOW` | ret, aborted, safety | Şamandıra su yok diyor |
 | `BUSY` | ret | Pompalardan biri çalışıyor; aynı anda yalnızca bir pompa çalışır (§4.7 madde 1) |
 | `MIN_INTERVAL` | ret | O yatakta pompa durduğundan bu yana 20 dakika geçmedi |
-| `DAILY_LIMIT` | ret | Bu istekle yatağın son 24 saatteki darbe toplamı tavanı aşar (geçici tavan 9000 darbe, §4.7 madde 2) |
+| `DAILY_LIMIT` | ret | Bu istekle yatağın son 24 saatteki darbe toplamı 3000 darbelik tavanı (≈ 1,5 L) aşar (§4.7 madde 2) |
 | `LOCKED` | ret, safety | Ret: yatak kilitli, `suiz_reset_lock` gerekir. Safety: yatak şimdi kilitlendi (art arda 2 `NO_FLOW`) |
 | `BAD_ARGS` | ret | Argüman eksik ya da hatalı |
 | `NO_FLOW` | aborted, safety | Pompa açıldı ama 3 saniyede akış darbesi yok |
@@ -259,14 +259,15 @@ answer = Bridge.call("suiz_irrigate", 1, req_id, "B", target_pulses, 60)
 1. **İki pompa aynı anda çalışabilir mi? (`BUSY`)** İki pompa ve akış sensörleri aynı 5 V 2 A adaptörden beslenir; aynı anda çalışmaları gerilim düşüşüne ve nem okumalarında bozulmaya yol açabilir.
    **Karar (26 Kasım 2026, donanım):** aynı anda yalnızca bir pompa çalışır; bir pompa çalışırken iki yataktan gelen her istek `BUSY` ile reddedilir. `BUSY` reddi "tekrar deneme yok" kuralının istisnasıdır (§4.4 madde 4).
 2. **`DAILY_LIMIT`: "gün" nedir, tavan kaç darbedir?** MCU'da takvim saati yoktur (zamanı Python atar, §4.1 madde 5), bu yüzden "gece yarısı" bilinemez.
-   **Karar (26 Kasım 2026, donanım):** son 24 saatlik kayan pencere (`millis()` ile), yatak başına sabit tavan. Geçici tavan **9000 darbe**: YF-S401'in tipik ~5880 darbe/L değeriyle ≈ 1,5 L, normal günlük ihtiyacın yaklaşık 4 katı (≈ 0,17 m² yatak, 2,1 mm/gün). Litre başına darbe kalibrasyonla ölçülünce güncellenir. MCU yeniden başlarsa pencere sıfırlanır; kabul edildi.
+   **Karar (26 Kasım 2026, donanım).** MCU, yatak başına son 24 saatlik kayan pencereyi `millis()` ile izler. MCU yeniden başlarsa pencere sıfırlanır.
+   **Kalibrasyon (10 Aralık 2026, donanım).** YF-S401 katsayıları Yatak A için **1971 darbe/L**, Yatak B için **1896 darbe/L** ölçüldü. Bu ölçümlerle yatak başına sabit tavan **3000 darbe** (yaklaşık 1,5 L) olarak güncellendi. [Donanım ölçüm kaydı](https://github.com/Berceste-Team/Su-z/issues/21#issuecomment-7609294466)
 3. **Yedek kural modu (heartbeat kaybı).** README §8 eskiden "MCU sınırlı hacimli yedek kural moduna geçer" diyordu ama modun ayrıntısı tanımlı değildi.
    **Karar (26 Kasım 2026, donanım):** heartbeat kaybında güvenli bekleme: pompa hiç çalışmaz, ilk heartbeat'te normal moda dönülür. Gerekçe: Python birkaç dakikada yeniden başlar; olası bir yedek sulama ise kaydı ve bütçeyi karıştırır. Proje sitesi ve README §5, §8 bu karara göre güncellendi.
 4. **Akış darbelerinin kesmeyle sayılması.** Sözleşme darbelerin kesmeyle sayıldığını varsayar; kesme pinlerinin UNO Q çekirdeğinde çalıştığı ilk güç verme haftasında denenecekti.
    **Karar (26 Kasım 2026, donanım): test sonrası.** Çalışmazsa yedek yöntem, ana döngüde yaklaşık 1 ms'de bir pini yoklayıp kenar saymaktı (§4.1 madde 9).
    **Sonuç (9 Aralık 2026, donanım, #21):** `attachInterrupt` D2/D3'te (`arduino:zephyr 1.1.0`) kümülatif ve kararlı sayıyor; yoklamaya gerek kalmadı. `target_pulses` değişmedi.
-5. **60 sn sınırı ve debi.** Tahmini 0,5–1 L/dk debide 60 saniyelik bir pompa çalışması yaklaşık 0,5–1 L (≈ 3–6 mm) su verir. Gerçek debi donanım testinde ölçülecek. [README §4.3](../README.md#43-prototip-su-bütçesi)
-   **Karar (28 Kasım 2026, donanım, #11):** MCU'daki 60 sn sabit sınırı değişmez. Python büyük bir dozu, ölçülen debiyle yaklaşık 50 saniyeye sığan parçalara böler; parçalar arasında en az 20 dk (`MIN_INTERVAL`) bekler ve parçaları tek karar olarak kaydeder. Parça büyüklüğü debi ölçülünce (en geç 10 Aralık, 8 Aralık 2026 takvim revizyonu) kesinleşir. Gerekçe: ≈ 170 mL'lik zamanlayıcı dozu (≈ 1 mm, ≈ 0,17 m² yatak) 10–20 sn sürer, sınırın altındadır; sorun yalnızca büyük Suİz dozlarında çıkar.
+5. **60 sn sınırı ve debi.** 10 Aralık 2026'da pompa debisi Yatak A'da **0,40 L/dk**, Yatak B'de **0,41 L/dk** ölçüldü. Bu debide 60 saniyelik bir pompa çalışması yaklaşık **0,4 L (2,4 mm)** su verir. [README §4.3](../README.md#43-prototip-su-bütçesi)
+   **Karar (28 Kasım 2026, donanım, #11).** MCU her pompa çalışmasını en çok 60 saniyeyle sınırlar. Python, ölçülen debiye göre büyük dozları yaklaşık **50 saniyeye (335 mL, 2,0 mm)** sığan parçalara böler. Aynı yatakta parçalar arasında en az 20 dakika (`MIN_INTERVAL`) bekler ve parçaları tek karar olarak kaydeder. Yaklaşık 170 mL'lik zamanlayıcı dozu yaklaşık 25 saniye sürer ve bu sınıra sığar.
 
 ## 5. Şu ana kadar yapılanlar
 
@@ -386,17 +387,19 @@ flowchart LR
     F4 --> F5["Faz 5<br/>Analiz ve yayın"]
 ```
 
-Faz 0–2 tarihten çok **sırayla** bağlıdır: bir faz bitmeden sonrakinin verisi güvenilir olmaz. **Faz 3, 7–16 Aralık arasında Faz 2 ile paralel yürür; öncelik Faz 2'dedir** (28 Kasım 2026 kararı, #17). Gerekçe: tek ekimde fazlar sırayla yürürse takvime sığmıyor (15 Aralık kural tabanlı sulama, 8 Aralık 2026 revizyonuyla 14'ten kaydırıldı; 16 Aralık kod dondurma). Güncel görevler GitHub Issues üzerinden takip edilir (bkz. §11).
+Faz 0–2 bağımlılık sırasını izler. Tek ekimde takvime sığmak için **Faz 3, 7–20 Aralık arasında Faz 2 ile paralel yürür** ve öncelik Faz 2'dedir (28 Kasım 2026 kararı, #17). Güncel görevler GitHub Issues üzerinden takip edilir (bkz. §11).
+
+**14 Aralık 2026 takvim revizyonu.** Yeni v1.2 nem sensörlerinin teslimatı 17 Aralık'ta bekleniyor. 14–16 Aralık kalıcı tesisat, sızdırmazlık testi ve MCU güvenlik yazılımına ayrıldı. Gerçek veri kaydı ve sulama doğrulaması sensör testlerinden sonra yapılacak. [PR #52](https://github.com/Berceste-Team/Su-z/pull/52)
 
 - **Faz 0 — Sözleşme, altyapı, PoC:** bu rapor ve sözleşme v1 onaylanır, test hattı ve Tailscale kurulur, Bridge PoC çalışır.
-- **Faz 1 — Gerçek veri hattı:** gerçek ölçümler SQLite'a girmeye başlar; kalibrasyon ve CSV dışa aktarımı hazırdır. Bu andan itibaren kaydedilen her ölçüm deneme verisidir.
-- **Faz 2 — Kural tabanlı sulama (MVP):** zamanlayıcı (Yatak A) ve eşik kuralı (Yatak B) gerçek pompayı sürer; komutlar, heartbeat, karar kaydı, bütçe ve kalite kontrolleri çalışır (Yatak B'nin sensör arızası kuralı bunlara dayanır: tek sensör şüpheliyse karar diğerine göre verilir, ikisi birden şüpheliyse sulama yapılmaz; §4.6). E3 test planı yazılır ve güvenlik testleri (E3) bu fazda yapılır.
+- **Faz 1 — Gerçek veri hattı.** 17 Aralık'ta yeni v1.2 sensörler test edilir ve nem kalibrasyonu (E1) yapılır. **18 Aralık'ta (M1)** dört özdeş sensör toprağa yerleştirilir ve gerçek ölçümler SQLite'a kaydedilmeye başlanır. Kalibrasyon ve CSV dışa aktarımı bu fazın çıktılarıdır. Bu aşamada kaydedilen ölçümler deneme verisidir.
+- **Faz 2 — Kural tabanlı sulama (MVP):** zamanlayıcı (Yatak A) ve eşik kuralı (Yatak B) gerçek pompayı sürer; komutlar, heartbeat, karar kaydı, bütçe ve kalite kontrolleri çalışır (Yatak B'nin sensör arızası kuralı bunlara dayanır: tek sensör şüpheliyse karar diğerine göre verilir, ikisi birden şüpheliyse sulama yapılmaz; §4.6). E3 test planı yazılır. **18 Aralık'ta (M2)** iki yatakta kural tabanlı sulama uçtan uca doğrulanır ve E3 güvenlik testleri yapılır.
 - **Faz 3 — Model ve pano (Faz 2 ile paralel):** nem tahmini (önce gölge modda: karar üretir ama pompayı sürmez), pano, senaryo motoru ve E4 test planı. Roka eşikleri deneme verisiyle ayarlanır.
-- **Kod dondurma:** sistemin deneme verisinde doğru çalıştığı görülünce kod etiketlenir; sonrasında yalnızca güvenlik düzeltmesi yapılır.
-- **Faz 4 — Tam veri toplama (A/B):** aynı bitkiler üzerinde Yatak A zamanlayıcıyla, Yatak B Suİz ile sulanır. Yayımlanacak sonuçlar yalnızca bu dönemin verisinden çıkar.
-- **Faz 5 — Analiz ve yayın:** hasat ölçümleri, su kullanımı karşılaştırması, grafikler, GitHub ve Project Hub yayını.
+- **Kod ve donanım dondurma (M4).** 24 saatlik kararlılık testinden sonra **20 Aralık'ta** kod etiketlenir ve donanım sabitlenir. Sonrasında yalnızca güvenlik düzeltmeleri yapılır.
+- **Faz 4 — A/B tam veri (E5).** **21 Aralık – 5 Ocak (16 gün)** boyunca aynı bitkiler Yatak A'da zamanlayıcıyla, Yatak B'de Suİz ile sulanır. Yayımlanacak sonuçlar yalnızca bu dönemin verisinden çıkar.
+- **Faz 5 — Analiz ve yayın.** Hasat 6 Ocak'ta yapılır. Hasat ölçümleri ve su kullanımı karşılaştırması 7–10 Ocak'ta analiz edilip yayımlanır. Yayın dönemi 15 Ocak'ta biter.
 
-**Risk:** deneme dönemi uzarsa tam veri dönemi kısalır. Bu yüzden Faz 1–2 önceliklidir; Faz 3 gerekirse kapsam kesme sırasına göre kısaltılır. **Kapsam kesme sırası** (README §11; 28 Kasım 2026 kararı, #17): Yatak C → yük hücresi → Isolation Forest karşılaştırması → E6 (senaryo motoru en son kesilir). Kapalı döngü (MVP), güvenlik katmanı ve E5 asla kesilmez. README, site ve donanım planındaki takvim 23 Kasım 2026'da bu plana göre güncellendi (ekim en geç 30 Kasım, dondurma 16 Aralık, tam veri 17 Aralık – 5 Ocak).
+**Risk:** deneme dönemi uzarsa tam veri dönemi kısalır. Bu yüzden Faz 1–2 önceliklidir; Faz 3 gerekirse kapsam kesme sırasına göre kısaltılır. **Kapsam kesme sırası** (README §11; 28 Kasım 2026 kararı, #17): Yatak C → yük hücresi → Isolation Forest karşılaştırması → E6 (senaryo motoru en son kesilir). Kapalı döngü (MVP), güvenlik katmanı ve E5 asla kesilmez. Güncel takvim proje sitesinde ve README §11'de yer alır.
 
 ## 9. Çalışma kuralları ve bitti tanımı
 
@@ -437,7 +440,7 @@ Sketch §4'teki adlarla ve alan sıralarıyla yazılır. Aşağıdaki maddeler d
 
 - [ ] Sensörlerin kart kenarları oje ile korunmuş olmalı ve sensörler iki yatakta aynı derinliklerde (5 ve 10 cm) durmalı.
 - [ ] ADC çözünürlüğü (ör. 0–4095) ve kalibrasyonda çıkan kuru/doygun ADC değerleri yazılım tarafına iletilir; `config/calibration.yaml`'a girer.
-- [ ] YF-S401'in litre başına darbe sayısı mezürle ölçülür; 170 mL gibi küçük dozlarda da doğru saydığı kontrol edilir.
+- [ ] YF-S401'in litre başına darbe sayısı 10 Aralık'ta mezürle ölçüldü (§4.7 madde 2). Akış doğruluğu E3'te küçük dozlarla tekrar kontrol edilir.
 - [ ] Tek ekim olduğu için sensör yeri, derinliği ve kablolama tam veri dönemi boyunca değiştirilmez; zorunlu değişiklik tarihiyle not edilir.
 
 ## 11. Görev takibi
