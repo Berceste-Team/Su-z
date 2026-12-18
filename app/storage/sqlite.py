@@ -1,7 +1,7 @@
 """Local SQLite implementation of measurement storage."""
 
 from contextlib import closing
-from datetime import datetime
+from datetime import datetime, timezone
 import json
 from pathlib import Path
 import sqlite3
@@ -71,11 +71,16 @@ class SQLiteMeasurementStore:
             return False
 
     def read(
-        self, *, bed_id: str | None = None, is_synthetic: bool | None = False
+        self, *,
+        bed_id: str | None = None,
+        is_synthetic: bool | None = False,
+        start: datetime | None = None,
+        end: datetime | None = None,
     ) -> list[Measurement]:
         """Read real measurements by default, ordered by UTC timestamp.
 
         Pass is_synthetic=True for synthetic measurements or None for both kinds.
+        Time bounds are inclusive at start and exclusive at end.
         """
         if is_synthetic is not None and type(is_synthetic) is not bool:
             raise ValueError("is_synthetic must be a boolean or None")
@@ -92,6 +97,16 @@ class SQLiteMeasurementStore:
         if is_synthetic is not None:
             predicates.append("is_synthetic = ?")
             parameters.append(int(is_synthetic))
+        for name, bound, operator in (("start", start, ">="), ("end", end, "<")):
+            if bound is None:
+                continue
+            if not isinstance(bound, datetime) or bound.utcoffset() is None:
+                raise ValueError(f"{name} must be a timezone-aware datetime")
+            predicates.append(f"timestamp_utc {operator} ?")
+            parameters.append(bound.astimezone(timezone.utc).isoformat(timespec="microseconds"))
+        if (start is not None and end is not None
+                and start.astimezone(timezone.utc) >= end.astimezone(timezone.utc)):
+            raise ValueError("end must be after start")
         if predicates:
             query += " WHERE " + " AND ".join(predicates)
         query += " ORDER BY timestamp_utc, bed_id, source, is_synthetic"
