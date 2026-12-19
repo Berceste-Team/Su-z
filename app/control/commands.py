@@ -23,6 +23,7 @@ from app.storage.commands import SQLiteCommandLog
 
 IRRIGATE = "irrigate"
 RESET_LOCK = "reset_lock"
+NOT_SENT = "not sent"  # error prefix of a logged command that never reached the Bridge
 _ANSWERS = {
     IRRIGATE: IRRIGATE_REJECT_CODES | {"OK"},
     RESET_LOCK: RESET_LOCK_ANSWERS,
@@ -132,7 +133,7 @@ class CommandSender:
                 before_send(req_id)
             except Exception as failure:
                 self._log.record_result(
-                    req_id, answer=None, error=f"not sent: {type(failure).__name__}: {failure}")
+                    req_id, answer=None, error=f"{NOT_SENT}: {type(failure).__name__}: {failure}")
                 raise
         return self._send(
             req_id, IRRIGATE,

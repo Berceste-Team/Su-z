@@ -361,3 +361,147 @@ def test_backup_timer_must_be_bed_b_backup_dose(tmp_path):
             BedBRule(config=config(), hydraulics=HYDRAULICS_B, store=setup.store,
                      events=setup.events, commands=setup.commands, decisions=setup.decisions,
                      sender=sender, backup=backup, is_synthetic=False)
+
+
+
+# --- Hilal's review of #69 ---------------------------------------------------
+
+# 1. Without E1 there is no automatic water at all, the backup dose included.
+
+def test_without_e1_no_backup_dose_either(tmp_path):
+    setup = Setup(tmp_path / "suiz.sqlite", config(threshold_pct=None, calibration=None))
+    setup.readings(AT_0805, DRY, DRY, st5=1, st10=1, span=timedelta(hours=25),
+                   step=timedelta(minutes=10))
+    setup.tick(AT_0805)
+    assert setup.bridge.calls == []
+    decision = setup.last().decision
+    assert (decision.policy, decision.action) == ("rules", "wait")
+    assert "E1" in decision.reason
+
+
+# 2. A probe counts by its latest pump-off reading; only its healthy samples are averaged.
+
+def test_both_probes_failing_now_is_standby_despite_healthy_samples_before(setup):
+    setup.readings(NOW - timedelta(minutes=1), DRY, DRY, span=timedelta(minutes=8))
+    setup.reading(NOW, DRY, DRY, st5=1, st10=1)
+    setup.tick()
+    assert setup.bridge.calls == []
+    assert setup.last().decision.state == "guvenli_bekleme"
+
+
+def test_a_probe_that_just_failed_is_left_out_of_the_mean(setup):
+    setup.readings(NOW - timedelta(minutes=1), WET, DRY, span=timedelta(minutes=8))
+    setup.reading(NOW, WET, DRY, st5=1)  # 5 cm fails now; with it the mean would be 46.7 %
+    setup.tick()
+    assert len(setup.bridge.calls) == 1
+    decision = setup.last().decision
+    assert decision.inputs["probes"] == "soil_10cm"
+    assert decision.inputs["soil_5cm_pct"] is None
+
+
+def test_a_recovered_probe_counts_with_its_healthy_samples_only(setup):
+    setup.readings(NOW - timedelta(minutes=5), WET, DRY, st5=1, span=timedelta(minutes=4))
+    setup.readings(NOW, DRY, DRY, span=timedelta(minutes=4))
+    setup.tick()
+    assert len(setup.bridge.calls) == 1
+    decision = setup.last().decision
+    assert decision.inputs["probes"] == "soil_5cm,soil_10cm"
+    assert decision.inputs["soil_5cm_pct"] == pytest.approx(20.0)
+
+
+def test_a_pump_on_reading_does_not_hide_the_latest_health(setup):
+    setup.readings(NOW - timedelta(minutes=1), DRY, DRY, span=timedelta(minutes=8))
+    setup.reading(NOW, WET, WET, st5=1, st10=1, pump_on=1)  # skipped: pump on
+    setup.tick()
+    assert len(setup.bridge.calls) == 1
+
+
+# 3. Water asked but without a result is reserved in the budget until its result arrives.
+
+def given_results(setup, *mm_and_hours):
+    for req_id, (mm, hours) in enumerate(mm_and_hours, start=101):
+        setup.events.save_result(
+            IrrigationResult(1, req_id, "B", "done", "OK", 50_000, round(mm * 0.17 * 1896)),
+            received_at=NOW - timedelta(hours=hours), is_synthetic=False,
+        )
+
+
+def given_command(setup, *, answer="OK", error=None, hours=2, pulses=DOSE_PULSES):
+    req_id = setup.commands.reserve(kind="irrigate", bed="B", target_pulses=pulses, max_run_s=60,
+                                    sent_at=NOW - timedelta(hours=hours), is_synthetic=False)
+    setup.commands.record_result(req_id, answer=answer, error=error)
+    return req_id
+
+
+def test_an_accepted_request_without_a_result_is_reserved_in_the_window(setup):
+    given_results(setup, (3.0, 10), (3.0, 30))  # 6 mm given
+    given_command(setup)  # 2 mm accepted 2 h ago, no result yet
+    setup.readings(NOW, DRY, DRY)
+    setup.tick()
+    assert setup.bridge.calls == []  # 6 + 2 reserved + 2 > 9.56 mm
+    decision = setup.last().decision
+    assert decision.inputs["window_mm"] == pytest.approx(8.0, abs=0.01)
+    assert "72-hour window" in decision.reason
+
+
+def test_an_unconfirmed_request_is_reserved_too(setup):
+    given_results(setup, (3.0, 10), (3.0, 30))
+    given_command(setup, answer=None, error="bridge call failed: TimeoutError: no answer")
+    setup.readings(NOW, DRY, DRY)
+    setup.tick()
+    assert setup.bridge.calls == []
+
+
+def test_a_late_result_replaces_the_reservation_and_is_counted_once(setup):
+    given_results(setup, (3.0, 10), (3.0, 30))
+    req_id = given_command(setup)
+    setup.events.save_result(  # the late result: the pump ran but no water flowed
+        IrrigationResult(1, req_id, "B", "aborted", "NO_FLOW", 3_000, 0),
+        received_at=NOW - timedelta(hours=1), is_synthetic=False,
+    )
+    setup.readings(NOW, DRY, DRY)
+    setup.tick()
+    assert len(setup.bridge.calls) == 1  # 6 + 0 + 2 ≤ 9.56 mm
+    assert setup.last().decision.inputs["window_mm"] == pytest.approx(6.0, abs=0.01)
+
+
+@pytest.mark.parametrize("answer, error", [
+    ("TANK_LOW", None),
+    ("BUSY", None),
+    (None, "not sent: OperationalError: database is locked"),
+])
+def test_requests_that_did_not_water_are_not_reserved(setup, answer, error):
+    given_results(setup, (3.0, 10), (3.0, 30))
+    given_command(setup, answer=answer, error=error, hours=0.5)
+    setup.readings(NOW, DRY, DRY)
+    setup.tick()
+    assert len(setup.bridge.calls) == 1  # no settle wait and nothing reserved
+    assert setup.last().decision.inputs["window_mm"] == pytest.approx(6.0, abs=0.01)
+
+
+def test_reserved_water_counts_against_the_total_budget(setup):
+    later = datetime(2026, 12, 30, 13, 0, tzinfo=TURKEY)
+    setup.events.save_result(
+        IrrigationResult(1, 101, "B", "done", "OK", 50_000, round(31.0 * 0.17 * 1896)),
+        received_at=datetime(2026, 12, 25, 13, 0, tzinfo=TURKEY), is_synthetic=False,
+    )
+    setup.commands.reserve(kind="irrigate", bed="B", target_pulses=DOSE_PULSES, max_run_s=60,
+                           sent_at=datetime(2026, 12, 25, 18, 0, tzinfo=TURKEY),
+                           is_synthetic=False)  # answer never stored
+    setup.readings(later, DRY, DRY)
+    setup.tick(later)
+    assert setup.bridge.calls == []  # 31 + 2 reserved leaves 1 mm < 2 mm
+    assert setup.last().decision.state == "kritik_su"
+
+
+def test_a_result_received_after_now_does_not_cancel_the_reservation_yet(setup):
+    given_results(setup, (3.0, 10), (3.0, 30))
+    req_id = given_command(setup)
+    setup.events.save_result(
+        IrrigationResult(1, req_id, "B", "aborted", "NO_FLOW", 3_000, 0),
+        received_at=NOW + timedelta(minutes=5), is_synthetic=False,
+    )
+    setup.readings(NOW, DRY, DRY)
+    setup.tick()
+    assert setup.bridge.calls == []
+    assert setup.last().decision.inputs["window_mm"] == pytest.approx(8.0, abs=0.01)

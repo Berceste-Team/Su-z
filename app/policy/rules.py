@@ -1,20 +1,25 @@
 """Bed B's rule-based policy, the MVP before the forecast model (README §7.5, #34).
 
 Every decision period:
-1. Sensor health (README §7.4, #14): a probe counts only if it has healthy
-   readings in the last window (quality checks: no fault flag, pump off).
+0. Without E1 (threshold and dry/wet calibration) bed B gets no automatic
+   water at all, the backup dose included (Hilal's review of #69).
+1. Sensor health (README §7.4, #14): a probe counts only if its latest
+   pump-off reading in the window is healthy (quality checks); then only its
+   healthy samples are averaged.
    - One probe suspect: decide with the healthy one.
    - Both suspect: Güvenli Bekleme, no irrigation. If no healthy reading came
      for backup_after (24 h), the backup dose is given at bed A's timer slots
      (Süleyman, 7 Dec 2026, #34): not checked against the budget, but its
      water counts as used.
 2. Moisture: the mean relative moisture of the healthy probes, from their
-   measured dry/wet calibration (E1). Without a calibrated threshold the rule
-   never waters.
+   measured dry/wet calibration (E1).
 3. At or below the threshold, one dose part is asked if
-   - no request for this bed was accepted within settle (let the soil respond,
-     README §5.2), and
+   - no request for this bed that may have watered is within settle (let the
+     soil respond, README §5.2), and
    - the dose fits the budget and the 72-hour window (README §7.5 condition 3).
+     Water is counted from the MCU results; a request that may have watered
+     but has no result yet is counted at its full target until the result
+     arrives (Hilal's review of #69).
 Python only asks; the MCU safety rules decide (§4.4). BUSY keeps the decision
 open for the next tick; any other answer is recorded and not resent.
 """
@@ -25,13 +30,19 @@ from datetime import datetime, timedelta
 from math import isfinite
 from types import MappingProxyType
 
-from app.control.commands import CommandOutcome, CommandSender, IrrigationRequest
+from app.control.commands import (
+    IRRIGATE,
+    NOT_SENT,
+    CommandOutcome,
+    CommandSender,
+    IrrigationRequest,
+)
 from app.ingest.calibration import ProbeCalibration
 from app.ingest.contract import IRRIGATE_REJECT_CODES
 from app.policy.budget import BedHydraulics, Delivery, WaterBudget
 from app.policy.timer import DEFAULT_PART_S, BedTimer, max_run_s_for
 from app.quality.checks import check_soil
-from app.storage.commands import SQLiteCommandLog
+from app.storage.commands import CommandRecord, SQLiteCommandLog
 from app.storage.decisions import Decision, SQLiteDecisionLog
 from app.storage.events import SQLiteEventLog
 from app.storage.measurement import Measurement
@@ -115,17 +126,22 @@ class BedBRule:
     def tick(self, now: datetime) -> CommandOutcome | None:
         if not isinstance(now, datetime) or now.utcoffset() is None:
             raise ValueError("now must be a timezone-aware datetime")
-        recent = self._readings(now - self._config.window, now)
-        healthy = {probe: [m.sensors[f"{probe}_adc"] for m in recent if self._ok(m, probe)]
-                   for probe in PROBES}
+        if self._config.threshold_pct is None:
+            return self._wait(now, "normal", {}, (
+                "no moisture threshold yet (E1 calibration pending); "
+                "bed B gets no automatic water, backup dose included"))
+        pump_off = [m for m in self._readings(now - self._config.window, now)
+                    if check_soil(m) is not None]
+        healthy = {
+            probe: ([m.sensors[f"{probe}_adc"] for m in pump_off if self._ok(m, probe)]
+                    if pump_off and self._ok(pump_off[-1], probe) else [])
+            for probe in PROBES
+        }
         used = [probe for probe in PROBES if healthy[probe]]
         suspect = [probe for probe in PROBES if not healthy[probe]]
 
         if not used:
             return self._standby(now)
-        if self._config.threshold_pct is None:
-            return self._wait(now, "normal", {}, (
-                "no moisture threshold yet (E1 calibration pending); bed B is not watered"))
 
         percents = {probe: None for probe in PROBES}
         for probe in used:
@@ -209,30 +225,44 @@ class BedBRule:
     # --- water history -------------------------------------------------------
 
     def _deliveries(self, now: datetime) -> list[Delivery]:
-        """Water bed B really received, from the MCU results (pulses → mm)."""
-        deliveries = []
-        for stored in self._events.read_results(is_synthetic=self._is_synthetic):
-            if stored.result.bed != BED or stored.received_at > now:
-                continue
-            # The budget counts backup water like any other (#34, 7 Dec 2026), so the
-            # backup flag does not change a decision; reports read it from the decision log.
-            deliveries.append(Delivery(
-                at=stored.received_at,
-                bed=BED,
-                mm=self._hydraulics.pulses_to_mm(stored.result.pulses),
-                backup=False,
-                is_synthetic=self._is_synthetic,
-            ))
+        """Water bed B received (results), plus requests still waiting for a result.
+
+        A request that may have watered but has no result yet (late, lost, or not
+        stored) is counted at its full target, so the window cannot be overrun;
+        its result, once stored, replaces it with the measured pulses.
+        """
+        results = {
+            stored.result.req_id: stored
+            for stored in self._events.read_results(is_synthetic=self._is_synthetic)
+            if stored.result.bed == BED and stored.received_at <= now
+        }
+        # The budget counts backup water like any other (#34, 7 Dec 2026), so the
+        # backup flag does not change a decision; reports read it from the decision log.
+        deliveries = [
+            self._delivery(stored.received_at, stored.result.pulses) for stored in results.values()
+        ]
+        deliveries += [
+            self._delivery(record.sent_at, record.target_pulses)
+            for record in self._may_have_watered(now) if record.req_id not in results
+        ]
         return deliveries
 
-    def _last_accepted(self, now: datetime) -> datetime | None:
-        """Latest irrigate request for bed B that may have watered (not rejected)."""
-        times = [
-            record.sent_at for record in self._commands.read(is_synthetic=self._is_synthetic)
-            if record.bed == BED and record.kind == "irrigate" and record.sent_at <= now
+    def _delivery(self, at: datetime, pulses: int) -> Delivery:
+        return Delivery(at=at, bed=BED, mm=self._hydraulics.pulses_to_mm(pulses),
+                        backup=False, is_synthetic=self._is_synthetic)
+
+    def _may_have_watered(self, now: datetime) -> list[CommandRecord]:
+        """Bed B irrigate requests sent by now that were not rejected or left unsent."""
+        return [
+            record for record in self._commands.read(is_synthetic=self._is_synthetic)
+            if record.bed == BED and record.kind == IRRIGATE and record.sent_at <= now
             and record.answer not in IRRIGATE_REJECT_CODES
+            and not (record.error or "").startswith(NOT_SENT)
         ]
-        return max(times, default=None)
+
+    def _last_accepted(self, now: datetime) -> datetime | None:
+        """Latest bed B request that may have watered."""
+        return max((record.sent_at for record in self._may_have_watered(now)), default=None)
 
     # --- decision log --------------------------------------------------------
 
