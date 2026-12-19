@@ -5,19 +5,22 @@ budget (README §4.3–4.4). Decision (15 Dec 2026, software): at 08:00 and
 18:00 Turkey time, away from the midday heat. Bed B's backup dose reuses the
 same schedule while both of its moisture sensors are suspect (#14, #34).
 
-Each slot is handled once and recorded in the decision log, so a restart
-does not water twice. Python only asks; the MCU safety rules decide (§4.4):
-- BUSY: the slot stays open and is asked again on the next tick (rule 4).
-- any other rejection or a Bridge failure: the slot is closed, the reason is
-  recorded, and the request is not resent (rule 4).
+Each slot gets one decision in the decision log, recorded and linked to its
+command before the request goes to the MCU. So a restart never sends a slot
+twice, even when an answer could not be stored (Hilal's review of #60).
+Python only asks; the MCU safety rules decide (§4.4):
+- BUSY: the slot stays open and is asked again on the next tick, also after
+  a restart; the retry links to the same decision (rule 4).
+- OK, any other rejection, a Bridge failure or an answer that was not stored:
+  the slot is closed and the request is not resent (rule 4). The answer is in
+  the command log.
 - Python not running at the slot time: the dose is still given within the
   grace period; later, the slot is recorded as missed and not watered.
-If Python dies right after the MCU accepted but before the decision is
-recorded, a resend is rejected by the MCU's 20-minute rule.
 """
 
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta, timezone, tzinfo
+from functools import partial
 from math import ceil
 
 from app.control.commands import CommandOutcome, CommandSender, IrrigationRequest
@@ -124,37 +127,52 @@ class BedTimer:
         if not isinstance(now, datetime) or now.utcoffset() is None:
             raise ValueError("now must be a timezone-aware datetime")
         slot = self._schedule.latest_slot(now)
-        if slot is None or self._closed(slot):
+        if slot is None:
+            return None
+        closed, decision_id = self._slot_state(slot)
+        if closed:
             return None
         if now - slot > self._schedule.grace:
+            cause = ("the MCU answered BUSY every time" if decision_id is not None
+                     else "Python was not running")
             self._record(now, slot, action="wait", reason=(
-                f"missed slot {slot:%H:%M}: Python was not running within "
-                f"{self._schedule.grace} of it; not watered"
+                f"missed slot {slot:%H:%M}: {cause} within {self._schedule.grace} of it; "
+                "not watered"
             ))
             return None
 
-        outcome = self._sender.irrigate(
-            IrrigationRequest(bed=self._bed, target_pulses=self._pulses, max_run_s=self._max_run_s)
+        if decision_id is None:
+            decision_id = self._record(now, slot, action="irrigate", reason=(
+                f"{self._policy} dose for slot {slot:%H:%M} (≈ {self._schedule.dose_mm} mm) "
+                "asked from the MCU; its answer is in the command log"
+            ))
+        return self._sender.irrigate(
+            IrrigationRequest(bed=self._bed, target_pulses=self._pulses, max_run_s=self._max_run_s),
+            before_send=partial(self._decisions.attach_command, decision_id),
         )
-        if outcome.retry_allowed:
-            return outcome  # BUSY: the slot stays open for the next tick
-        label = f"{self._policy} dose for slot {slot:%H:%M} (≈ {self._schedule.dose_mm} mm)"
-        if outcome.accepted:
-            reason = f"{label} accepted by the MCU"
-        elif outcome.answer is not None:
-            reason = f"{label} rejected by the MCU: {outcome.answer}"
-        else:
-            reason = f"{label} not confirmed: {outcome.error}"
-        decision_id = self._record(now, slot, action="irrigate", reason=reason)
-        self._decisions.attach_command(decision_id, outcome.req_id)
-        return outcome
 
-    def _closed(self, slot: datetime) -> bool:
+    def _slot_state(self, slot: datetime) -> tuple[bool, int | None]:
+        """Whether the slot is closed, and its irrigate decision if one exists.
+
+        Closed: a missed-slot record, or a linked command whose answer is not
+        BUSY (OK, a rejection, a Bridge failure, or no stored answer at all).
+        """
         key = slot.isoformat()
-        return any(
-            stored.decision.policy == self._policy and stored.decision.inputs.get("slot") == key
-            for stored in self._decisions.read(bed=self._bed, is_synthetic=self._is_synthetic)
-        )
+        stored = [
+            item for item in self._decisions.read(bed=self._bed, is_synthetic=self._is_synthetic)
+            if item.decision.policy == self._policy and item.decision.inputs.get("slot") == key
+        ]
+        if any(item.decision.action == "wait" for item in stored):
+            return True, None
+        if not stored:
+            return False, None
+        decision = stored[0]
+        answers = {
+            record.req_id: record.answer
+            for record in self._sender.log.read(is_synthetic=self._is_synthetic)
+        }
+        closed = any(answers.get(req_id) != "BUSY" for req_id in decision.req_ids)
+        return closed, decision.decision_id
 
     def _record(self, now: datetime, slot: datetime, *, action: str, reason: str) -> int:
         irrigate = action == "irrigate"

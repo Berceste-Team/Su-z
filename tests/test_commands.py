@@ -267,3 +267,31 @@ def test_req_id_never_exceeds_int32(tmp_path):
     with pytest.raises(ValueError, match="req_id"):
         sender(log, bridge).irrigate(IrrigationRequest("A", 500, 30))
     assert bridge.calls == []
+
+
+def test_before_send_gets_the_req_id_before_the_bridge_is_called(log):
+    bridge = FakeBridge("OK")
+    seen = []
+
+    def before_send(req_id):
+        seen.append((req_id, len(bridge.calls)))
+
+    outcome = sender(log, bridge).irrigate(
+        IrrigationRequest(bed="A", target_pulses=335, max_run_s=39), before_send=before_send)
+    assert seen == [(outcome.req_id, 0)]
+    assert len(bridge.calls) == 1
+
+
+def test_a_failing_before_send_stops_the_request_and_is_recorded(log):
+    bridge = FakeBridge("OK")
+
+    def before_send(req_id):
+        raise sqlite3.OperationalError("database is locked")
+
+    with pytest.raises(sqlite3.OperationalError):
+        sender(log, bridge).irrigate(
+            IrrigationRequest(bed="A", target_pulses=335, max_run_s=39), before_send=before_send)
+    assert bridge.calls == []
+    record, = log.read(is_synthetic=True)
+    assert record.answer is None
+    assert record.error == "not sent: OperationalError: database is locked"
