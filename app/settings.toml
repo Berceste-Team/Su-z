@@ -39,12 +39,28 @@ budget_mm = 34.0
 budget_start = 2026-12-21T00:00:00+03:00
 budget_end = 2027-01-06T00:00:00+03:00
 
-# Not set until E1 (gravimetric calibration) is measured; until then the rule never
-# waters bed B. Add threshold_pct and both probes' measured dry/wet ADC together:
-# threshold_pct = ...
-# [bed_b.calibration.soil_5cm]
-# dry_adc = ...
-# wet_adc = ...
-# [bed_b.calibration.soil_10cm]
-# dry_adc = ...
-# wet_adc = ...
+# E1 (measurements supplied by Süleyman): 12-bit ADC, 3.3 V, median of 9 samples.
+# Relative moisture scale: measured dry = 0%, saturated = 100%.
+# Initial bed B threshold; review the first 24 hours of real data before freeze.
+threshold_pct = 40.0
+
+# S7 (A2)
+[bed_b.calibration.soil_5cm]
+dry_adc = 2750
+wet_adc = 1850
+
+# S8 (A3)
+[bed_b.calibration.soil_10cm]
+dry_adc = 2750
+wet_adc = 1850
+
+# Bed A endpoints for measurement recording; its timer remains unchanged.
+# S2 (A0)
+[bed_a_calibration.soil_5cm]
+dry_adc = 2760
+wet_adc = 1860
+
+# S3 (A1)
+[bed_a_calibration.soil_10cm]
+dry_adc = 2750
+wet_adc = 1830

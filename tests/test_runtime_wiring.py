@@ -32,13 +32,14 @@ TIMEOUT_S = 10
 class FakeBridge:
     """A fake MCU side: answers calls and, once registered, streams telemetry."""
 
-    def __init__(self, answer="OK", streams=("A", "B", "ENV")):
+    def __init__(self, answer="OK", streams=("A", "B", "ENV"), bed_b_adc=None):
         self.registration_failures = {}
         self.handlers = {}
         self.calls = []
         self.answer = answer
         self.called = Event()
         self.streams = streams
+        self.bed_b_adc = bed_b_adc
         self.heartbeats = []
 
     def provide(self, name, handler):
@@ -63,8 +64,11 @@ class FakeBridge:
             try:
                 for bed in ("A", "B"):
                     if bed in self.streams:
+                        adc5, adc10 = (2000, 2100)
+                        if bed == "B" and self.bed_b_adc is not None:
+                            adc5 = adc10 = self.bed_b_adc
                         self.handlers[SUIZ_READING](
-                            *Reading(1, bed, seq, seq * 1000, 2000, 2100, 0, 0, 0, 1, 0))
+                            *Reading(1, bed, seq, seq * 1000, adc5, adc10, 0, 0, 0, 1, 0))
                 if "ENV" in self.streams:
                     self.handlers[SUIZ_AMBIENT](1, seq, seq * 1000, 21.0, 55.0, 0)
             except KeyError:  # handlers removed while stopping
@@ -237,7 +241,9 @@ def test_no_request_outside_a_slot(database):
 
 def test_bed_b_is_not_watered_before_e1_values_are_set(database):
     bridge = FakeBridge()
-    stop, thread = run_in_background(database, bridge, AT_0805_TRT)
+    settings = load_settings(DEFAULT_SETTINGS)
+    settings = replace(settings, bed_b=replace(settings.bed_b, threshold_pct=None, calibration=None))
+    stop, thread = run_in_background(database, bridge, AT_0805_TRT, settings)
     try:
         assert bridge.called.wait(TIMEOUT_S)
     finally:
@@ -260,40 +266,40 @@ def test_failed_event_handler_registration_is_retried_cleanly(database, monkeypa
     assert bridge.calls == [(SUIZ_IRRIGATE, 1, 1, "A", 335, 39)]
 
 
-E1 = """threshold_pct = 40.0
-
-[bed_b.calibration.soil_5cm]
-dry_adc = 2600
-wet_adc = 1100
-
-[bed_b.calibration.soil_10cm]
-dry_adc = 2600
-wet_adc = 1100
-"""
-
-
-def test_dry_bed_b_is_watered_by_its_rule(database, tmp_path):
-    custom = tmp_path / "settings.toml"
-    custom.write_text(DEFAULT_SETTINGS.read_text(encoding="utf-8") + E1, encoding="utf-8")
+@pytest.mark.parametrize("adc, irrigates", [(2500, True), (2390, True), (2389, False)])
+def test_bed_b_rule_uses_measured_e1_threshold(database, adc, irrigates):
     database.parent.mkdir(parents=True)
     store = SQLiteMeasurementStore(database)
     store.initialize()
     for minute in range(10):
-        sample = Reading(1, "B", minute, minute * 60_000, 2300, 2300, 0, 0, 0, 1, 0)
+        sample = Reading(1, "B", minute, minute * 60_000, adc, adc, 0, 0, 0, 1, 0)
         at = AT_1300_TRT - timedelta(minutes=minute)
         store.save(v1_to_measurement(
             {"name": SUIZ_READING, "args": sample, "timestamp": at.isoformat(),
              "is_synthetic": False}, source="uno-q-bridge"))
 
-    bridge = FakeBridge()
-    stop, thread = run_in_background(database, bridge, AT_1300_TRT, load_settings(custom))
+    SQLiteDecisionLog(database).initialize()
+    bridge = FakeBridge(bed_b_adc=adc)
+    stop, thread = run_in_background(database, bridge, AT_1300_TRT)
     try:
-        assert bridge.called.wait(TIMEOUT_S)
+        deadline = time.monotonic() + TIMEOUT_S
+        log = SQLiteDecisionLog(database)
+        while not log.read(bed="B") and time.monotonic() < deadline:
+            time.sleep(0.02)
+        stored, = log.read(bed="B")
+        assert stored.decision.inputs["moisture_pct"] == pytest.approx(100 * (2750 - adc) / 900)
+        assert stored.decision.inputs["threshold_pct"] == 40.0
+        if irrigates:
+            assert bridge.called.wait(TIMEOUT_S)
     finally:
         finish(stop, thread)
-    assert bridge.calls == [(SUIZ_IRRIGATE, 1, 1, "B", 645, 60)]
-    stored = SQLiteDecisionLog(database).decision_for(1)
-    assert (stored.decision.policy, stored.decision.state) == ("rules", "sulama")
+    if irrigates:
+        assert bridge.calls == [(SUIZ_IRRIGATE, 1, 1, "B", 645, 60)]
+        assert (stored.decision.policy, stored.decision.state) == ("rules", "sulama")
+    else:
+        assert bridge.calls == []
+        assert stored.decision.action == "wait"
+        assert stored.decision.state == "normal"
 
 
 class Health:

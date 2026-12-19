@@ -400,6 +400,50 @@ def test_runtime_retries_registration_and_preserves_database_on_restart(tmp_path
     assert store.read(is_synthetic=True) == [mock]
 
 
+def test_runtime_records_calibrated_real_measurements_and_keeps_raw_diagnostics(tmp_path):
+    database = tmp_path / "calibrated.sqlite"
+    bridge = FakeBridge()
+
+    def on_wait():
+        if bridge.notifications:
+            stop.stopped.set()
+            return
+        a = Reading(1, "A", 1, 1000, 2310, 2290, 0, 0, 1971, 1, 0)
+        bridge.emit(SUIZ_READING, a)
+        bridge.emit(SUIZ_READING, a)  # a retransmission stays one calibrated row
+        bridge.emit(SUIZ_READING, Reading(1, "B", 1, 1000, 2390, 2390, 0, 0, 1896, 1, 0))
+        bridge.emit(SUIZ_READING, Reading(1, "B", 2, 2000, 4095, -1, 1, 1, 1896, 1, 1))
+        bridge.emit(SUIZ_AMBIENT, AMBIENT)
+
+    stop = RuntimeStop(on_wait)
+    run(database, bridge=bridge, stop=stop, utcnow=lambda: OUTSIDE_TIMER_SLOTS)
+    store = SQLiteMeasurementStore(database)
+    a, = store.read(bed_id="A")
+    b, fault = store.read(bed_id="B")
+    env, = store.read(bed_id="ENV")
+    for row, adc5, adc10, pct, pulses in [
+        (a, 2310, 2290, 50, 1971),
+        (b, 2390, 2390, 40, 1896),
+    ]:
+        assert row.is_synthetic is False
+        assert row.sensors["soil_5cm_raw_adc"] == adc5
+        assert row.sensors["soil_10cm_raw_adc"] == adc10
+        assert row.sensors["soil_5cm_pct"] == pytest.approx(pct)
+        assert row.sensors["soil_10cm_pct"] == pytest.approx(pct)
+        assert row.sensors["flow_pulses_total"] == pulses
+        assert row.sensors["flow_liters_total"] == pytest.approx(1)
+    assert fault.sensors["soil_5cm_raw_adc"] == 4095
+    assert fault.sensors["soil_5cm_pct"] is None
+    assert fault.sensors["soil_10cm_pct"] is None
+    assert fault.sensors["pump_on"] == 1
+    assert fault.sensors["soil_5cm_st"] == 1
+    assert fault.sensors["soil_10cm_st"] == 1
+    assert env.sensors["dht_st"] == 0
+    assert "soil_5cm_pct" not in env.sensors
+    assert "flow_liters_total" not in env.sensors
+    assert store.read(is_synthetic=True) == []
+
+
 def test_registration_does_not_drop_an_immediate_measurement(tmp_path):
     class EagerBridge(FakeBridge):
         def provide(self, name, handler):

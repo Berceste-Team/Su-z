@@ -7,6 +7,7 @@ timer and bed B's rule with its sensor-fault backup dose (#34).
 
 import argparse
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from datetime import datetime, timezone
 from functools import partial
 import logging
@@ -17,6 +18,7 @@ from threading import Event, Thread
 
 from app.control.commands import CommandSender
 from app.control.heartbeat import HeartbeatSender, StopSignal
+from app.ingest.calibration import calibrated_soil, pulses_to_liters
 from app.ingest.contract import HEARTBEAT_PERIOD_S
 from app.ingest.bridge_adapter import (
     DEFAULT_STALE_AFTER_S,
@@ -32,6 +34,7 @@ from app.settings import DEFAULT_SETTINGS, Settings, load_settings
 from app.storage.commands import SQLiteCommandLog
 from app.storage.decisions import SQLiteDecisionLog
 from app.storage.events import SQLiteEventLog
+from app.storage.measurement import Measurement
 from app.storage.export_csv import run_nightly_export
 from app.storage.sqlite import SQLiteMeasurementStore
 
@@ -76,7 +79,21 @@ def run(
     decisions = SQLiteDecisionLog(database)
     decisions.initialize()
 
-    recorder = BridgeRecorder(bridge, store.save, stale_after_s=stale_after_s)
+    calibrations = settings.probe_calibrations
+
+    def save_measurement(measurement: Measurement) -> bool:
+        measurement = calibrated_soil(measurement, calibrations)
+        if measurement.bed_id in settings.hydraulics:
+            sensors = dict(measurement.sensors)
+            # Keep the MCU's cumulative pulse counter and derive its volume in liters.
+            sensors["flow_liters_total"] = pulses_to_liters(
+                sensors["flow_pulses_total"],
+                pulses_per_liter=settings.hydraulics[measurement.bed_id].pulses_per_liter,
+            )
+            measurement = replace(measurement, sensors=sensors)
+        return store.save(measurement)
+
+    recorder = BridgeRecorder(bridge, save_measurement, stale_after_s=stale_after_s)
     event_recorder = BridgeEventRecorder(bridge, events, utcnow=utcnow)
     heartbeat = HeartbeatSender(recorder, healthy=recorder.healthy)
     sender = CommandSender(bridge, commands, is_synthetic=False, clock=utcnow)

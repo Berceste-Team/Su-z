@@ -1,4 +1,4 @@
-"""Load the runtime settings: bed hydraulics, the timer, bed B's rule and the decision period.
+"""Load runtime hydraulics, soil calibration, irrigation policy and timing settings.
 
 The file is TOML (tomllib, standard library) and sits inside the app package,
 because scripts/deploy.sh copies only app/ to the board. Every value is
@@ -35,6 +35,19 @@ class Settings:
     timer: TimerSchedule
     decision_period_s: int
     bed_b: BedBConfig
+    bed_a_calibration: Mapping[str, ProbeCalibration] | None = None
+
+    @property
+    def probe_calibrations(self) -> Mapping[tuple[str, int], ProbeCalibration]:
+        """Use the same measured endpoints for logging and bed B's decisions."""
+        return MappingProxyType({
+            (bed, depth): probes[f"soil_{depth}cm"]
+            for bed, probes in (
+                ("A", self.bed_a_calibration), ("B", self.bed_b.calibration)
+            )
+            if probes is not None
+            for depth in (5, 10)
+        })
 
 
 def _table(value: object, keys: set[str], where: str, optional: set[str] = frozenset()) -> dict:
@@ -61,16 +74,19 @@ def _clock_time(value: object) -> time:
         raise ValueError(f"timer time {value!r} is not a valid HH:MM time") from None
 
 
+def _calibration(value: object, where: str) -> Mapping[str, ProbeCalibration]:
+    probes = _table(value, set(PROBES), where)
+    return MappingProxyType({
+        probe: ProbeCalibration(**_table(probes[probe], _CALIBRATION_KEYS, f"{where}.{probe}"))
+        for probe in PROBES
+    })
+
+
 def _bed_b(value: object) -> BedBConfig:
     table = _table(value, _BED_B_KEYS, "[bed_b]", optional=_E1_KEYS)
     calibration = None
     if "calibration" in table:
-        probes = _table(table["calibration"], set(PROBES), "[bed_b.calibration]")
-        calibration = {
-            probe: ProbeCalibration(**_table(probes[probe], _CALIBRATION_KEYS,
-                                             f"[bed_b.calibration.{probe}]"))
-            for probe in PROBES
-        }
+        calibration = _calibration(table["calibration"], "bed_b.calibration")
     return BedBConfig(
         threshold_pct=table.get("threshold_pct"),
         calibration=calibration,
@@ -90,7 +106,7 @@ def _bed_b(value: object) -> BedBConfig:
 def load_settings(path: Path = DEFAULT_SETTINGS) -> Settings:
     with open(path, "rb") as file:
         data = tomllib.load(file)  # TOMLDecodeError is a ValueError
-    data = _table(data, _TOP_KEYS, "settings")
+    data = _table(data, _TOP_KEYS, "settings", optional={"bed_a_calibration"})
 
     beds = _table(data["beds"], set(BEDS), "[beds]")
     hydraulics = {
@@ -118,10 +134,15 @@ def load_settings(path: Path = DEFAULT_SETTINGS) -> Settings:
     if bed_b.dose_mm > hydraulics["B"].max_part_mm(DEFAULT_PART_S):
         raise ValueError("[bed_b] dose_mm must fit one dose part of the measured flow")
 
+    bed_a_calibration = None
+    if "bed_a_calibration" in data:
+        bed_a_calibration = _calibration(data["bed_a_calibration"], "bed_a_calibration")
+
     return Settings(
         hydraulics=MappingProxyType(hydraulics),
         timer_bed=timer["bed"],
         timer=schedule,
         decision_period_s=period,
         bed_b=bed_b,
+        bed_a_calibration=bed_a_calibration,
     )
