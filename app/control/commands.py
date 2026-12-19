@@ -23,6 +23,7 @@ from app.storage.commands import SQLiteCommandLog
 
 IRRIGATE = "irrigate"
 RESET_LOCK = "reset_lock"
+NOT_SENT = "not sent"  # error prefix of a logged command that never reached the Bridge
 _ANSWERS = {
     IRRIGATE: IRRIGATE_REJECT_CODES | {"OK"},
     RESET_LOCK: RESET_LOCK_ANSWERS,
@@ -102,10 +103,38 @@ class CommandSender:
         self._is_synthetic = is_synthetic
         self._clock = clock
 
-    def irrigate(self, request: IrrigationRequest) -> CommandOutcome:
+    @property
+    def is_synthetic(self) -> bool:
+        """Whether the commands this sender logs are synthetic."""
+        return self._is_synthetic
+
+    @property
+    def log(self) -> SQLiteCommandLog:
+        """The command log this sender writes to."""
+        return self._log
+
+    def irrigate(
+        self,
+        request: IrrigationRequest,
+        *,
+        before_send: Callable[[int], None] | None = None,
+    ) -> CommandOutcome:
+        """Log, send once and log the answer.
+
+        before_send(req_id) runs after the command is logged and before the
+        Bridge call, e.g. to link the command to its decision. If it raises,
+        nothing is sent: the command is marked "not sent" and the error raised.
+        """
         if not isinstance(request, IrrigationRequest):
             raise ValueError("request must be an IrrigationRequest")
         req_id = self._reserve(IRRIGATE, request.bed, request.target_pulses, request.max_run_s)
+        if before_send is not None:
+            try:
+                before_send(req_id)
+            except Exception as failure:
+                self._log.record_result(
+                    req_id, answer=None, error=f"{NOT_SENT}: {type(failure).__name__}: {failure}")
+                raise
         return self._send(
             req_id, IRRIGATE,
             (SUIZ_IRRIGATE, VERSION, req_id, request.bed, request.target_pulses, request.max_run_s),
