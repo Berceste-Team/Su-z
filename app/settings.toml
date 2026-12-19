@@ -1,0 +1,25 @@
+# Suİz runtime settings (AGENTS.md code rule 6: no areas, times or limits in code).
+# This file lives inside the app package so scripts/deploy.sh ships it to the board.
+
+# How often the decision loop runs (README §7: policy every 10 minutes).
+decision_period_s = 600
+
+# Bed area 0.17 m² (28 Nov 2026). YF-S401 calibration and pump flow (10 Dec 2026,
+# docs/donanim-plani.md §6.2).
+[beds.A]
+area_m2 = 0.17
+pulses_per_liter = 1971
+flow_l_per_min = 0.40
+
+[beds.B]
+area_m2 = 0.17
+pulses_per_liter = 1896
+flow_l_per_min = 0.41
+
+# Bed A timer (15 Dec 2026, software decision, #55): 08:00 and 18:00 Turkey time, ≈ 1 mm.
+# A slot missed by more than grace_min (Python not running) is recorded and not watered.
+[timer]
+bed = "A"
+times = ["08:00", "18:00"]
+dose_mm = 1.0
+grace_min = 120

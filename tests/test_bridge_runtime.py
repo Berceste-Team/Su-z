@@ -12,7 +12,9 @@ from app.ingest.contract import (
     HEARTBEAT_TIMEOUT_S,
     SUIZ_AMBIENT,
     SUIZ_HEARTBEAT,
+    SUIZ_IRRIGATION_RESULT,
     SUIZ_READING,
+    SUIZ_SAFETY,
     Reading,
 )
 from app.runtime import run
@@ -20,6 +22,7 @@ from app.storage.sqlite import SQLiteMeasurementStore
 
 
 START = datetime(2026, 12, 11, 9, tzinfo=timezone.utc)
+OUTSIDE_TIMER_SLOTS = datetime(2026, 12, 11, 10, tzinfo=timezone.utc)  # 13:00 Turkey time
 READING = Reading(1, "A", 4, 240_000, 0, -1, 1, 1, 83, 1, 1)
 AMBIENT = (1, 4, 240_000, -1.0, 55.0, 0)
 
@@ -371,7 +374,7 @@ def test_runtime_retries_registration_and_preserves_database_on_restart(tmp_path
                 sample_round(bridge, seq)
 
         stop = RuntimeStop(on_wait)
-        run(database, bridge=bridge, stop=stop)
+        run(database, bridge=bridge, stop=stop, utcnow=lambda: OUTSIDE_TIMER_SLOTS)
         assert bridge.handlers == {}
         assert bridge.notifications == [(SUIZ_HEARTBEAT, 1, 0)]
         return waits
@@ -380,7 +383,7 @@ def test_runtime_retries_registration_and_preserves_database_on_restart(tmp_path
     bridge.registration_failures = 1
     waits = record(bridge, 4)
     assert waits[0] == ()
-    assert waits[1] == (SUIZ_READING, SUIZ_AMBIENT)
+    assert waits[1] == (SUIZ_READING, SUIZ_AMBIENT, SUIZ_IRRIGATION_RESULT, SUIZ_SAFETY)
     assert "router unavailable" in caplog.text
 
     store = SQLiteMeasurementStore(database)

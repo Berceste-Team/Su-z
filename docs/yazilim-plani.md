@@ -344,6 +344,7 @@ su-z/
 │   ├── weather/open_meteo.py   ET₀ ve radyasyon; internet yoksa Hargreaves
 │   ├── policy/
 │   │   ├── timer.py            Yatak A: günde iki kez ≈ 1 mm
+│   │   ├── loop.py             10 dakikada bir politikaları çalıştırır (şimdilik Yatak A zamanlayıcısı)
 │   │   ├── rules.py            Yatak B MVP: eşik kuralı
 │   │   ├── budget.py           su bütçesi (mm), 72 saat penceresi
 │   │   └── decision_log.py     her kararın girdisi, gerekçesi, sonucu
@@ -351,14 +352,15 @@ su-z/
 │   ├── crops/roka.yaml         ürün profili: eşikler, Kc, Ky
 │   ├── scenario/engine.py      FAO-33 senaryo motoru
 │   ├── dashboard/              FastAPI pano (kartta ayrı servis, SQLite'ı okur, port 8000)
-│   └── runtime.py              döngüyü kuran giriş noktası (kaynak: mock ya da bridge)
+│   ├── settings.toml           yatak alanı, darbe/L, debi, zamanlayıcı saatleri ve dozu, karar periyodu (deploy.sh yalnızca app/'i taşıdığı için burada)
+│   ├── settings.py             settings.toml'u okur ve doğrular
+│   └── runtime.py              ölçüm, MCU sonuç/güvenlik kaydı, heartbeat ve karar döngüsünü kuran giriş noktası
 ├── uno-q-app/                  # kartta ~/ArduinoApps/suiz/ olarak çalışan App Lab uygulaması
 │   ├── app.yaml
 │   ├── sketch/sketch.ino       donanımcının MCU kodu (§4'e göre)
 │   └── python/main.py          ince giriş: app paketini yükler, runtime'ı bridge kaynağıyla başlatır
 ├── config/
-│   ├── calibration.yaml        E1 sonuçları: kuru/doygun ADC, darbe/litre
-│   └── settings.yaml           yatak alanları, bütçeler, eşikler
+│   └── calibration.yaml        E1 sonuçları: kuru/doygun ADC, darbe/litre
 ├── scripts/deploy.sh           kartta: git pull → uno-q-app'i ~/ArduinoApps/suiz'e kopyala → App'i yeniden başlat
 ├── simulation/
 │   ├── mock_sensors.py         ✅ sahte sensör verisi
