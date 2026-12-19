@@ -173,8 +173,9 @@ def test_runtime_starts_and_stops_export_worker(tmp_path, monkeypatch):
             self.stopped = True
             return True
 
+    outside_timer_slots = datetime(2026, 12, 11, 10, tzinfo=timezone.utc)  # 13:00 Turkey time
     runtime.run(tmp_path / "suiz.sqlite", bridge=Bridge(), stop=Stop(),
-                export_directory=tmp_path / "export")
+                export_directory=tmp_path / "export", utcnow=lambda: outside_timer_slots)
     assert calls == [tmp_path / "export"]
     assert exited.is_set()
 

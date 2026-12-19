@@ -33,6 +33,8 @@ HEARTBEAT_PERIOD_S = 15
 HEARTBEAT_TIMEOUT_S = 60
 # §4.4 rule 2 and README §8: the MCU stops any single pump run after 60 s.
 MCU_MAX_RUN_S = 60
+# §4.4 rule 6: the MCU rejects a request within 20 min of the bed's last pump stop.
+MCU_MIN_INTERVAL_S = 20 * 60
 
 
 class Reading(NamedTuple):
