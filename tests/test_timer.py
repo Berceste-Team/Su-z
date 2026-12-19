@@ -1,6 +1,7 @@
 """Bed A timer (README §4.3–4.4, plan §4.4; 15 Dec 2026 decision: 08:00 and 18:00)."""
 
 from datetime import datetime, time, timedelta, timezone
+import sqlite3
 
 import pytest
 
@@ -117,13 +118,14 @@ def test_busy_is_retried_on_the_next_tick(logs):
     timer, clock = make_timer(logs, bridge)
 
     tick(timer, clock, at(18, 8, 0))
-    assert logs[1].read(is_synthetic=True) == []  # slot still open
     tick(timer, clock, at(18, 8, 10))
 
     assert len(bridge.calls) == 2
     assert bridge.calls[0][2] != bridge.calls[1][2]  # a new req_id for the retry
-    stored, = logs[1].read(is_synthetic=True)
-    assert stored.req_ids == (bridge.calls[1][2],)
+    stored, = logs[1].read(is_synthetic=True)  # one decision for the slot
+    assert stored.req_ids == (bridge.calls[0][2], bridge.calls[1][2])
+    tick(timer, clock, at(18, 8, 20))
+    assert len(bridge.calls) == 2  # OK closes the slot
 
 
 @pytest.mark.parametrize("answer", ["TANK_LOW", "LOCKED", "MIN_INTERVAL", "DAILY_LIMIT", "BAD_ARGS"])
@@ -136,8 +138,9 @@ def test_other_rejections_close_the_slot_with_the_reason(logs, answer):
 
     assert len(bridge.calls) == 1
     stored, = logs[1].read(is_synthetic=True)
-    assert answer in stored.decision.reason
     assert stored.req_ids == (bridge.calls[0][2],)  # the trail stays linked
+    command, = logs[0].read(is_synthetic=True)
+    assert command.answer == answer
 
 
 def test_a_bridge_failure_is_not_retried(logs):
@@ -149,7 +152,9 @@ def test_a_bridge_failure_is_not_retried(logs):
 
     assert len(bridge.calls) == 1  # the MCU may have the request: never resend
     stored, = logs[1].read(is_synthetic=True)
-    assert "TimeoutError" in stored.decision.reason
+    command, = logs[0].read(is_synthetic=True)
+    assert stored.req_ids == (command.req_id,)
+    assert "TimeoutError" in command.error
 
 
 def test_late_within_grace_still_waters(logs):
@@ -300,3 +305,107 @@ def test_now_must_be_aware(logs):
 def test_only_timer_or_backup_policies(logs, policy):
     with pytest.raises(ValueError, match="policy"):
         make_timer(logs, FakeBridge(), policy=policy)
+
+
+# --- Hilal's review of #60: no second dose for a slot after a storage failure ---
+
+class FailOnce:
+    """Make one storage method raise once, as a locked or full SQLite would."""
+
+    def __init__(self, monkeypatch, target, name):
+        original = getattr(target, name)
+        self.calls = 0
+
+        def failing(*args, **kwargs):
+            self.calls += 1
+            if self.calls == 1:
+                raise sqlite3.OperationalError("database is locked")
+            return original(*args, **kwargs)
+
+        monkeypatch.setattr(target, name, failing)
+
+
+def test_the_decision_is_linked_to_its_command_before_the_bridge_is_called(logs):
+    commands, decisions = logs
+    seen = []
+
+    class Watching(FakeBridge):
+        def call(self, name, *args):
+            seen.append(decisions.decision_for(args[1]))
+            return super().call(name, *args)
+
+    timer, clock = make_timer(logs, Watching("OK"))
+    tick(timer, clock, at(18, 8, 0))
+    assert seen[0] is not None and seen[0].decision.inputs["slot"] == at(18, 8).isoformat()
+
+
+def test_an_accepted_request_whose_answer_was_not_stored_is_not_resent(logs, monkeypatch):
+    first = FakeBridge("OK")
+    timer, clock = make_timer(logs, first)
+    FailOnce(monkeypatch, logs[0], "record_result")
+    with pytest.raises(sqlite3.OperationalError):
+        tick(timer, clock, at(18, 8, 0))
+    assert len(first.calls) == 1
+
+    # Restart after the MCU's 20 minutes, still within the grace period.
+    second = FakeBridge("OK")
+    restarted, clock = make_timer(logs, second)
+    tick(restarted, clock, at(18, 8, 30))
+    assert second.calls == []
+
+
+def test_a_decision_that_could_not_be_stored_sends_nothing(logs, monkeypatch):
+    bridge = FakeBridge("OK")
+    timer, clock = make_timer(logs, bridge)
+    FailOnce(monkeypatch, logs[1], "record")
+    with pytest.raises(sqlite3.OperationalError):
+        tick(timer, clock, at(18, 8, 0))
+    assert bridge.calls == []
+
+    tick(timer, clock, at(18, 8, 10))
+    assert len(bridge.calls) == 1
+    stored, = logs[1].read(is_synthetic=True)
+    assert stored.req_ids == (bridge.calls[0][2],)
+
+
+def test_a_failed_link_sends_nothing_and_the_next_tick_reuses_the_decision(logs, monkeypatch):
+    bridge = FakeBridge("OK")
+    timer, clock = make_timer(logs, bridge)
+    FailOnce(monkeypatch, logs[1], "attach_command")
+    with pytest.raises(sqlite3.OperationalError):
+        tick(timer, clock, at(18, 8, 0))
+    assert bridge.calls == []
+    unsent, = logs[0].read(is_synthetic=True)
+    assert unsent.error.startswith("not sent")
+
+    tick(timer, clock, at(18, 8, 10))
+    assert len(bridge.calls) == 1
+    stored, = logs[1].read(is_synthetic=True)
+    assert stored.req_ids == (bridge.calls[0][2],)
+
+
+def test_busy_is_retried_after_a_restart(logs):
+    first, clock = make_timer(logs, FakeBridge("BUSY"))
+    tick(first, clock, at(18, 8, 0))
+
+    bridge = FakeBridge("OK")
+    restarted, clock = make_timer(logs, bridge)
+    tick(restarted, clock, at(18, 8, 30))
+    assert len(bridge.calls) == 1
+    stored, = logs[1].read(is_synthetic=True)
+    assert len(stored.req_ids) == 2
+
+
+def test_busy_until_the_grace_period_ends_is_recorded_as_missed(logs):
+    bridge = FakeBridge("BUSY", "BUSY")
+    timer, clock = make_timer(logs, bridge)
+    tick(timer, clock, at(18, 8, 0))
+    tick(timer, clock, at(18, 9, 0))
+    tick(timer, clock, at(18, 10, 30))
+    tick(timer, clock, at(18, 11, 0))
+
+    assert len(bridge.calls) == 2
+    irrigate, missed = logs[1].read(is_synthetic=True)
+    assert irrigate.decision.action == "irrigate"
+    assert missed.decision.action == "wait"
+    assert "BUSY" in missed.decision.reason
