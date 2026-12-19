@@ -2,6 +2,7 @@
 
 from datetime import datetime, timezone
 from threading import Event, Thread
+import time
 
 import pytest
 
@@ -11,8 +12,9 @@ from app.ingest.contract import (
     SUIZ_IRRIGATION_RESULT,
     SUIZ_READING,
     SUIZ_SAFETY,
+    Reading,
 )
-from app.runtime import run
+from app.runtime import READY_HEARTBEAT_S, ready_to_irrigate, run
 from app.settings import DEFAULT_SETTINGS, load_settings
 from app.storage.commands import SQLiteCommandLog
 from app.storage.decisions import SQLiteDecisionLog
@@ -25,12 +27,16 @@ TIMEOUT_S = 10
 
 
 class FakeBridge:
-    def __init__(self, answer="OK"):
+    """A fake MCU side: answers calls and, once registered, streams telemetry."""
+
+    def __init__(self, answer="OK", streams=("A", "B", "ENV")):
         self.registration_failures = {}
         self.handlers = {}
         self.calls = []
         self.answer = answer
         self.called = Event()
+        self.streams = streams
+        self.heartbeats = []
 
     def provide(self, name, handler):
         if self.registration_failures.get(name):
@@ -38,12 +44,29 @@ class FakeBridge:
             raise ConnectionError("router unavailable")
         assert name not in self.handlers
         self.handlers[name] = handler
+        if name == SUIZ_AMBIENT and self.streams:
+            Thread(target=self._stream, daemon=True).start()
 
     def unprovide(self, name):
         del self.handlers[name]
 
     def notify(self, name, *args):
-        pass
+        self.heartbeats.append(args)
+
+    def _stream(self):
+        seq = 0
+        while SUIZ_AMBIENT in self.handlers:
+            seq += 1
+            try:
+                for bed in ("A", "B"):
+                    if bed in self.streams:
+                        self.handlers[SUIZ_READING](
+                            *Reading(1, bed, seq, seq * 1000, 2000, 2100, 0, 0, 0, 1, 0))
+                if "ENV" in self.streams:
+                    self.handlers[SUIZ_AMBIENT](1, seq, seq * 1000, 21.0, 55.0, 0)
+            except KeyError:  # handlers removed while stopping
+                return
+            time.sleep(0.05)
 
     def call(self, *args):
         self.calls.append(args)
@@ -70,6 +93,51 @@ def finish(stop, thread):
 @pytest.fixture
 def database(tmp_path):
     return tmp_path / "data" / "suiz.sqlite"
+
+
+@pytest.fixture(autouse=True)
+def quick_recovery(monkeypatch):
+    # Same logic, shorter waits: readiness and heartbeat recovery are rechecked quickly.
+    monkeypatch.setattr("app.policy.loop.READY_RETRY_S", 0.05)
+    monkeypatch.setattr("app.control.heartbeat.RECOVERY_CHECK_S", 0.05)
+
+
+# --- Hilal's review of #68: no irrigation request while Python is not healthy ---
+
+def test_no_request_before_telemetry_and_heartbeat(database, caplog):
+    bridge = FakeBridge(streams=())
+    stop, thread = run_in_background(database, bridge, AT_0805_TRT)
+    try:
+        assert not bridge.called.wait(1.0)
+    finally:
+        finish(stop, thread)
+    assert bridge.calls == []
+    assert bridge.heartbeats == []
+    assert "not ready" in caplog.text
+
+
+def test_no_request_while_one_stream_is_missing(database):
+    bridge = FakeBridge(streams=("A", "ENV"))
+    stop, thread = run_in_background(database, bridge, AT_0805_TRT)
+    try:
+        assert not bridge.called.wait(1.0)
+    finally:
+        finish(stop, thread)
+    assert bridge.calls == []
+
+
+def test_the_slot_stays_open_until_python_is_healthy(database):
+    bridge = FakeBridge(streams=())
+    stop, thread = run_in_background(database, bridge, AT_0805_TRT)
+    try:
+        assert not bridge.called.wait(0.5)
+        bridge.streams = ("A", "B", "ENV")
+        Thread(target=bridge._stream, daemon=True).start()
+        assert bridge.called.wait(TIMEOUT_S)
+    finally:
+        finish(stop, thread)
+    assert bridge.calls == [(SUIZ_IRRIGATE, 1, 1, "A", 335, 39)]
+    assert bridge.heartbeats  # a heartbeat went out before the request
 
 
 def test_timer_slot_is_requested_from_the_mcu_and_its_result_is_stored(database):
@@ -160,3 +228,28 @@ def test_failed_event_handler_registration_is_retried_cleanly(database, monkeypa
     assert caplog.text.count("Bridge registration failed") == 1  # one retry is enough
     assert "router unavailable" in caplog.text
     assert bridge.calls == [(SUIZ_IRRIGATE, 1, 1, "A", 335, 39)]
+
+
+
+class Health:
+    def __init__(self, healthy, sent):
+        self._healthy, self._sent = healthy, sent
+        self.asked = []
+
+    def healthy(self):
+        return self._healthy
+
+    def sent_within(self, seconds):
+        self.asked.append(seconds)
+        return self._sent
+
+
+@pytest.mark.parametrize("healthy, sent, ready", [
+    (True, True, True), (False, True, False), (True, False, False), (False, False, False),
+])
+def test_ready_needs_fresh_data_and_a_recent_heartbeat(healthy, sent, ready):
+    state = Health(healthy, sent)
+    assert ready_to_irrigate(state, state) is ready
+    if healthy:
+        assert state.asked == [READY_HEARTBEAT_S]
+    assert READY_HEARTBEAT_S == 30

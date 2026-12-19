@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from app.policy.loop import run_policies
+from app.policy.loop import READY_RETRY_S, run_policies
 
 
 START = datetime(2026, 12, 19, 5, 0, tzinfo=timezone.utc)
@@ -70,3 +70,47 @@ def test_a_stopped_loop_does_not_tick():
 def test_period_must_be_a_positive_whole_number_of_seconds(period_s):
     with pytest.raises(ValueError):
         run_policies((), stop=Timeline(0), period_s=period_s)
+
+
+
+def test_policies_wait_while_python_is_not_ready(caplog):
+    timeline = Timeline(waits_before_stop=2)
+    states = iter([False, False, True])
+    policy = Policy()
+    run_policies((policy,), stop=timeline, period_s=600, utcnow=timeline.utcnow,
+                 ready=lambda: next(states))
+    # Not ready: no tick, check again after READY_RETRY_S; then the normal period.
+    assert policy.ticks == [START + timedelta(seconds=2 * READY_RETRY_S)]
+    assert timeline.waits == [READY_RETRY_S, READY_RETRY_S, 600]
+    assert "not ready" in caplog.text
+
+
+def test_readiness_is_checked_before_each_policy():
+    timeline = Timeline(waits_before_stop=0)
+    states = iter([True, False])
+    first, second = Policy(), Policy()
+    run_policies((first, second), stop=timeline, period_s=600, utcnow=timeline.utcnow,
+                 ready=lambda: next(states))
+    assert len(first.ticks) == 1
+    assert second.ticks == []
+    assert timeline.waits == [READY_RETRY_S]
+
+
+def test_a_failing_readiness_check_counts_as_not_ready(caplog):
+    timeline = Timeline(waits_before_stop=0)
+    policy = Policy()
+
+    def broken():
+        raise RuntimeError("health lock")
+
+    run_policies((policy,), stop=timeline, period_s=600, utcnow=timeline.utcnow, ready=broken)
+    assert policy.ticks == []
+    assert "health lock" in caplog.text
+
+
+def test_only_a_true_readiness_counts():
+    timeline = Timeline(waits_before_stop=0)
+    policy = Policy()
+    run_policies((policy,), stop=timeline, period_s=600, utcnow=timeline.utcnow,
+                 ready=lambda: "yes")
+    assert policy.ticks == []
