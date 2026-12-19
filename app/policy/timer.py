@@ -129,12 +129,16 @@ class BedTimer:
         slot = self._schedule.latest_slot(now)
         if slot is None:
             return None
-        closed, decision_id = self._slot_state(slot)
+        closed, decision_id, sent = self._slot_state(slot)
         if closed:
             return None
         if now - slot > self._schedule.grace:
-            cause = ("the MCU answered BUSY every time" if decision_id is not None
-                     else "Python was not running")
+            if sent:
+                cause = "the MCU answered BUSY every time"
+            elif decision_id is not None:
+                cause = "the request could not be sent (storage errors)"
+            else:
+                cause = "Python was not running"
             self._record(now, slot, action="wait", reason=(
                 f"missed slot {slot:%H:%M}: {cause} within {self._schedule.grace} of it; "
                 "not watered"
@@ -151,8 +155,8 @@ class BedTimer:
             before_send=partial(self._decisions.attach_command, decision_id),
         )
 
-    def _slot_state(self, slot: datetime) -> tuple[bool, int | None]:
-        """Whether the slot is closed, and its irrigate decision if one exists.
+    def _slot_state(self, slot: datetime) -> tuple[bool, int | None, bool]:
+        """Whether the slot is closed, its irrigate decision if any, and if a request went out.
 
         Closed: a missed-slot record, or a linked command whose answer is not
         BUSY (OK, a rejection, a Bridge failure, or no stored answer at all).
@@ -163,16 +167,16 @@ class BedTimer:
             if item.decision.policy == self._policy and item.decision.inputs.get("slot") == key
         ]
         if any(item.decision.action == "wait" for item in stored):
-            return True, None
+            return True, None, False
         if not stored:
-            return False, None
+            return False, None, False
         decision = stored[0]
         answers = {
             record.req_id: record.answer
             for record in self._sender.log.read(is_synthetic=self._is_synthetic)
         }
         closed = any(answers.get(req_id) != "BUSY" for req_id in decision.req_ids)
-        return closed, decision.decision_id
+        return closed, decision.decision_id, bool(decision.req_ids)
 
     def _record(self, now: datetime, slot: datetime, *, action: str, reason: str) -> int:
         irrigate = action == "irrigate"
