@@ -409,3 +409,23 @@ def test_busy_until_the_grace_period_ends_is_recorded_as_missed(logs):
     assert irrigate.decision.action == "irrigate"
     assert missed.decision.action == "wait"
     assert "BUSY" in missed.decision.reason
+
+
+def test_a_slot_never_sent_because_of_storage_errors_is_missed_with_that_cause(logs, monkeypatch):
+    bridge = FakeBridge()
+    timer, clock = make_timer(logs, bridge)
+
+    def broken(decision_id, req_id):
+        raise sqlite3.OperationalError("disk I/O error")
+
+    monkeypatch.setattr(logs[1], "attach_command", broken)
+    for when in (at(18, 8, 0), at(18, 9, 0)):
+        with pytest.raises(sqlite3.OperationalError):
+            tick(timer, clock, when)
+    tick(timer, clock, at(18, 10, 30))
+
+    assert bridge.calls == []
+    missed = logs[1].read(is_synthetic=True)[-1].decision
+    assert missed.action == "wait"
+    assert "could not be sent" in missed.reason
+    assert "BUSY" not in missed.reason
