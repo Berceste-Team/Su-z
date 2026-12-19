@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+import sqlite3
 
 import pytest
 
@@ -122,7 +123,9 @@ def test_dry_soil_asks_for_one_dose_part_and_records_why(setup):
     assert decision.inputs["moisture_pct"] == pytest.approx(20.0)
     assert decision.inputs["threshold_pct"] == 40.0
     assert decision.inputs["probes"] == "soil_5cm,soil_10cm"
-    assert "accepted" in decision.reason
+    assert "asked from the MCU" in decision.reason
+    command, = setup.commands.read()
+    assert command.answer == "OK"
 
 
 def test_wet_soil_waits(setup):
@@ -307,10 +310,11 @@ def test_busy_keeps_the_decision_open_for_the_next_tick(setup):
     setup.bridge.answers = ["BUSY"]
     setup.readings(NOW, DRY, DRY)
     setup.tick()
-    assert setup.decisions.read(bed="B") == []
     setup.tick(NOW + timedelta(minutes=1))
     assert len(setup.bridge.calls) == 2
-    assert setup.last().decision.action == "irrigate"
+    stored, = setup.decisions.read(bed="B")  # the retry joins the same decision
+    assert stored.decision.action == "irrigate"
+    assert stored.req_ids == (1, 2)
 
 
 def test_a_rejection_is_recorded_and_not_resent(setup):
@@ -319,7 +323,8 @@ def test_a_rejection_is_recorded_and_not_resent(setup):
     setup.tick()
     stored = setup.last()
     assert stored.req_ids == (1,)
-    assert "rejected by the MCU: TANK_LOW" in stored.decision.reason
+    command, = setup.commands.read()
+    assert command.answer == "TANK_LOW"
 
 
 def test_without_a_threshold_the_rule_never_waters(tmp_path):
@@ -505,3 +510,102 @@ def test_a_result_received_after_now_does_not_cancel_the_reservation_yet(setup):
     setup.tick()
     assert setup.bridge.calls == []
     assert setup.last().decision.inputs["window_mm"] == pytest.approx(8.0, abs=0.01)
+
+
+
+# --- decision first, as in the timer (#60): the trail survives storage errors ---
+
+class FailOnce:
+    def __init__(self, monkeypatch, target, name):
+        original = getattr(target, name)
+        self.calls = 0
+
+        def failing(*args, **kwargs):
+            self.calls += 1
+            if self.calls == 1:
+                raise sqlite3.OperationalError("database is locked")
+            return original(*args, **kwargs)
+
+        monkeypatch.setattr(target, name, failing)
+
+
+def test_the_decision_is_linked_before_the_bridge_is_called(setup):
+    seen = []
+    original = setup.bridge.call
+
+    def watching(*args):
+        seen.append(setup.decisions.decision_for(args[2]))
+        return original(*args)
+
+    setup.bridge.call = watching
+    setup.readings(NOW, DRY, DRY)
+    setup.tick()
+    assert seen[0] is not None and seen[0].decision.policy == "rules"
+
+
+def test_a_decision_that_could_not_be_stored_sends_nothing(setup, monkeypatch):
+    setup.readings(NOW + timedelta(minutes=1), DRY, DRY, span=timedelta(minutes=11))
+    FailOnce(monkeypatch, setup.decisions, "record")
+    with pytest.raises(sqlite3.OperationalError):
+        setup.tick()
+    assert setup.bridge.calls == []
+    setup.tick(NOW + timedelta(minutes=1))
+    assert len(setup.bridge.calls) == 1
+    stored, = setup.decisions.read(bed="B")
+    assert stored.req_ids == (setup.bridge.calls[0][2],)
+
+
+def test_a_failed_link_sends_nothing_and_the_next_tick_reuses_the_decision(setup, monkeypatch):
+    setup.readings(NOW + timedelta(minutes=1), DRY, DRY, span=timedelta(minutes=11))
+    FailOnce(monkeypatch, setup.decisions, "attach_command")
+    with pytest.raises(sqlite3.OperationalError):
+        setup.tick()
+    assert setup.bridge.calls == []
+    setup.tick(NOW + timedelta(minutes=1))
+    assert len(setup.bridge.calls) == 1
+    stored, = setup.decisions.read(bed="B")
+    assert stored.req_ids == (setup.bridge.calls[0][2],)
+
+
+def test_an_accepted_request_whose_answer_was_not_stored_is_not_resent(setup, monkeypatch):
+    setup.readings(NOW + timedelta(minutes=30), DRY, DRY, span=timedelta(minutes=40))
+    FailOnce(monkeypatch, setup.commands, "record_result")
+    with pytest.raises(sqlite3.OperationalError):
+        setup.tick()
+    assert len(setup.bridge.calls) == 1
+    setup.tick(NOW + timedelta(minutes=30))
+    assert len(setup.bridge.calls) == 1  # may have watered: settle and budget hold it
+    assert setup.last().decision.state == "izleme"
+
+
+def test_an_old_busy_decision_is_not_reused_after_other_decisions(setup):
+    setup.bridge.answers = ["BUSY"]
+    setup.readings(NOW, DRY, DRY)
+    setup.tick()
+    setup.readings(NOW + timedelta(minutes=10), WET, WET, span=timedelta(minutes=9))
+    setup.tick(NOW + timedelta(minutes=10))  # wet: a wait decision in between
+    setup.readings(NOW + timedelta(minutes=20), DRY, DRY, span=timedelta(minutes=9))
+    setup.tick(NOW + timedelta(minutes=20))
+    irrigate = [d for d in setup.decisions.read(bed="B") if d.decision.action == "irrigate"]
+    assert [d.req_ids for d in irrigate] == [(1,), (2,)]
+
+
+def test_a_carried_out_decision_is_not_reused_even_without_decisions_in_between(setup):
+    setup.readings(NOW + timedelta(minutes=61), DRY, DRY, span=timedelta(minutes=71))
+    setup.tick()  # OK
+    setup.tick(NOW + timedelta(minutes=61))  # Python was down in between: no other decision
+    irrigate = [d for d in setup.decisions.read(bed="B") if d.decision.action == "irrigate"]
+    assert [d.req_ids for d in irrigate] == [(1,), (2,)]
+
+
+def test_the_rule_does_not_join_a_busy_backup_dose_decision(setup):
+    setup.bridge.answers = ["BUSY"]
+    setup.readings(AT_0805, DRY, DRY, st5=1, st10=1, span=timedelta(hours=25),
+                   step=timedelta(minutes=10))
+    setup.tick(AT_0805)  # backup dose answered BUSY
+    setup.readings(AT_0805 + timedelta(minutes=10), DRY, DRY, span=timedelta(minutes=9))
+    setup.tick(AT_0805 + timedelta(minutes=10))  # sensors healthy again: the rule decides
+    stored = setup.decisions.read(bed="B")
+    assert [(d.decision.policy, d.req_ids) for d in stored] == [
+        ("backup_dose", (1,)), ("rules", (2,)),
+    ]

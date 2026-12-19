@@ -20,13 +20,18 @@ Every decision period:
      Water is counted from the MCU results; a request that may have watered
      but has no result yet is counted at its full target until the result
      arrives (Hilal's review of #69).
-Python only asks; the MCU safety rules decide (§4.4). BUSY keeps the decision
-open for the next tick; any other answer is recorded and not resent.
+Python only asks; the MCU safety rules decide (§4.4). As in the timer (#60),
+the irrigate decision is recorded and linked to its command before the request
+goes out, so the trail survives a storage error; the MCU answer is in the
+command log. BUSY keeps the decision open: the next tick's request joins it.
+Any other answer, or none stored, is not resent; settle and the budget
+reservation hold back a new request.
 """
 
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from functools import partial
 from math import isfinite
 from types import MappingProxyType
 
@@ -177,20 +182,32 @@ class BedBRule:
                 f"{level}: {self._config.dose_mm} mm would exceed the 72-hour window "
                 f"({inputs['window_mm']:.2f} mm given)"))
 
-        outcome = self._sender.irrigate(IrrigationRequest(
-            bed=BED, target_pulses=self._pulses, max_run_s=self._max_run_s))
-        if outcome.retry_allowed:
-            return outcome  # BUSY: decide again on the next tick
-        label = f"{level}: {self._config.dose_mm} mm"
-        if outcome.accepted:
-            reason = f"{label} accepted by the MCU"
-        elif outcome.answer is not None:
-            reason = f"{label} rejected by the MCU: {outcome.answer}"
-        else:
-            reason = f"{label} not confirmed: {outcome.error}"
-        decision_id = self._record(now, "irrigate", "sulama", inputs, reason)
-        self._decisions.attach_command(decision_id, outcome.req_id)
-        return outcome
+        decision_id = self._open_decision()
+        if decision_id is None:
+            decision_id = self._record(now, "irrigate", "sulama", inputs, (
+                f"{level}: {self._config.dose_mm} mm asked from the MCU; "
+                "its answer is in the command log"))
+        return self._sender.irrigate(
+            IrrigationRequest(bed=BED, target_pulses=self._pulses, max_run_s=self._max_run_s),
+            before_send=partial(self._decisions.attach_command, decision_id),
+        )
+
+    def _open_decision(self) -> int | None:
+        """The latest rule decision, if it is an irrigate decision nothing has carried out yet.
+
+        Open: none of its commands went out (a storage error) or all were answered
+        BUSY. A decision followed by any other rule decision is never reused.
+        """
+        stored = [item for item in self._decisions.read(bed=BED, is_synthetic=self._is_synthetic)
+                  if item.decision.policy == POLICY]
+        if not stored or stored[-1].decision.action != "irrigate":
+            return None
+        latest = stored[-1]
+        answers = {record.req_id: record.answer
+                   for record in self._commands.read(is_synthetic=self._is_synthetic)}
+        if all(answers.get(req_id) == "BUSY" for req_id in latest.req_ids):
+            return latest.decision_id
+        return None
 
     # --- sensor health -------------------------------------------------------
 
