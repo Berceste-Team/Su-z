@@ -23,3 +23,28 @@ bed = "A"
 times = ["08:00", "18:00"]
 dose_mm = 1.0
 grace_min = 120
+
+# Bed B rule (#34, README §7.5). One dose part per request: 2.0 mm ≈ 340 mL ≈ 50 s at
+# 0.41 L/min (#11). After an accepted request, wait settle_min for the soil to respond.
+# Moisture is the mean over the last window_min. Both probes suspect for backup_after_h:
+# backup dose at the timer slots (#14; Süleyman, 7 Dec 2026).
+# Budget: Normal scenario, 34 mm for 21 Dec – 5 Jan (README §4.3, 14 Dec 2026). Before
+# 21 Dec the same rate (34 mm / 16 days) limits the 72-hour window.
+[bed_b]
+dose_mm = 2.0
+settle_min = 60
+window_min = 10
+backup_after_h = 24
+budget_mm = 34.0
+budget_start = 2026-12-21T00:00:00+03:00
+budget_end = 2027-01-06T00:00:00+03:00
+
+# Not set until E1 (gravimetric calibration) is measured; until then the rule never
+# waters bed B. Add threshold_pct and both probes' measured dry/wet ADC together:
+# threshold_pct = ...
+# [bed_b.calibration.soil_5cm]
+# dry_adc = ...
+# wet_adc = ...
+# [bed_b.calibration.soil_10cm]
+# dry_adc = ...
+# wet_adc = ...

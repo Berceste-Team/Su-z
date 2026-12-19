@@ -1,0 +1,258 @@
+"""Bed B's rule-based policy, the MVP before the forecast model (README §7.5, #34).
+
+Every decision period:
+1. Sensor health (README §7.4, #14): a probe counts only if it has healthy
+   readings in the last window (quality checks: no fault flag, pump off).
+   - One probe suspect: decide with the healthy one.
+   - Both suspect: Güvenli Bekleme, no irrigation. If no healthy reading came
+     for backup_after (24 h), the backup dose is given at bed A's timer slots
+     (Süleyman, 7 Dec 2026, #34): not checked against the budget, but its
+     water counts as used.
+2. Moisture: the mean relative moisture of the healthy probes, from their
+   measured dry/wet calibration (E1). Without a calibrated threshold the rule
+   never waters.
+3. At or below the threshold, one dose part is asked if
+   - no request for this bed was accepted within settle (let the soil respond,
+     README §5.2), and
+   - the dose fits the budget and the 72-hour window (README §7.5 condition 3).
+Python only asks; the MCU safety rules decide (§4.4). BUSY keeps the decision
+open for the next tick; any other answer is recorded and not resent.
+"""
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from math import isfinite
+from types import MappingProxyType
+
+from app.control.commands import CommandOutcome, CommandSender, IrrigationRequest
+from app.ingest.calibration import ProbeCalibration
+from app.ingest.contract import IRRIGATE_REJECT_CODES
+from app.policy.budget import BedHydraulics, Delivery, WaterBudget
+from app.policy.timer import DEFAULT_PART_S, BedTimer, max_run_s_for
+from app.quality.checks import check_soil
+from app.storage.commands import SQLiteCommandLog
+from app.storage.decisions import Decision, SQLiteDecisionLog
+from app.storage.events import SQLiteEventLog
+from app.storage.measurement import Measurement
+from app.storage.sqlite import SQLiteMeasurementStore
+
+BED = "B"
+PROBES = ("soil_5cm", "soil_10cm")
+POLICY = "rules"
+
+
+def _positive(name: str, value: object) -> None:
+    if not isinstance(value, timedelta) or value <= timedelta(0):
+        raise ValueError(f"{name} must be a positive timedelta")
+
+
+@dataclass(frozen=True)
+class BedBConfig:
+    """Rule settings. threshold_pct and calibration come from E1 together, or not at all."""
+
+    threshold_pct: float | None
+    calibration: Mapping[str, ProbeCalibration] | None
+    dose_mm: float
+    settle: timedelta
+    window: timedelta
+    backup_after: timedelta
+    budget: WaterBudget
+
+    def __post_init__(self) -> None:
+        if (self.threshold_pct is None) != (self.calibration is None):
+            raise ValueError("threshold_pct and calibration must be set together")
+        if self.threshold_pct is not None:
+            if (type(self.threshold_pct) not in (int, float) or not isfinite(self.threshold_pct)
+                    or not 0 <= self.threshold_pct <= 100):
+                raise ValueError("threshold_pct must be a percentage from 0 to 100")
+            if (not isinstance(self.calibration, Mapping) or set(self.calibration) != set(PROBES)
+                    or not all(isinstance(c, ProbeCalibration) for c in self.calibration.values())):
+                raise ValueError(f"calibration must give a ProbeCalibration for {PROBES}")
+            object.__setattr__(self, "calibration", MappingProxyType(dict(self.calibration)))
+        if type(self.dose_mm) not in (int, float) or not isfinite(self.dose_mm) or self.dose_mm <= 0:
+            raise ValueError("dose_mm must be a positive finite number")
+        for name in ("settle", "window", "backup_after"):
+            _positive(name, getattr(self, name))
+        if not isinstance(self.budget, WaterBudget) or self.budget.bed != BED:
+            raise ValueError("budget must be bed B's WaterBudget")
+
+
+class BedBRule:
+    """Decide for bed B once per decision period and keep the trail in the decision log."""
+
+    def __init__(
+        self,
+        *,
+        config: BedBConfig,
+        hydraulics: BedHydraulics,
+        store: SQLiteMeasurementStore,
+        events: SQLiteEventLog,
+        commands: SQLiteCommandLog,
+        decisions: SQLiteDecisionLog,
+        sender: CommandSender,
+        backup: BedTimer,
+        is_synthetic: bool,
+    ) -> None:
+        if type(is_synthetic) is not bool or sender.is_synthetic is not is_synthetic:
+            raise ValueError("is_synthetic must be a boolean that matches the sender")
+        if backup.bed != BED or backup.policy != "backup_dose":
+            raise ValueError("backup must be bed B's backup_dose timer")
+        if config.dose_mm > hydraulics.max_part_mm(DEFAULT_PART_S):
+            raise ValueError("dose_mm must fit one dose part of the measured flow")
+        self._config = config
+        self._hydraulics = hydraulics
+        self._store = store
+        self._events = events
+        self._commands = commands
+        self._decisions = decisions
+        self._sender = sender
+        self._backup = backup
+        self._is_synthetic = is_synthetic
+        self._pulses = hydraulics.mm_to_pulses(config.dose_mm)
+        self._max_run_s = max_run_s_for(hydraulics, config.dose_mm)
+
+    def tick(self, now: datetime) -> CommandOutcome | None:
+        if not isinstance(now, datetime) or now.utcoffset() is None:
+            raise ValueError("now must be a timezone-aware datetime")
+        recent = self._readings(now - self._config.window, now)
+        healthy = {probe: [m.sensors[f"{probe}_adc"] for m in recent if self._ok(m, probe)]
+                   for probe in PROBES}
+        used = [probe for probe in PROBES if healthy[probe]]
+        suspect = [probe for probe in PROBES if not healthy[probe]]
+
+        if not used:
+            return self._standby(now)
+        if self._config.threshold_pct is None:
+            return self._wait(now, "normal", {}, (
+                "no moisture threshold yet (E1 calibration pending); bed B is not watered"))
+
+        percents = {probe: None for probe in PROBES}
+        for probe in used:
+            calibration = self._config.calibration[probe]
+            values = [calibration.percent(adc) for adc in healthy[probe]]
+            percents[probe] = sum(values) / len(values)
+        moisture = sum(percents[probe] for probe in used) / len(used)
+        deliveries = self._deliveries(now)
+        inputs = {
+            **{f"{probe}_pct": percents[probe] for probe in PROBES},
+            "probes": ",".join(used),
+            "moisture_pct": moisture,
+            "threshold_pct": self._config.threshold_pct,
+            "window_mm": self._config.budget.window_mm(now, deliveries),
+            "remaining_mm": self._config.budget.remaining_mm(now, deliveries),
+        }
+        note = f"; {', '.join(suspect)} suspect, decided with {', '.join(used)}" if suspect else ""
+        level = f"moisture {moisture:.1f} % vs threshold {self._config.threshold_pct} %{note}"
+
+        if moisture > self._config.threshold_pct:
+            return self._wait(now, "normal", inputs, f"{level}: above the threshold")
+        last = self._last_accepted(now)
+        if last is not None and now - last < self._config.settle:
+            return self._wait(now, "izleme", inputs, (
+                f"{level}: last request at {last:%H:%M} UTC, waiting {self._config.settle} "
+                "for the soil to respond"))
+        if not self._config.budget.allows(self._config.dose_mm, now, deliveries):
+            if self._config.dose_mm > inputs["remaining_mm"]:
+                return self._wait(now, "kritik_su", inputs, (
+                    f"{level}: {self._config.dose_mm} mm exceeds the remaining budget "
+                    f"of {inputs['remaining_mm']:.2f} mm"))
+            return self._wait(now, None, inputs, (
+                f"{level}: {self._config.dose_mm} mm would exceed the 72-hour window "
+                f"({inputs['window_mm']:.2f} mm given)"))
+
+        outcome = self._sender.irrigate(IrrigationRequest(
+            bed=BED, target_pulses=self._pulses, max_run_s=self._max_run_s))
+        if outcome.retry_allowed:
+            return outcome  # BUSY: decide again on the next tick
+        label = f"{level}: {self._config.dose_mm} mm"
+        if outcome.accepted:
+            reason = f"{label} accepted by the MCU"
+        elif outcome.answer is not None:
+            reason = f"{label} rejected by the MCU: {outcome.answer}"
+        else:
+            reason = f"{label} not confirmed: {outcome.error}"
+        decision_id = self._record(now, "irrigate", "sulama", inputs, reason)
+        self._decisions.attach_command(decision_id, outcome.req_id)
+        return outcome
+
+    # --- sensor health -------------------------------------------------------
+
+    def _readings(self, start: datetime, now: datetime) -> list[Measurement]:
+        return [m for m in self._store.read(bed_id=BED, is_synthetic=self._is_synthetic,
+                                            start=start)
+                if m.timestamp <= now]
+
+    @staticmethod
+    def _ok(measurement: Measurement, probe: str) -> bool:
+        health = check_soil(measurement)
+        if health is None:
+            return False
+        return not (health.shallow_suspect if probe == "soil_5cm" else health.deep_suspect)
+
+    def _standby(self, now: datetime) -> CommandOutcome | None:
+        limit = now - self._config.backup_after
+        history = self._readings(limit - timedelta(hours=1), now)
+        observed = any(m.timestamp <= limit for m in history)
+        healthy_since = any(
+            m.timestamp > limit and any(self._ok(m, probe) for probe in PROBES) for m in history)
+        if observed and not healthy_since:
+            outcome = self._backup.tick(now)
+            if outcome is not None:
+                return outcome
+            return self._wait(now, "guvenli_bekleme", {}, (
+                f"both moisture probes suspect for over {self._config.backup_after}: "
+                "no irrigation by the rule; backup dose at the timer slots (#14, #34)"))
+        return self._wait(now, "guvenli_bekleme", {}, (
+            "both moisture probes suspect or without fresh readings: no irrigation (#14)"))
+
+    # --- water history -------------------------------------------------------
+
+    def _deliveries(self, now: datetime) -> list[Delivery]:
+        """Water bed B really received, from the MCU results (pulses → mm)."""
+        deliveries = []
+        for stored in self._events.read_results(is_synthetic=self._is_synthetic):
+            if stored.result.bed != BED or stored.received_at > now:
+                continue
+            # The budget counts backup water like any other (#34, 7 Dec 2026), so the
+            # backup flag does not change a decision; reports read it from the decision log.
+            deliveries.append(Delivery(
+                at=stored.received_at,
+                bed=BED,
+                mm=self._hydraulics.pulses_to_mm(stored.result.pulses),
+                backup=False,
+                is_synthetic=self._is_synthetic,
+            ))
+        return deliveries
+
+    def _last_accepted(self, now: datetime) -> datetime | None:
+        """Latest irrigate request for bed B that may have watered (not rejected)."""
+        times = [
+            record.sent_at for record in self._commands.read(is_synthetic=self._is_synthetic)
+            if record.bed == BED and record.kind == "irrigate" and record.sent_at <= now
+            and record.answer not in IRRIGATE_REJECT_CODES
+        ]
+        return max(times, default=None)
+
+    # --- decision log --------------------------------------------------------
+
+    def _wait(self, now: datetime, state: str | None, inputs: dict, reason: str) -> None:
+        self._record(now, "wait", state, inputs, reason)
+        return None
+
+    def _record(
+        self, now: datetime, action: str, state: str | None, inputs: dict, reason: str,
+    ) -> int:
+        return self._decisions.record(Decision(
+            decided_at=now,
+            bed=BED,
+            policy=POLICY,
+            action=action,
+            state=state,
+            dose_mm=self._config.dose_mm if action == "irrigate" else None,
+            reason=reason,
+            inputs=inputs,
+            confidence=None,
+            shadow=False,
+            is_synthetic=self._is_synthetic,
+        ))

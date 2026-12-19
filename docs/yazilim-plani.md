@@ -345,14 +345,14 @@ su-z/
 │   ├── policy/
 │   │   ├── timer.py            Yatak A: günde iki kez ≈ 1 mm
 │   │   ├── loop.py             10 dakikada bir politikaları çalıştırır (şimdilik Yatak A zamanlayıcısı)
-│   │   ├── rules.py            Yatak B MVP: eşik kuralı
+│   │   ├── rules.py            Yatak B MVP: sağlam sensörlerin nem ortalaması ≤ eşik → 2 mm; sensör arızası #14
 │   │   ├── budget.py           su bütçesi (mm), 72 saat penceresi
 │   │   └── decision_log.py     her kararın girdisi, gerekçesi, sonucu
 │   ├── models/                 baz çizgisi ve 1/3/6 saat nem tahmini
 │   ├── crops/roka.yaml         ürün profili: eşikler, Kc, Ky
 │   ├── scenario/engine.py      FAO-33 senaryo motoru
 │   ├── dashboard/              FastAPI pano (kartta ayrı servis, SQLite'ı okur, port 8000)
-│   ├── settings.toml           yatak alanı, darbe/L, debi, zamanlayıcı saatleri ve dozu, karar periyodu (deploy.sh yalnızca app/'i taşıdığı için burada)
+│   ├── settings.toml           yatak alanı, darbe/L, debi, zamanlayıcı, Yatak B kuralı (doz, bekleme, bütçe; E1 eşiği ve kalibrasyonu), karar periyodu (deploy.sh yalnızca app/'i taşıdığı için burada)
 │   ├── settings.py             settings.toml'u okur ve doğrular
 │   └── runtime.py              ölçüm, MCU sonuç/güvenlik kaydı, heartbeat ve karar döngüsünü kuran giriş noktası
 ├── uno-q-app/                  # kartta ~/ArduinoApps/suiz/ olarak çalışan App Lab uygulaması

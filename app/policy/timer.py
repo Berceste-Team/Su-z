@@ -32,6 +32,12 @@ DEFAULT_PART_S = 50  # #11: dose parts of about 50 s
 RUNTIME_MARGIN = 1.5  # max_run_s = expected run time × 1.5, never above the MCU limit
 
 
+def max_run_s_for(hydraulics: BedHydraulics, dose_mm: float) -> int:
+    """The suiz_irrigate max_run_s for one dose part: expected time × 1.5, MCU limit at most."""
+    expected_s = hydraulics.mm_to_ml(dose_mm) / 1000 / hydraulics.flow_l_per_min * 60
+    return min(MCU_MAX_RUN_S, ceil(expected_s * RUNTIME_MARGIN))
+
+
 @dataclass(frozen=True)
 class TimerSchedule:
     """Daily slot times (local, naive), dose per slot, grace period, time zone."""
@@ -103,8 +109,15 @@ class BedTimer:
         self._policy = policy
         self._is_synthetic = is_synthetic
         self._pulses = hydraulics.mm_to_pulses(schedule.dose_mm)
-        expected_s = hydraulics.mm_to_ml(schedule.dose_mm) / 1000 / hydraulics.flow_l_per_min * 60
-        self._max_run_s = min(MCU_MAX_RUN_S, ceil(expected_s * RUNTIME_MARGIN))
+        self._max_run_s = max_run_s_for(hydraulics, schedule.dose_mm)
+
+    @property
+    def bed(self) -> str:
+        return self._bed
+
+    @property
+    def policy(self) -> str:
+        return self._policy
 
     def tick(self, now: datetime) -> CommandOutcome | None:
         """Handle the latest slot if it is still open. Call every decision period."""
