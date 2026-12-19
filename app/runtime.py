@@ -29,6 +29,7 @@ from app.settings import DEFAULT_SETTINGS, Settings, load_settings
 from app.storage.commands import SQLiteCommandLog
 from app.storage.decisions import SQLiteDecisionLog
 from app.storage.events import SQLiteEventLog
+from app.storage.export_csv import run_nightly_export
 from app.storage.sqlite import SQLiteMeasurementStore
 
 
@@ -50,6 +51,7 @@ def run(
     stale_after_s: float = DEFAULT_STALE_AFTER_S,
     settings: Settings | None = None,
     utcnow: Callable[[], datetime] = _utc_now,
+    export_directory: Path | None = None,
 ) -> None:
     """Open the persistent stores, then receive, decide and beat until stopped."""
     if settings is None:
@@ -84,6 +86,17 @@ def run(
         daemon=True,
     )
 
+    export_stop = Event()
+    export_thread = None
+    if export_directory is not None:
+        export_thread = Thread(
+            target=run_nightly_export,
+            args=(store, export_directory),
+            kwargs={"stop": export_stop},
+            name="daily-csv-export",
+        )
+        export_thread.start()
+
     logger.info("Recording real UNO Q data in %s", database.resolve())
     try:
         while not stop.is_set():
@@ -107,14 +120,19 @@ def run(
                 heartbeat.run(stop)
                 break
     finally:
-        # Stop deciding before the handlers go, so no request is left without its result.
-        decision_stop.set()
-        if decision_loop.is_alive():
-            decision_loop.join(DECISION_LOOP_JOIN_S)
+        try:
+            # Stop deciding before the handlers go, so no request is left without its result.
+            decision_stop.set()
             if decision_loop.is_alive():
-                logger.error("Decision loop did not stop within %s s", DECISION_LOOP_JOIN_S)
-        event_recorder.close()
-        recorder.close()
+                decision_loop.join(DECISION_LOOP_JOIN_S)
+                if decision_loop.is_alive():
+                    logger.error("Decision loop did not stop within %s s", DECISION_LOOP_JOIN_S)
+            event_recorder.close()
+            recorder.close()
+        finally:
+            export_stop.set()
+            if export_thread is not None:
+                export_thread.join()
         logger.info("UNO Q runtime stopped")
 
 
@@ -135,8 +153,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         sig: signal.signal(sig, request_stop) for sig in (signal.SIGINT, signal.SIGTERM)
     }
     try:
-        run(options.database, bridge=board_bridge(), stop=stop, stale_after_s=options.stale_after,
-            settings=load_settings(options.settings))
+        run(
+            options.database, bridge=board_bridge(), stop=stop,
+            stale_after_s=options.stale_after,
+            settings=load_settings(options.settings),
+            export_directory=options.database.parent / "export",
+        )
     except (ImportError, OSError, sqlite3.Error, ValueError) as error:
         logger.error("Cannot run the UNO Q runtime: %s", error)
         return 1
