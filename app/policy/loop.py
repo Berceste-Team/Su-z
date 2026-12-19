@@ -8,6 +8,10 @@ Before each policy the loop asks ready() (Hilal's review of #68): while the
 data pipeline is unhealthy or no heartbeat went out, no policy runs, so no
 request reaches the MCU and no slot is closed. The loop checks again after
 READY_RETRY_S.
+
+The stop signal is also checked before each policy (Hilal's review of #69):
+once shutdown begins, no further policy in the round runs, so no new request
+reaches the MCU.
 """
 
 from collections.abc import Callable, Iterable
@@ -44,6 +48,8 @@ def run_policies(
     while not stop.is_set():
         now = utcnow()
         for policy in policies:
+            if stop.is_set():
+                return
             if not _is_ready(ready):
                 logger.warning("Python is not ready (data or heartbeat); no policy runs, "
                                "checking again in %s s", READY_RETRY_S)

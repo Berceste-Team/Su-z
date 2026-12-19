@@ -1,8 +1,9 @@
-from datetime import time, timedelta
+from datetime import datetime, time, timedelta
 
 import pytest
 
-from app.policy.budget import BedHydraulics
+from app.ingest.calibration import ProbeCalibration
+from app.policy.budget import BedHydraulics, WaterBudget
 from app.policy.timer import TURKEY
 from app.settings import DEFAULT_SETTINGS, load_settings
 
@@ -25,6 +26,26 @@ bed = "A"
 times = ["08:00", "18:00"]
 dose_mm = 1.0
 grace_min = 120
+
+[bed_b]
+dose_mm = 2.0
+settle_min = 60
+window_min = 10
+backup_after_h = 24
+budget_mm = 34.0
+budget_start = 2026-12-21T00:00:00+03:00
+budget_end = 2027-01-06T00:00:00+03:00
+"""
+
+E1 = """threshold_pct = 40.0
+
+[bed_b.calibration.soil_5cm]
+dry_adc = 2600
+wet_adc = 1100
+
+[bed_b.calibration.soil_10cm]
+dry_adc = 2550
+wet_adc = 1150
 """
 
 
@@ -46,6 +67,44 @@ def test_packaged_settings_hold_the_measured_and_decided_values():
     assert settings.timer.grace == timedelta(hours=2)
     assert settings.timer.tz is TURKEY
     assert settings.decision_period_s == 600
+    bed_b = settings.bed_b
+    assert bed_b.dose_mm == 2.0
+    assert bed_b.settle == timedelta(minutes=60)
+    assert bed_b.window == timedelta(minutes=10)
+    assert bed_b.backup_after == timedelta(hours=24)
+    assert bed_b.budget == WaterBudget(
+        bed="B", total_mm=34.0,
+        start=datetime(2026, 12, 21, tzinfo=TURKEY), end=datetime(2027, 1, 6, tzinfo=TURKEY),
+    )
+
+
+def test_packaged_settings_wait_for_e1_before_bed_b_is_watered():
+    bed_b = load_settings(DEFAULT_SETTINGS).bed_b
+    assert bed_b.threshold_pct is None
+    assert bed_b.calibration is None
+
+
+def test_e1_threshold_and_calibration_are_read(tmp_path):
+    bed_b = load_settings(write(tmp_path, VALID + E1)).bed_b
+    assert bed_b.threshold_pct == 40.0
+    assert dict(bed_b.calibration) == {
+        "soil_5cm": ProbeCalibration(dry_adc=2600, wet_adc=1100),
+        "soil_10cm": ProbeCalibration(dry_adc=2550, wet_adc=1150),
+    }
+
+
+@pytest.mark.parametrize("old, new", [
+    ("threshold_pct = 40.0\n", ""),
+    ("[bed_b.calibration.soil_10cm]\ndry_adc = 2550\nwet_adc = 1150\n", ""),
+    ("wet_adc = 1150", "wet_adc = 1150\nwet = 1"),
+    ("threshold_pct = 40.0", "threshold_pct = 140.0"),
+    ("dry_adc = 2600", "dry_adc = 4095"),
+])
+def test_invalid_e1_values_are_rejected(tmp_path, old, new):
+    text = VALID + E1
+    assert old in text
+    with pytest.raises(ValueError):
+        load_settings(write(tmp_path, text.replace(old, new, 1)))
 
 
 def test_packaged_settings_ship_inside_the_deployed_app_package():
@@ -88,6 +147,15 @@ def test_hydraulics_cannot_be_changed_after_loading(tmp_path):
     ("grace_min = 120", "grace_min = 0"),
     ("grace_min = 120", "grace_min = true"),
     ("grace_min = 120", 'grace_min = "120"'),
+    ("dose_mm = 2.0", "dose_mm = 2.5"),
+    ("settle_min = 60", "settle_min = 0"),
+    ("window_min = 10", "window_min = 10.5"),
+    ("backup_after_h = 24", "backup_after_h = -24"),
+    ("budget_mm = 34.0", "budget_mm = 0"),
+    ("budget_end = 2027-01-06T00:00:00+03:00", "budget_end = 2026-12-20T00:00:00+03:00"),
+    ("budget_end = 2027-01-06T00:00:00+03:00", "budget_end = 2027-01-06T00:00:00"),
+    ("budget_end = 2027-01-06T00:00:00+03:00", 'budget_end = "2027-01-06"'),
+    ("[bed_b]", "[bed_c]"),
 ])
 def test_invalid_settings_are_rejected(tmp_path, old, new):
     assert old in VALID

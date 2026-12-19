@@ -114,3 +114,18 @@ def test_only_a_true_readiness_counts():
     run_policies((policy,), stop=timeline, period_s=600, utcnow=timeline.utcnow,
                  ready=lambda: "yes")
     assert policy.ticks == []
+
+
+def test_a_stop_during_a_round_runs_no_further_policy():
+    timeline = Timeline(waits_before_stop=5)
+
+    class Stopping(Policy):
+        def tick(self, now):
+            super().tick(now)
+            timeline.remaining = -1  # shutdown begins while this policy runs
+
+    first, second = Stopping(), Policy()
+    run_policies((first, second), stop=timeline, period_s=600, utcnow=timeline.utcnow)
+    assert len(first.ticks) == 1
+    assert second.ticks == []
+    assert timeline.waits == []

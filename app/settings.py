@@ -1,4 +1,4 @@
-"""Load the runtime settings: bed hydraulics, the timer and the decision period.
+"""Load the runtime settings: bed hydraulics, the timer, bed B's rule and the decision period.
 
 The file is TOML (tomllib, standard library) and sits inside the app package,
 because scripts/deploy.sh copies only app/ to the board. Every value is
@@ -12,14 +12,20 @@ from pathlib import Path
 from types import MappingProxyType
 import tomllib
 
+from app.ingest.calibration import ProbeCalibration
 from app.ingest.contract import BEDS
-from app.policy.budget import BedHydraulics
+from app.policy.budget import BedHydraulics, WaterBudget
+from app.policy.rules import PROBES, BedBConfig
 from app.policy.timer import DEFAULT_PART_S, TimerSchedule
 
 DEFAULT_SETTINGS = Path(__file__).with_name("settings.toml")
-_TOP_KEYS = {"decision_period_s", "beds", "timer"}
+_TOP_KEYS = {"decision_period_s", "beds", "timer", "bed_b"}
 _BED_KEYS = {"area_m2", "pulses_per_liter", "flow_l_per_min"}
 _TIMER_KEYS = {"bed", "times", "dose_mm", "grace_min"}
+_BED_B_KEYS = {"dose_mm", "settle_min", "window_min", "backup_after_h",
+               "budget_mm", "budget_start", "budget_end"}
+_E1_KEYS = {"threshold_pct", "calibration"}  # optional until E1 is measured
+_CALIBRATION_KEYS = {"dry_adc", "wet_adc"}
 
 
 @dataclass(frozen=True)
@@ -28,12 +34,13 @@ class Settings:
     timer_bed: str
     timer: TimerSchedule
     decision_period_s: int
+    bed_b: BedBConfig
 
 
-def _table(value: object, keys: set[str], where: str) -> dict:
+def _table(value: object, keys: set[str], where: str, optional: set[str] = frozenset()) -> dict:
     if not isinstance(value, dict):
         raise ValueError(f"{where} must be a table")
-    if set(value) != keys:
+    if not keys <= set(value) <= keys | optional:
         unknown, missing = sorted(set(value) - keys), sorted(keys - set(value))
         raise ValueError(f"{where}: unknown keys {unknown}, missing keys {missing}")
     return value
@@ -52,6 +59,32 @@ def _clock_time(value: object) -> time:
         return time.fromisoformat(value)
     except ValueError:
         raise ValueError(f"timer time {value!r} is not a valid HH:MM time") from None
+
+
+def _bed_b(value: object) -> BedBConfig:
+    table = _table(value, _BED_B_KEYS, "[bed_b]", optional=_E1_KEYS)
+    calibration = None
+    if "calibration" in table:
+        probes = _table(table["calibration"], set(PROBES), "[bed_b.calibration]")
+        calibration = {
+            probe: ProbeCalibration(**_table(probes[probe], _CALIBRATION_KEYS,
+                                             f"[bed_b.calibration.{probe}]"))
+            for probe in PROBES
+        }
+    return BedBConfig(
+        threshold_pct=table.get("threshold_pct"),
+        calibration=calibration,
+        dose_mm=table["dose_mm"],
+        settle=timedelta(minutes=_whole(table["settle_min"], "[bed_b] settle_min")),
+        window=timedelta(minutes=_whole(table["window_min"], "[bed_b] window_min")),
+        backup_after=timedelta(hours=_whole(table["backup_after_h"], "[bed_b] backup_after_h")),
+        budget=WaterBudget(
+            bed="B",
+            total_mm=table["budget_mm"],
+            start=table["budget_start"],  # WaterBudget requires a UTC offset
+            end=table["budget_end"],
+        ),
+    )
 
 
 def load_settings(path: Path = DEFAULT_SETTINGS) -> Settings:
@@ -81,9 +114,14 @@ def load_settings(path: Path = DEFAULT_SETTINGS) -> Settings:
     if timedelta(seconds=period) >= schedule.grace:
         raise ValueError("decision_period_s must be shorter than the timer grace period")
 
+    bed_b = _bed_b(data["bed_b"])
+    if bed_b.dose_mm > hydraulics["B"].max_part_mm(DEFAULT_PART_S):
+        raise ValueError("[bed_b] dose_mm must fit one dose part of the measured flow")
+
     return Settings(
         hydraulics=MappingProxyType(hydraulics),
         timer_bed=timer["bed"],
         timer=schedule,
         decision_period_s=period,
+        bed_b=bed_b,
     )

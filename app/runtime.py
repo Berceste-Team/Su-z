@@ -1,8 +1,8 @@
 """Run Suİz inside the UNO Q App Lab Python environment.
 
 The runtime records real measurements and the MCU's irrigation results and
-safety events, sends the heartbeat, and runs the decision loop. The decision
-loop currently holds bed A's timer; bed B's rule joins it later (#34).
+safety events, sends the heartbeat, and runs the decision loop: bed A's
+timer and bed B's rule with its sensor-fault backup dose (#34).
 """
 
 import argparse
@@ -26,6 +26,7 @@ from app.ingest.bridge_adapter import (
     board_bridge,
 )
 from app.policy.loop import run_policies
+from app.policy.rules import BedBRule
 from app.policy.timer import BedTimer
 from app.settings import DEFAULT_SETTINGS, Settings, load_settings
 from app.storage.commands import SQLiteCommandLog
@@ -78,18 +79,40 @@ def run(
     recorder = BridgeRecorder(bridge, store.save, stale_after_s=stale_after_s)
     event_recorder = BridgeEventRecorder(bridge, events, utcnow=utcnow)
     heartbeat = HeartbeatSender(recorder, healthy=recorder.healthy)
+    sender = CommandSender(bridge, commands, is_synthetic=False, clock=utcnow)
     timer = BedTimer(
         bed=settings.timer_bed,
         schedule=settings.timer,
         hydraulics=settings.hydraulics[settings.timer_bed],
-        sender=CommandSender(bridge, commands, is_synthetic=False, clock=utcnow),
+        sender=sender,
         decisions=decisions,
         is_synthetic=False,
     )
+    bed_b = BedBRule(
+        config=settings.bed_b,
+        hydraulics=settings.hydraulics["B"],
+        store=store,
+        events=events,
+        commands=commands,
+        decisions=decisions,
+        sender=sender,
+        backup=BedTimer(
+            bed="B",
+            schedule=settings.timer,
+            hydraulics=settings.hydraulics["B"],
+            sender=sender,
+            decisions=decisions,
+            policy="backup_dose",
+            is_synthetic=False,
+        ),
+        is_synthetic=False,
+    )
+    if settings.bed_b.threshold_pct is None:
+        logger.warning("Bed B has no moisture threshold yet (E1 pending); its rule will not water")
     decision_stop = Event()
     decision_loop = Thread(
         target=run_policies,
-        args=((timer,),),
+        args=((timer, bed_b),),
         kwargs={
             "stop": decision_stop,
             "period_s": settings.decision_period_s,

@@ -1,4 +1,4 @@
-"""The runtime wires the bed A timer and the MCU's result and safety messages."""
+"""The runtime wires bed A's timer, bed B's rule and the MCU's result and safety messages."""
 
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
@@ -15,11 +15,13 @@ from app.ingest.contract import (
     SUIZ_SAFETY,
     Reading,
 )
+from app.ingest.mock_adapter import v1_to_measurement
 from app.runtime import READY_HEARTBEAT_S, ready_to_irrigate, run
 from app.settings import DEFAULT_SETTINGS, load_settings
 from app.storage.commands import SQLiteCommandLog
 from app.storage.decisions import SQLiteDecisionLog
 from app.storage.events import SQLiteEventLog
+from app.storage.sqlite import SQLiteMeasurementStore
 
 
 AT_0805_TRT = datetime(2026, 12, 19, 5, 5, tzinfo=timezone.utc)
@@ -75,11 +77,11 @@ class FakeBridge:
         return self.answer
 
 
-def run_in_background(database, bridge, now):
+def run_in_background(database, bridge, now, settings=None):
     stop = Event()
     thread = Thread(target=run, args=(database,), kwargs={
         "bridge": bridge, "stop": stop, "utcnow": lambda: now,
-        "settings": load_settings(DEFAULT_SETTINGS),
+        "settings": settings or load_settings(DEFAULT_SETTINGS),
     })
     thread.start()
     return stop, thread
@@ -185,7 +187,7 @@ def test_timer_slot_is_requested_from_the_mcu_and_its_result_is_stored(database)
     assert bridge.calls == [(SUIZ_IRRIGATE, 1, 1, "A", 335, 39)]
     assert bridge.handlers == {}
 
-    stored, = SQLiteDecisionLog(database).read()
+    stored, = SQLiteDecisionLog(database).read(bed="A")
     assert stored.req_ids == (1,)
     assert stored.decision.policy == "timer"
     assert stored.decision.bed == "A"
@@ -220,7 +222,7 @@ def test_restart_in_the_same_slot_does_not_water_again(database):
     finally:
         finish(stop, thread)
     assert second.calls == []
-    assert len(SQLiteDecisionLog(database).read()) == 1
+    assert len(SQLiteDecisionLog(database).read(bed="A")) == 1
 
 
 def test_no_request_outside_a_slot(database):
@@ -233,7 +235,7 @@ def test_no_request_outside_a_slot(database):
     assert bridge.calls == []
 
 
-def test_bed_b_is_never_watered_by_the_runtime_yet(database):
+def test_bed_b_is_not_watered_before_e1_values_are_set(database):
     bridge = FakeBridge()
     stop, thread = run_in_background(database, bridge, AT_0805_TRT)
     try:
@@ -257,6 +259,41 @@ def test_failed_event_handler_registration_is_retried_cleanly(database, monkeypa
     assert "router unavailable" in caplog.text
     assert bridge.calls == [(SUIZ_IRRIGATE, 1, 1, "A", 335, 39)]
 
+
+E1 = """threshold_pct = 40.0
+
+[bed_b.calibration.soil_5cm]
+dry_adc = 2600
+wet_adc = 1100
+
+[bed_b.calibration.soil_10cm]
+dry_adc = 2600
+wet_adc = 1100
+"""
+
+
+def test_dry_bed_b_is_watered_by_its_rule(database, tmp_path):
+    custom = tmp_path / "settings.toml"
+    custom.write_text(DEFAULT_SETTINGS.read_text(encoding="utf-8") + E1, encoding="utf-8")
+    database.parent.mkdir(parents=True)
+    store = SQLiteMeasurementStore(database)
+    store.initialize()
+    for minute in range(10):
+        sample = Reading(1, "B", minute, minute * 60_000, 2300, 2300, 0, 0, 0, 1, 0)
+        at = AT_1300_TRT - timedelta(minutes=minute)
+        store.save(v1_to_measurement(
+            {"name": SUIZ_READING, "args": sample, "timestamp": at.isoformat(),
+             "is_synthetic": False}, source="uno-q-bridge"))
+
+    bridge = FakeBridge()
+    stop, thread = run_in_background(database, bridge, AT_1300_TRT, load_settings(custom))
+    try:
+        assert bridge.called.wait(TIMEOUT_S)
+    finally:
+        finish(stop, thread)
+    assert bridge.calls == [(SUIZ_IRRIGATE, 1, 1, "B", 645, 60)]
+    stored = SQLiteDecisionLog(database).decision_for(1)
+    assert (stored.decision.policy, stored.decision.state) == ("rules", "sulama")
 
 
 class Health:
