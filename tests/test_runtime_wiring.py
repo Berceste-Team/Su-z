@@ -1,6 +1,7 @@
 """The runtime wires the bed A timer and the MCU's result and safety messages."""
 
-from datetime import datetime, timezone
+from dataclasses import replace
+from datetime import datetime, timedelta, timezone
 from threading import Event, Thread
 import time
 
@@ -124,6 +125,33 @@ def test_no_request_while_one_stream_is_missing(database):
     finally:
         finish(stop, thread)
     assert bridge.calls == []
+
+
+def test_a_stream_that_goes_stale_stops_requests_until_it_returns(database):
+    clock = {"now": AT_0805_TRT - timedelta(minutes=35)}  # 07:30: healthy before the slot
+    bridge = FakeBridge()
+    stop = Event()
+    thread = Thread(target=run, args=(database,), kwargs={
+        "bridge": bridge, "stop": stop, "utcnow": lambda: clock["now"],
+        # One-second decision period so the scenario plays out quickly.
+        "settings": replace(load_settings(DEFAULT_SETTINGS), decision_period_s=1),
+        "stale_after_s": 0.3,
+    })
+    thread.start()
+    try:
+        deadline = time.monotonic() + TIMEOUT_S
+        while not bridge.heartbeats and time.monotonic() < deadline:
+            time.sleep(0.02)
+        assert bridge.heartbeats
+        bridge.streams = ("A", "ENV")  # bed B stops reporting
+        time.sleep(0.6)  # older than stale_after_s
+        clock["now"] = AT_0805_TRT
+        assert not bridge.called.wait(0.6)
+        bridge.streams = ("A", "B", "ENV")
+        assert bridge.called.wait(TIMEOUT_S)
+    finally:
+        finish(stop, thread)
+    assert bridge.calls == [(SUIZ_IRRIGATE, 1, 1, "A", 335, 39)]
 
 
 def test_the_slot_stays_open_until_python_is_healthy(database):
