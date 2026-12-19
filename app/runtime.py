@@ -8,6 +8,7 @@ timer and bed B's rule with its sensor-fault backup dose (#34).
 import argparse
 from collections.abc import Callable, Sequence
 from datetime import datetime, timezone
+from functools import partial
 import logging
 from pathlib import Path
 import signal
@@ -16,6 +17,7 @@ from threading import Event, Thread
 
 from app.control.commands import CommandSender
 from app.control.heartbeat import HeartbeatSender, StopSignal
+from app.ingest.contract import HEARTBEAT_PERIOD_S
 from app.ingest.bridge_adapter import (
     DEFAULT_STALE_AFTER_S,
     BridgeEventRecorder,
@@ -37,11 +39,18 @@ from app.storage.sqlite import SQLiteMeasurementStore
 DEFAULT_DATABASE = Path("/app/data/suiz.sqlite")
 REGISTRATION_RETRY_S = 5
 DECISION_LOOP_JOIN_S = 30
+# A request goes out only after a heartbeat in the last two periods (#68 review).
+READY_HEARTBEAT_S = 2 * HEARTBEAT_PERIOD_S
 logger = logging.getLogger(__name__)
 
 
 def _utc_now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def ready_to_irrigate(recorder: BridgeRecorder, heartbeat: HeartbeatSender) -> bool:
+    """Fresh writes from A, B and ENV, and a heartbeat sent in the last two periods."""
+    return recorder.healthy() and heartbeat.sent_within(READY_HEARTBEAT_S)
 
 
 def run(
@@ -104,7 +113,12 @@ def run(
     decision_loop = Thread(
         target=run_policies,
         args=((timer, bed_b),),
-        kwargs={"stop": decision_stop, "period_s": settings.decision_period_s, "utcnow": utcnow},
+        kwargs={
+            "stop": decision_stop,
+            "period_s": settings.decision_period_s,
+            "utcnow": utcnow,
+            "ready": partial(ready_to_irrigate, recorder, heartbeat),
+        },
         name="decision-loop",
         daemon=True,
     )

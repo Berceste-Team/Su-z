@@ -10,6 +10,7 @@ The Bridge is passed in; on the UNO Q the runtime passes arduino.app_utils.Bridg
 
 from collections.abc import Callable
 import logging
+from threading import Lock
 import time
 from typing import Protocol
 
@@ -56,6 +57,8 @@ class HeartbeatSender:
         self._healthy = healthy
         self._monotonic = monotonic
         self._seq = 0
+        self._last_sent: float | None = None
+        self._lock = Lock()
 
     def _is_healthy(self) -> bool:
         try:
@@ -79,7 +82,18 @@ class HeartbeatSender:
         except Exception:
             logger.exception("heartbeat %d could not be sent", seq)
             return False
+        with self._lock:
+            self._last_sent = self._monotonic()
         return True
+
+    def sent_within(self, seconds: float) -> bool:
+        """Whether a heartbeat was sent successfully less than seconds ago.
+
+        Thread-safe, so the decision loop can ask before each request (#68 review).
+        """
+        with self._lock:
+            last = self._last_sent
+        return last is not None and self._monotonic() - last < seconds
 
     def run(self, stop: StopSignal) -> None:
         """Send on the normal cadence, or recheck health after a withheld beat.
