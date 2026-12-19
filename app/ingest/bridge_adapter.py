@@ -1,4 +1,4 @@
-"""Record validated UNO Q measurements through the Arduino Bridge."""
+"""Record validated UNO Q measurements and MCU events through the Arduino Bridge."""
 
 from collections.abc import Callable
 from dataclasses import replace
@@ -12,9 +12,19 @@ import time
 from typing import Protocol
 
 from app.control.heartbeat import NotifyBridge
+from app.storage.events import SQLiteEventLog
 from app.storage.measurement import Measurement
 
-from .contract import Ambient, BEDS, SUIZ_AMBIENT, SUIZ_READING, VERSION
+from .contract import (
+    Ambient,
+    BEDS,
+    SUIZ_AMBIENT,
+    SUIZ_IRRIGATION_RESULT,
+    SUIZ_READING,
+    SUIZ_SAFETY,
+    VERSION,
+    validate_event,
+)
 from .mock_adapter import v1_to_measurement
 
 
@@ -23,6 +33,8 @@ DEFAULT_STALE_AFTER_S = 90.0
 
 
 class BridgeTransport(NotifyBridge, Protocol):
+    def call(self, name: str, *args: object) -> object: ...
+
     def provide(self, name: str, handler: Callable[..., None]) -> None: ...
 
     def unprovide(self, name: str) -> None: ...
@@ -163,3 +175,67 @@ class BridgeRecorder:
             with self._health_lock:
                 self._saved_at.clear()
             raise
+
+
+class BridgeEventRecorder:
+    """Save the MCU's suiz_irrigation_result and suiz_safety messages (§4.3, §4.5).
+
+    Every message is validated, stamped with its UTC receipt time and stored as
+    real data. A bad message or a storage failure is logged; nothing is raised
+    back into the Bridge.
+    """
+
+    def __init__(
+        self,
+        bridge: BridgeTransport,
+        events: SQLiteEventLog,
+        *,
+        utcnow: Callable[[], datetime] = _utc_now,
+    ) -> None:
+        self._bridge = bridge
+        self._events = events
+        self._utcnow = utcnow
+        self._lock = Lock()
+        self._active = False
+        self._registered: list[str] = []
+
+    def start(self) -> None:
+        with self._lock:
+            self._active = True
+        try:
+            for name in (SUIZ_IRRIGATION_RESULT, SUIZ_SAFETY):
+                self._bridge.provide(name, partial(self._receive, name))
+                self._registered.append(name)
+        except Exception:
+            self.close()
+            raise
+
+    def close(self) -> None:
+        with self._lock:
+            self._active = False
+        while self._registered:
+            name = self._registered.pop()
+            try:
+                self._bridge.unprovide(name)
+            except Exception:
+                logger.exception("Could not unregister Bridge handler %s", name)
+
+    def _receive(self, name: str, *args: object) -> None:
+        received_at = self._utcnow()
+        try:
+            event = validate_event(name, args)
+        except ValueError as error:
+            logger.warning("Rejected Bridge message %s: %s", name, error)
+            return
+        with self._lock:
+            if not self._active:
+                return
+            try:
+                if name == SUIZ_IRRIGATION_RESULT:
+                    self._events.save_result(event, received_at=received_at, is_synthetic=False)
+                else:
+                    self._events.save_safety(event, received_at=received_at, is_synthetic=False)
+            except Exception:
+                logger.exception("Could not store Bridge message %s: %s", name, args)
+                return
+        logger.info("Stored MCU message %s: %s", name, args)

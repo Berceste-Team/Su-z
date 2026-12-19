@@ -1,27 +1,55 @@
-"""Run the real-data recorder inside the UNO Q App Lab Python environment."""
+"""Run Suİz inside the UNO Q App Lab Python environment.
+
+The runtime records real measurements and the MCU's irrigation results and
+safety events, sends the heartbeat, and runs the decision loop. The decision
+loop currently holds bed A's timer; bed B's rule joins it later (#34).
+"""
 
 import argparse
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from datetime import datetime, timezone
+from functools import partial
 import logging
 from pathlib import Path
 import signal
 import sqlite3
 from threading import Event, Thread
 
+from app.control.commands import CommandSender
 from app.control.heartbeat import HeartbeatSender, StopSignal
+from app.ingest.contract import HEARTBEAT_PERIOD_S
 from app.ingest.bridge_adapter import (
     DEFAULT_STALE_AFTER_S,
+    BridgeEventRecorder,
     BridgeRecorder,
     BridgeTransport,
     board_bridge,
 )
+from app.policy.loop import run_policies
+from app.policy.timer import BedTimer
+from app.settings import DEFAULT_SETTINGS, Settings, load_settings
+from app.storage.commands import SQLiteCommandLog
+from app.storage.decisions import SQLiteDecisionLog
+from app.storage.events import SQLiteEventLog
 from app.storage.export_csv import run_nightly_export
 from app.storage.sqlite import SQLiteMeasurementStore
 
 
 DEFAULT_DATABASE = Path("/app/data/suiz.sqlite")
 REGISTRATION_RETRY_S = 5
+DECISION_LOOP_JOIN_S = 30
+# A request goes out only after a heartbeat in the last two periods (#68 review).
+READY_HEARTBEAT_S = 2 * HEARTBEAT_PERIOD_S
 logger = logging.getLogger(__name__)
+
+
+def _utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def ready_to_irrigate(recorder: BridgeRecorder, heartbeat: HeartbeatSender) -> bool:
+    """Fresh writes from A, B and ENV, and a heartbeat sent in the last two periods."""
+    return recorder.healthy() and heartbeat.sent_within(READY_HEARTBEAT_S)
 
 
 def run(
@@ -30,14 +58,47 @@ def run(
     bridge: BridgeTransport,
     stop: StopSignal,
     stale_after_s: float = DEFAULT_STALE_AFTER_S,
+    settings: Settings | None = None,
+    utcnow: Callable[[], datetime] = _utc_now,
     export_directory: Path | None = None,
 ) -> None:
-    """Open the persistent store and receive real data until stopped."""
+    """Open the persistent stores, then receive, decide and beat until stopped."""
+    if settings is None:
+        settings = load_settings()
     database.parent.mkdir(parents=True, exist_ok=True)
     store = SQLiteMeasurementStore(database)
     store.initialize()
+    events = SQLiteEventLog(database)
+    events.initialize()
+    commands = SQLiteCommandLog(database)
+    commands.initialize()
+    decisions = SQLiteDecisionLog(database)
+    decisions.initialize()
+
     recorder = BridgeRecorder(bridge, store.save, stale_after_s=stale_after_s)
+    event_recorder = BridgeEventRecorder(bridge, events, utcnow=utcnow)
     heartbeat = HeartbeatSender(recorder, healthy=recorder.healthy)
+    timer = BedTimer(
+        bed=settings.timer_bed,
+        schedule=settings.timer,
+        hydraulics=settings.hydraulics[settings.timer_bed],
+        sender=CommandSender(bridge, commands, is_synthetic=False, clock=utcnow),
+        decisions=decisions,
+        is_synthetic=False,
+    )
+    decision_stop = Event()
+    decision_loop = Thread(
+        target=run_policies,
+        args=((timer,),),
+        kwargs={
+            "stop": decision_stop,
+            "period_s": settings.decision_period_s,
+            "utcnow": utcnow,
+            "ready": partial(ready_to_irrigate, recorder, heartbeat),
+        },
+        name="decision-loop",
+        daemon=True,
+    )
 
     export_stop = Event()
     export_thread = None
@@ -50,37 +111,49 @@ def run(
         )
         export_thread.start()
 
-    logger.info("Recording real UNO Q measurements in %s", database.resolve())
+    logger.info("Recording real UNO Q data in %s", database.resolve())
     try:
         while not stop.is_set():
             try:
                 recorder.start()
+                event_recorder.start()
             except ValueError:
                 # The SDK also reports competing handler ownership this way.
                 raise
             except Exception as error:
+                recorder.close()
                 logger.warning(
                     "Bridge registration failed: %s. Retrying in %s seconds.",
                     error, REGISTRATION_RETRY_S,
                 )
                 stop.wait(REGISTRATION_RETRY_S)
             else:
-                logger.info("Bridge handlers registered for suiz_reading and suiz_ambient")
+                logger.info("Bridge handlers registered; decision loop every %s s",
+                            settings.decision_period_s)
+                decision_loop.start()
                 heartbeat.run(stop)
                 break
     finally:
         try:
+            # Stop deciding before the handlers go, so no request is left without its result.
+            decision_stop.set()
+            if decision_loop.is_alive():
+                decision_loop.join(DECISION_LOOP_JOIN_S)
+                if decision_loop.is_alive():
+                    logger.error("Decision loop did not stop within %s s", DECISION_LOOP_JOIN_S)
+            event_recorder.close()
             recorder.close()
         finally:
             export_stop.set()
             if export_thread is not None:
                 export_thread.join()
-        logger.info("UNO Q recorder stopped")
+        logger.info("UNO Q runtime stopped")
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--database", type=Path, default=DEFAULT_DATABASE)
+    parser.add_argument("--settings", type=Path, default=DEFAULT_SETTINGS)
     parser.add_argument("--stale-after", type=float, default=DEFAULT_STALE_AFTER_S,
                         help="maximum age of a successful write per stream, in seconds")
     options = parser.parse_args(argv)
@@ -97,10 +170,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         run(
             options.database, bridge=board_bridge(), stop=stop,
             stale_after_s=options.stale_after,
+            settings=load_settings(options.settings),
             export_directory=options.database.parent / "export",
         )
     except (ImportError, OSError, sqlite3.Error, ValueError) as error:
-        logger.error("Cannot run the UNO Q recorder: %s", error)
+        logger.error("Cannot run the UNO Q runtime: %s", error)
         return 1
     finally:
         for sig, handler in previous.items():

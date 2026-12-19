@@ -160,3 +160,24 @@ def test_wait_shortens_by_the_time_spent_sending():
 def test_period_must_be_positive_whole_seconds_below_timeout(period):
     with pytest.raises(ValueError):
         HeartbeatSender(NotifyOnlyBridge(), period_s=period)
+
+
+def test_sent_within_reports_only_successful_recent_beats():
+    clock = FakeTime(stop_after_waits=99)
+    bridge = NotifyOnlyBridge(failures=[ConnectionError("router down")])
+    heartbeat = HeartbeatSender(bridge, monotonic=clock.monotonic)
+    assert not heartbeat.sent_within(30)  # nothing sent yet
+    heartbeat.beat()  # fails
+    assert not heartbeat.sent_within(30)
+    heartbeat.beat()
+    assert heartbeat.sent_within(30)
+    clock.now += 30
+    assert not heartbeat.sent_within(30)
+
+
+def test_a_withheld_beat_is_not_a_sent_beat():
+    clock = FakeTime(stop_after_waits=99)
+    heartbeat = HeartbeatSender(NotifyOnlyBridge(), healthy=lambda: False,
+                                monotonic=clock.monotonic)
+    heartbeat.beat()
+    assert not heartbeat.sent_within(30)
