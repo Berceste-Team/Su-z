@@ -24,9 +24,14 @@
 | **Örnek tarla ölçeği** | 1 dekar (1000 m²), mm tabanlı dijital ikiz / senaryo motoru ile |
 | **Geliştirme dönemi** | 15 Ekim – 30 Aralık 2026 |
 | **Doğrulama** | A/B deneyi: Suİz ve zamanlayıcı tabanlı geleneksel sulama; hızlı döngülü model bitki: roka (3–4 hafta; bu deneyde 29 Kasım – 6 Ocak, 38 gün, kış koşulları) |
-| **Yayın** | GitHub, Arduino Project Hub ve maker.robotistan.com (yayın penceresi: 30 Aralık 2026 – 15 Ocak 2027) |
-| **Durum** | 20 Aralık 2026: 19 Aralık'ta Adım 5A (kovalar yerde, şamandıralar, teflonlu çekvalf, YF-S401, tam ortadan damlatma hortumları), E1 gravimetrik nem kalibrasyonu (`S2/S3/S7/S8`, eşik `%40`, `app/settings.toml`'da) ve buat dış kablolaması (DHT22 hariç) tamamlandı; yazılımda PR #60, #65, #67, #68, #69 ve #70 merge edildi. Kalan: DHT22 bağlantısı, hortum delikleri, App Lab sketch teyidi ve M1/M2/E3 doğrulaması → **20 Aralık kod dondurma**, **21 Aralık – 5 Ocak (16 gün) E5 A/B** (§9.2, §11) |
+| **Yayın** | GitHub, Arduino Project Hub ve maker.robotistan.com (ekip takvimi: 30 Aralık 2026 – 17 Ocak 2027) |
+| **Durum** | 20 Aralık 2026 (akşamüstü): **M1 geçti** (DHT22 sera tavanına gölgelikle bağlandı, hortum delikleri açıldı, 2 arızalı jumper değiştirildi, `~/Su-z` karta klonlanıp `deploy.sh` çalıştırıldı, `suiz.sqlite` gerçek kayıtları ve `TANK_LOW` + 4 L ile iki hatta `tank=1` doğrulandı). Canlı pompa testlerinde `3–6 µs` EMI **`1 kHz / N=8`** için geçici filtre testinde gözlenen çapraz darbe sayısı sıfırdı (`B`: 97 darbe ≈ 51 mL / ~45 mL mezür, çapraz `A=0`). Kovalar `47–48 cm` yükseltildi (`≈ 40 cm` başlık; A: `10 → 100 mL / 20 sn = 0,30 L/dk`). **Ara verildi:** Kova A suyu değişip **`YF-S401 A`** (100 mL'de 3 darbe) kontrol edilecek, **`B`** hattı debisi (`≈ 0,135 L/dk`, `60 sn` sınırı riski) düzeltilecek; ardından `1 kHz / N=8` filtre repoya işlenip M2/E3 tamamlanacak → dondurma ve E5 A/B (§9.2, §11) |
 | **Güncel takip** | [Proje sitesi](https://berceste-team.github.io/Su-z/) tek veri kaynağıdır; görevler GitHub issue'larında tutulur, bkz. yukarıdaki not ve [AGENTS.md](AGENTS.md) |
+
+> 20 Aralık 2026 · Ekip, yayın döneminin bitişini 17 Ocak 2027 olarak güncelledi. Düşük debiyi artırmak için iki kovanın masa üstünde denenmesi planlandı. En dolu su yüzeyi en alçak damlatma deliğinin altında kalmalı. Hedef her hat için 0,50–0,70 L/dk. YF-S401 için satıcının alt sınırı 5 V olduğundan 3,3 V beslemeden 5 V’a geçilecek. D2/D3 girişleri için 3,3 V sinyal dönüşümü gerekiyor. Önce eldeki 6 × 10 kΩ ve 4 × 20 kΩ dirençle iki bağımsız kanal denenecek. Amaç yeni parça almadan sinyal seviyesini uyarlamak. Pompa paraziti altında doğrulama bekleniyor.
+>
+> Kova A başlangıçta yaklaşık 4 L, son ölçümde 4 L çizgisinin biraz altındaydı. İlk 10 mL de kovaya geri döndü. Kova çizgilerinden Kasa A’ya giden test suyu hesaplanamıyor. Kasa B’ye su ulaşmadı.
+
 
 ## 📑 İçindekiler
 
@@ -396,6 +401,8 @@ Sulama; şu koşulların **tümü** sağlandığında istenir:
 3. Son 72 saatte verilen su + planlanan doz ≤ 1,5 × 3 × bütçe_hızı (72 saatlik kayan pencere).
 4. Depo seviyesi güvenli aralıktadır.
 
+> **20 Aralık 2026 kararı.** Deney bütçesini korumak için B’nin yedek dozu da toplam bütçeye ve 72 saatlik sınıra tabi olacak. Biri aşılacaksa istek gönderilmeyecek ve uyarı kaydedilecek. Zorunlu elle sulama deney sapması olarak kaydedilecek. Bu ön kontrol henüz kodda yok.
+
 **Karar durumları**
 
 | Durum | Koşul (özet) | Eylem |
@@ -581,7 +588,7 @@ Aşağıdaki değerler **tasarım hedefleridir**; sonuçlar hedefin altında kal
 
 ## 11. Proje Geliştirme Takvimi ve Kilometre Taşları
 
-Takvim, yarışmanın resmî aşamalarına göre kurgulanmıştır: başvuru 1 Ekim'de kapanır; ön değerlendirme ve kit gönderimi 1–15 Ekim; geliştirme **15 Ekim – 30 Aralık**; yayın ve değerlendirme **30 Aralık – 15 Ocak**; sonuçlar 16 Ocak 2027'de açıklanır. Proje takvimi 16 Kasım 2026'da 15 Ocak'a kadar uzatıldı; 23 Kasım 2026'da tek ekime geçildi (gerekçe §9.2). Fazlar [yazılım planındaki](docs/yazilim-plani.md) sırayı izler. Kart eline ulaşmadan önceki dönem simülasyon, veri hazırlığı ve malzeme temini için kullanılır.
+20 Aralık 2026 tarihli ekip güncellemesiyle proje yayın dönemi 17 Ocak 2027’ye uzatıldı. [Organizatörün sayfasında](https://maker.robotistan.com/uno-q/) 15 Ocak yayın sonu ve 16 Ocak sonuç açıklaması görünüyor. Sonuçlu yayın hedefimiz 7–10 Ocak. Tek ekim kararı için §9.2’ye bakın.
 
 ### Fazlar
 
@@ -592,7 +599,7 @@ Takvim, yarışmanın resmî aşamalarına göre kurgulanmıştır: başvuru 1 E
 | **16 – 18 Aralık** | **Kural tabanlı sulama (Faz 2, MVP)** | Yatak A zamanlayıcı, Yatak B eşik kuralı gerçek pompayı sürer; komutlar, heartbeat, karar kaydı, bütçe, kalite kontrolleri; güvenlik testleri (E3; 18 Aralık) |
 | **7 – 20 Aralık** | **Model ve pano (Faz 3)** | Kuruma eğrileri (E2), gölge modda tahmin modeli, pano, senaryo motoru; Faz 2 ile paralel, öncelik Faz 2'dedir (28 Kasım 2026 kararı). **20 Aralık: kod dondurma** |
 | **21 Aralık – 5 Ocak** | **A/B tam veri (Faz 4, E5)** | Aynı bitkiler; Suİz ile zamanlayıcının karşılaştırması (16 gün); dokümantasyon ve video paralel yürür. Hasat 6 Ocak |
-| **7 – 15 Ocak** | **Analiz ve yayın (Faz 5)** | E6, grafikler; 7–10 Ocak'ta GitHub, Arduino Project Hub ve maker.robotistan.com'da sonuçlu yayın; yayın dönemi 15 Ocak'ta biter |
+| **7 – 17 Ocak** | **Analiz ve yayın (Faz 5)** | E6, grafikler; 7–10 Ocak'ta GitHub, Arduino Project Hub ve maker.robotistan.com'da sonuçlu yayın; yayın dönemi 17 Ocak'ta biter |
 
 ```mermaid
 gantt
@@ -602,8 +609,7 @@ gantt
 
     section Yarışma aşamaları
     Proje geliştirme dönemi                 :a3, 2026-10-15, 2026-12-30
-    Yayın ve değerlendirme dönemi           :a4, 2026-12-30, 2027-01-15
-    Sonuç açıklaması                        :milestone, a5, 2027-01-16, 0d
+    Ekip yayın dönemi           :a4, 2026-12-30, 2027-01-17
 
     section Kurulum ve deneme
     Lehim, parça testleri, Bridge           :d1, 2026-11-09, 2026-12-07
@@ -620,7 +626,7 @@ gantt
 
     section Yayın
     Analiz, E6 ve sonuçların yayını         :p1, 2027-01-07, 2027-01-10
-    Yayın döneminin sonu                    :milestone, m6, 2027-01-15, 0d
+    Yayın döneminin sonu                    :milestone, m6, 2027-01-17, 0d
 ```
 
 ### Kilometre taşları
@@ -639,7 +645,7 @@ gantt
 
 1. **Dondurma tarihi 20 Aralık'tır** *(14 Aralık 2026 revizyonu; eski hedef 16 Aralık idi)*. Sonrasında yalnızca güvenlik hataları düzeltilir; böylece A/B verisi baştan sona aynı sistemle toplanır. Kurulum gecikirse dondurma kayar ve A/B dönemi kısalır.
 2. **Dokümantasyon deneyle paralel yürür.** Proje metni, devre şeması, kod açıklamaları ve video A/B dönemi sürerken hazırlanır; deney bittiğinde (5 Ocak) yalnızca sonuçlar eklenir.
-3. **Yayın penceresi etkileşim içindir.** 30 Aralık – 15 Ocak arasında görüntülenme ve beğeni toplanır. Deney 5 Ocak'ta bittiği için sonuçlu yayın 7–10 Ocak'ta yapılır; etkileşim için kalan süre kısadır ve bu bilinen bir ödünleşimdir.
+3. **Yayın penceresi etkileşim içindir.** Ekip yayın takvimi 30 Aralık – 17 Ocak arasını kapsar. Deney 5 Ocak'ta bittiği için sonuçlu yayın 7–10 Ocak'ta yapılır; etkileşim için kalan süre kısadır ve bu bilinen bir ödünleşimdir.
 4. **Kapsam kesme sırası** (gecikme halinde): Yatak C → yük hücresi → Isolation Forest karşılaştırması → E6. Kapalı döngü (MVP), güvenlik katmanı ve E5 deneyi asla kesilmez.
 
 ---
@@ -719,8 +725,8 @@ suiz/
 - [x] Proje tasarımı ve kapsam tanımı
 - [x] Yarışma başvurusu (son tarih: 1 Ekim 2026)
 - [x] M0 – UNO Q kurulumu (7 Aralık 2026: `berceste`, Tailscale, Bridge PoC)
-- [ ] M1 – Sensörler ve kalibrasyon *(E1 ve 4× v1.2 kurulumu 19 Aralık'ta tamam; DHT22 bağlantısı ve canlı kayıt doğrulaması kaldı, #27)*
-- [ ] M2 – Kural tabanlı MVP *(yazılım PR #60–#70 merge edildi; hortum delikleri ve canlı M2/E3 testi kaldı, #27/#34/#71/#72)*
+- [x] M1 – Sensörler ve kalibrasyon *(20 Aralık 2026: DHT22 + hortum delikleri + 2 bozuk jumper değişimi + `deploy.sh` + `suiz.sqlite` canlı veri + `TANK_LOW` + `4 L` ile iki hatta `tank=1` doğrulandı; `YF-S401 A` temizlik/değişimi M2 içinde, #27)*
+- [ ] M2 – Kural tabanlı MVP *(yazılım PR #60–#70 merge edildi; `1 kHz / N=8` EMI filtresi geçici testte doğrulandı. Kalan: Kova A su değişimi + `YF-S401 A`, B hattı `≈ 0,135 L/dk` debisi, filtre/`settings.toml` PR'ı ve final M2/E3 testi, #27/#34/#71/#72)*
 - [ ] M3 – Model v1, pano ve senaryo motoru
 - [ ] M4 – Kod dondurma (20 Aralık) ve A/B tam veri başlangıcı
 - [ ] M5 – Deney ölçümleri
