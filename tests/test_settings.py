@@ -78,10 +78,40 @@ def test_packaged_settings_hold_the_measured_and_decided_values():
     )
 
 
-def test_packaged_settings_wait_for_e1_before_bed_b_is_watered():
-    bed_b = load_settings(DEFAULT_SETTINGS).bed_b
-    assert bed_b.threshold_pct is None
-    assert bed_b.calibration is None
+def test_packaged_settings_include_measured_e1_for_both_beds():
+    settings = load_settings(DEFAULT_SETTINGS)
+    assert settings.bed_b.threshold_pct == 40.0
+    assert dict(settings.probe_calibrations) == {
+        ("A", 5): ProbeCalibration(2760, 1860),
+        ("A", 10): ProbeCalibration(2750, 1830),
+        ("B", 5): ProbeCalibration(2750, 1850),
+        ("B", 10): ProbeCalibration(2750, 1850),
+    }
+    assert settings.bed_b.calibration["soil_5cm"].percent(2390) == pytest.approx(40)
+    assert settings.bed_b.calibration["soil_10cm"].percent(2390) == pytest.approx(40)
+
+
+def test_settings_without_e1_still_disable_bed_b(tmp_path):
+    settings = load_settings(write(tmp_path, VALID))
+    assert settings.bed_b.threshold_pct is None
+    assert settings.bed_b.calibration is None
+    assert not settings.probe_calibrations
+
+
+@pytest.mark.parametrize("invalid", [
+    "[bed_a_calibration.soil_5cm]\ndry_adc = 2760\nwet_adc = 1860\n",
+    "[bed_a_calibration.soil_5cm]\ndry_adc = 2760\nwet_adc = 2760\n"
+    "[bed_a_calibration.soil_10cm]\ndry_adc = 2750\nwet_adc = 1830\n",
+])
+def test_invalid_bed_a_calibration_is_rejected(tmp_path, invalid):
+    with pytest.raises(ValueError):
+        load_settings(write(tmp_path, VALID + invalid))
+
+
+def test_probe_calibrations_are_immutable():
+    settings = load_settings(DEFAULT_SETTINGS)
+    with pytest.raises(TypeError):
+        settings.probe_calibrations[("A", 5)] = ProbeCalibration(3000, 1000)
 
 
 def test_e1_threshold_and_calibration_are_read(tmp_path):
