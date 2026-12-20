@@ -237,6 +237,12 @@ Bu bölüm, kartta ve tezgâhta yapılan kalıcı ayarların kaydıdır *(parola
   - **Seçilen 4 özdeş sensör:** `A0` (`Yatak A 5 cm`) = **`S2`**, `A1` (`Yatak A 10 cm`) = **`S3`**, `A2` (`Yatak B 5 cm`) = **`S7`**, `A3` (`Yatak B 10 cm`) = **`S8`** (havada ±0,01 V, suda ±0,005 V yayılım; `S1, S4, S5, S6` sağlam yedek). Tüm sensör beslemesi kesin olarak **`3,3 V`** (`max 2,15 V ≤ 3,3 V`).
 - **14–15 Aralık 2026 — Kalıcı elektrik kutusu, buat ve MCU sketch'i:** İki GND fiziksel olarak iki ayrı pertinaks kartına bölündü (**Ada 1:** 3×7 cm çift yüzlü kartta 5 V adaptör, `2× 1000 µF` C1/C2 ve 24 AWG MOSFET çıkışları; **Ada 2:** 10×10 cm tek yüzlü kartta `3,3 V`, `UNO_GND` ve `NEM_VCC` dişi header baraları). Buat içi montaj, 7 kablo grubu ve 6 enerjisiz multimetre kontrolü (galvanik yalıtım dâhil) sorunsuz geçti. Pompa makaron uçları sıcak silikonla mühürlendi; balkon prizinde **Schneider Electric Easy9 `EZ9R05440` (`40 A / 30 mA`)** kaçak akım rölesi doğrulandı; sera naylonu gerildi (alt kenarlarda 5 cm havalandırma aralığı). Tam MCU güvenlik sketch'i (`uno-q-app/sketch/sketch.ino`) derlenip (%12 flash, %16 RAM) STM32U585'e yüklendi (PR #61).
 
+**Adım 5A, E1 nem kalibrasyonu ve buat dış kablolaması (19 Aralık 2026)**
+
+- **Kovalar ve su hatları:** İki 12 L kova masanın altında yerde duruyor (sifon engeli). Şamandıralar ~2–3 cm yüksekliğe uzun kablo bağıyla sabitlenip 24 AWG + yeşil klemensle uzatıldı; pompalar tabanda (ek yerleri ~10 cm yükseklikte, su seviyesi en çok 7–8 cm tutulacak). Teflon bantlı çekvalf + YF-S401 akış sensörleri + iki kasada özdeş tam ortadan damlatma hortumları kuruldu *(hortum delikleri henüz açılmadı)*.
+- **E1 gravimetrik nem kalibrasyonu (12-bit ADC `0–4095`, `3,3 V`, 9 örneklik medyan; boş kap `118 g`, havada kurutulmuş toprak `43 g` + `39 g` su = `82 g`, `θ_g ≈ %90,7` tarla kapasitesi):** **`S2 (A0)`** kuru `2760` / doygun `1860`, **`S3 (A1)`** `2750` / `1830`, **`S7 (A2)`** `2750` / `1850`, **`S8 (A3)`** `2750` / `1850`. Yatak B başlangıç eşiği: `%40` (PR #70 ile `app/settings.toml`'a işlendi).
+- **Sera ve buat bağlantıları:** 4 özdeş v1.2 sensörün kart kenarları 18 Aralık'ta şeffaf oje ile yalıtıldı ve iki kasaya simetrik yerleştirildi; fide yoğunlukları dengeli olduğu için agresif seyreltme yapılmadı. Ada 2 (soldan sağa `Sol 6'lı = NEM_VCC`, `Orta 12'li = UNO_GND`, `Sağ 6'lı = UNO 3,3 V`; **`3,3 V` jumper köprüsü takıldı ✓**) ve Ada 1 (MOSFET A/B pompa çıkışları) kablolandı; **yalnızca DHT22 bağlantısı ve hortum delikleri kaldı**. İki sekmeli as-built bağlantı ve balkon yerleşim şeması: [buat-gercek-yerlesim.html](../tools/baglanti-semasi/buat-gercek-yerlesim.html) (sitede [docs/sema/buat.html](sema/buat.html)).
+
 ## 7. Kasa (test yatağı) temini
 
 **28 Kasım 2026: kasalar alındı** (iç ölçü yaklaşık 47 × 36 cm, derinlik 25 cm; ≈ 0,17 m²). Aşağıdaki kaynak tablosu temin dönemine aittir.
@@ -301,8 +307,9 @@ Sorumlular ekip içinde belirlenir; atama GitHub issue'larında yapılır.
 
 ## 10. Açık noktalar
 
-- [ ] **Kenar yalıtımı (v1.2):** Yeni 8× v1.2 içinden seçilecek 4 sensörün yalnızca kart kenarlarının yalıtılması (üst elektroniğe kesinlikle sürülmez; 17–18 Aralık)
-- [x] Yeni **v1.2** kapasitif sensörlerin ilk testi (`3,3 V` besleme, çıkış `0,87–2,15 V ≤ 3,3 V`, 8/8 sağlam; 16 Aralık 2026, bkz. §6.2) — sırada **E1** gravimetrik kalibrasyon (17 Aralık)
+- [x] **Kenar yalıtımı (v1.2):** Seçilen 4 sensörün kart kenarları 18 Aralık 2026'da şeffaf oje ile yalıtıldı (üst elektroniğe sürülmedi)
+- [x] Yeni **v1.2** kapasitif sensörlerin testi ve **E1** gravimetrik kalibrasyonu (`S2/S3/S7/S8`, 16–19 Aralık 2026, bkz. §6.2; `app/settings.toml`'a işlendi)
+- [ ] **Kalan 2 fiziksel adım (20 Aralık):** DHT22'yi gölgeliğe asıp bağlama (`D12`, `3,3 V`, `UNO_GND`), damlatma hortumlarında delikleri açma; ardından M2/E3 sızdırmazlık–pompa–akış–şamandıra testi
 - [x] MOSFET kartının 3,3 V sinyalle tam açılıp açılmadığı, şamandıranın hangi konumda kapandığı, akış sensörünün yön oku (7 Aralık 2026: doğrulandı, bkz. §6.2)
 - [x] 30 mA kaçak akım koruması doğrulandı (15 Aralık 2026: ev sigorta panosunda Schneider Electric Easy9 `EZ9R05440`, 40 A / 30 mA)
 - [ ] UNO Q USB-C güç gereksiniminin resmi datasheet'ten doğrulanması *(D2/D3 ve A0–A3 pinlerinin tümü 3,3 V'ta doğrulandı)*

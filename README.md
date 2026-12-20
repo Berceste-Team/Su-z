@@ -25,7 +25,7 @@
 | **Geliştirme dönemi** | 15 Ekim – 30 Aralık 2026 |
 | **Doğrulama** | A/B deneyi: Suİz ve zamanlayıcı tabanlı geleneksel sulama; hızlı döngülü model bitki: roka (3–4 hafta; bu deneyde 29 Kasım – 6 Ocak, 38 gün, kış koşulları) |
 | **Yayın** | GitHub, Arduino Project Hub ve maker.robotistan.com (yayın penceresi: 30 Aralık 2026 – 15 Ocak 2027) |
-| **Durum** | 16 Aralık 2026: UNO Q ağ/Tailscale/Bridge PoC, tezgâh testleri (7 Aralık), çekirdek (9 Aralık), akış kalibrasyonu (10 Aralık; A: `1971`, B: `1896 darbe/L`, `0,40–0,41 L/dk`, `3,3 V` direkt), iki ayrı pertinaks kartıyla buat içi kablolama (Ada 1: 3×7 5 V güç, Ada 2: 10×10 UNO Q dişi header), makaron silikonu, `EZ9R05440` 30 mA kaçak akım doğrulaması, sera naylonu ve tam MCU güvenlik sketch'i (PR #61) tamamlandı. 16 Aralık'ta 8× yeni **v1.2** teslim alındı ve `3,3 V` testi 8/8 geçti (`max 2,15 V ≤ 3,3 V`); 4 özdeş sensör seçildi (`A0: S2`, `A1: S3`, `A2: S7`, `A3: S8`) ve kasalar etiketlendi (**Yatak A = Özçiçek `15 cm`**, **Yatak B = Can Ticaret `15 cm`**, DHT22 gölgeliği hazır). Sırada E1 + kova/su hattı + M1/M2 (17–18 Aralık), **20 Aralık kod dondurma**, **21 Aralık – 5 Ocak (16 gün) A/B** (§9.2, §11) |
+| **Durum** | 20 Aralık 2026: 19 Aralık'ta Adım 5A (kovalar yerde, şamandıralar, teflonlu çekvalf, YF-S401, tam ortadan damlatma hortumları), E1 gravimetrik nem kalibrasyonu (`S2/S3/S7/S8`, eşik `%40`, `app/settings.toml`'da) ve buat dış kablolaması (DHT22 hariç) tamamlandı; yazılımda PR #60, #65, #67, #68, #69 ve #70 merge edildi. Kalan: DHT22 bağlantısı, hortum delikleri, App Lab sketch teyidi ve M1/M2/E3 doğrulaması → **20 Aralık kod dondurma**, **21 Aralık – 5 Ocak (16 gün) E5 A/B** (§9.2, §11) |
 | **Güncel takip** | [Proje sitesi](https://berceste-team.github.io/Su-z/) tek veri kaynağıdır; görevler GitHub issue'larında tutulur, bkz. yukarıdaki not ve [AGENTS.md](AGENTS.md) |
 
 ## 📑 İçindekiler
@@ -142,7 +142,7 @@ Kök bölgesindeki su dengesi birim alan başına belirlenir. Bu yüzden 0,17 m�
 | Özellik | Değer |
 | :--- | :--- |
 | **Yatak sayısı** | 2 (Yatak A: kontrol, Yatak B: Suİz). Bütçe ve zaman elverirse 3. yatak: Yatak C (kısıtlı bütçe) |
-| **Kasa boyutu** | İç ölçü yaklaşık 47 × 36 cm, derinlik 25 cm, toprak derinliği 16 cm (kasa başına 50 L toprak; ıslanıp çöktükten sonra 29 Kasım 2026'da ölçüldü; kasalar 28 Kasım 2026'da alındı; ilk plan 60 × 40 cm, 0,24 m² idi) |
+| **Kasa boyutu** | İç ölçü yaklaşık 47 × 36 cm, derinlik 25 cm, toprak derinliği 15 cm (kasa başına 50 L toprak; 29 Kasım'da 16 cm idi, 16 Aralık'ta 1 cm çökmüş ölçüldü; kasalar 28 Kasım 2026'da alındı; ilk plan 60 × 40 cm, 0,24 m² idi) |
 | **Bitki** | Roka (*Eruca vesicaria*): tohumdan hasada 3–4 hafta süren hızlı döngülü model bitki (bu deneyde 29 Kasım – 6 Ocak, 38 gün; kış koşulları). İki yatakta aynı ekim yoğunluğu |
 | **Sulama hattı** | Yatak başına bir gözenekli / damlatıcılı sulama hattı, ayrı pompa ve ayrı depo |
 | **Depo** | Yatak başına bir 12 L kova (kapaklı, ışık geçirmeyen; bütçe hesabı ve kuru çalışma testleri için) |
@@ -526,7 +526,7 @@ Tek ekim yapılır (karar: 23 Kasım 2026, [yazılım planı](docs/yazilim-plani
 
 > **Takvim notu (14 Aralık 2026 revizyonu):** 11–12 Aralık testlerinde ilk alınan 6 adet v2.0 kapasitif nem sensöründen 4'ünün kararsız çıkması ve 12 Aralık'ta 8 adet yeni v1.2 sipariş edilmesi (teslimat ~17 Aralık) nedeniyle dondurma tarihi 16 Aralık'tan **20 Aralık**'a, E5 A/B tam veri dönemi **21 Aralık – 5 Ocak (16 gün)** aralığına çekildi (6 Ocak hasat ve 15 Ocak yayın sonu sabit). Önceki not (23 Kasım 2026): iki tur bırakılıp tek ekime geçildi; ödünleşimler: yedek ekim yoktur, A/B karşılaştırması bitkinin ikinci yarısını kapsar ve bu sınırlılık sonuçlarda belirtilir.
 >
-> **Sensör notu (16 Aralık 2026):** İlk alınan 6 adet v2.0 (HW-390) sensör 11–12 Aralık'ta elenip/deney dışı bırakıldıktan sonra 12 Aralık'ta sipariş edilen 8 adet **v1.2** kapasitif sensör 16 Aralık'ta teslim alındı ve `3,3 V` beslemeyle test edildi: **8/8 sağlam** (hava `2,13–2,15 V`, su `0,87–0,95 V`; `max 2,15 V ≤ 3,3 V`). En tutarlı 4 özdeş sensör seçilip etiketlendi (`A0: S2`, `A1: S3`, `A2: S7`, `A3: S8`; 4 yedek kenarda). Elde ayrıca dirençli tip sensörler vardır; toprakta paslandığı için deneyde kullanılmaz.
+> **Sensör ve E1 notu (16–19 Aralık 2026):** İlk alınan 6 adet v2.0 (HW-390) sensör 11–12 Aralık'ta elenip/deney dışı bırakıldıktan sonra 12 Aralık'ta sipariş edilen 8 adet **v1.2** kapasitif sensör 16 Aralık'ta teslim alındı ve `3,3 V` beslemeyle test edildi: **8/8 sağlam** (hava `2,13–2,15 V`, su `0,87–0,95 V`; `max 2,15 V ≤ 3,3 V`). En tutarlı 4 özdeş sensör seçilip kenarları 18 Aralık'ta oje ile yalıtıldı (`A0: S2`, `A1: S3`, `A2: S7`, `A3: S8`; 4 yedek kenarda). 19 Aralık'ta E1 gravimetrik kalibrasyonu tamamlandı (`S2: 2760/1860`, `S3: 2750/1830`, `S7: 2750/1850`, `S8: 2750/1850`; başlangıç eşiği `%40`) ve `app/settings.toml`'a işlendi (PR #70). Elde ayrıca dirençli tip sensörler vardır; toprakta paslandığı için deneyde kullanılmaz.
 
 ### 9.3 Ölçütler
 
@@ -687,27 +687,31 @@ Suİz'in hedefi, tarımsal su kullanımının **veriye dayalı ve doğrulanabili
 
 ## 14. Depo Yapısı, Durum ve Lisans
 
-### Planlanan depo yapısı
+### Depo yapısı (güncel + planlanan)
 
 ```text
 suiz/
 ├── uno-q-app/           # kartta çalışan App Lab uygulaması (28 Kasım 2026 kararı)
-│   ├── sketch/          #   MCU (STM32U585): örnekleme, pompa sürücü, güvenlik denetçisi
-│   └── python/          #   ince giriş: app paketini başlatır
+│   ├── sketch/          #   MCU (STM32U585): sketch.ino (PR #61)
+│   └── python/          #   ince giriş: main.py (app.runtime'ı başlatır)
 ├── app/                 # MPU (Linux, Python)
-│   ├── ingest/          #   Bridge'den veri alma ve kayıt
-│   ├── models/          #   tahmin ve anomali modelleri
-│   ├── policy/          #   karar politikası, bütçe motoru
-│   ├── crops/           #   ürün profilleri (Kc, Ky, eşikler) - YAML
-│   ├── scenario/        #   ürün uygunluk ve what-if motoru
-│   └── dashboard/       #   yerel web panosu
-├── simulation/          # kök bölgesi su dengesi simülatörü
-├── data/                # ham ve işlenmiş veriler
-├── notebooks/           # eğitim, doğrulama ve deney analizleri
-├── hardware/            # devre şeması, bağlantı planı, malzeme listesi
-├── docs/                # proje sitesi (index.html, sema/), donanım planı, deney protokolleri, görseller
-├── tools/               # bağlantı şeması üreteci (baglanti-semasi/)
-└── tests/
+│   ├── ingest/          #   contract.py, mock_adapter.py, bridge_adapter.py, calibration.py
+│   ├── storage/         #   measurement.py, sqlite.py, commands.py, decisions.py, events.py, export_csv.py
+│   ├── control/         #   commands.py, heartbeat.py
+│   ├── quality/         #   checks.py (st=1 ve pump_on=1; ek kontroller #64)
+│   ├── policy/          #   budget.py, timer.py, rules.py, loop.py
+│   ├── runtime.py       #   Bridge, heartbeat, karar döngüsü ve gece CSV giriş noktası
+│   ├── settings.toml    #   yatak, akış/debi, zamanlayıcı, bütçe ve E1 kalibrasyonu
+│   ├── settings.py      #   settings.toml okuyucu ve doğrulayıcı
+│   ├── models/          #   (planlanan) tahmin ve anomali modelleri
+│   ├── crops/           #   (planlanan) ürün profilleri (Kc, Ky, eşikler) - YAML
+│   ├── scenario/        #   (planlanan) ürün uygunluk ve what-if motoru
+│   └── dashboard/       #   (planlanan) yerel web panosu
+├── scripts/deploy.sh    # kartta Python tarafını (app/ + main.py) günceller
+├── simulation/          # mock_sensors.py (fizik tabanlı simülatör planlanan)
+├── docs/                # proje sitesi (index.html, sema/buat.html + eski sema/index.html arşiv), donanim-plani.md, yazilim-plani.md
+├── tools/baglanti-semasi/ # yeni buat-gercek-yerlesim.html (ana as-built) ve eski gen2.py/PDF arşivi
+└── tests/               # kartsız pytest testleri (CI: Python 3.13 ve 3.14)
 ```
 
 ### İlerleme
@@ -715,8 +719,8 @@ suiz/
 - [x] Proje tasarımı ve kapsam tanımı
 - [x] Yarışma başvurusu (son tarih: 1 Ekim 2026)
 - [x] M0 – UNO Q kurulumu (7 Aralık 2026: `berceste`, Tailscale, Bridge PoC)
-- [ ] M1 – Sensörler ve kalibrasyon
-- [ ] M2 – Kural tabanlı MVP
+- [ ] M1 – Sensörler ve kalibrasyon *(E1 ve 4× v1.2 kurulumu 19 Aralık'ta tamam; DHT22 bağlantısı ve canlı kayıt doğrulaması kaldı, #27)*
+- [ ] M2 – Kural tabanlı MVP *(yazılım PR #60–#70 merge edildi; hortum delikleri ve canlı M2/E3 testi kaldı, #27/#34/#71/#72)*
 - [ ] M3 – Model v1, pano ve senaryo motoru
 - [ ] M4 – Kod dondurma (20 Aralık) ve A/B tam veri başlangıcı
 - [ ] M5 – Deney ölçümleri

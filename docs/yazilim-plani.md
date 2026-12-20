@@ -1,6 +1,6 @@
 # Suİz — Yazılım Planı ve Durum Raporu
 
-23 Kasım 2026 · @Aysima · Durum bilgisi 1 Aralık 2026 · Plan revizyonu 15 Aralık 2026
+23 Kasım 2026 · @Aysima · Durum bilgisi 20 Aralık 2026 · Plan revizyonu 15 Aralık 2026
 
 ## 1. Amaç ve kapsam
 
@@ -288,23 +288,21 @@ Mock üretici ve SQLite kayıt hattı [PR #4](https://github.com/Berceste-Team/S
 
 ## 6. Eksikler ve açık kararlar
 
-Veri yolu §3'te, mesaj adları ve sözleşme §4'te tanımlıdır. En kritik eksik, **donanımcının sketch'i bu sözleşmeye göre yazması ve Bridge PoC'nin çalışması**. Bu olmadan gerçek veri sisteme giremez ve E2 kuruma verisi kaybolabilir.
+Tam MCU güvenlik sketch'i (`uno-q-app/sketch/sketch.ino`, PR #61) ve çekirdek Python hattı (`main`'de PR #53, #54, #57, #58, #59, #60, #65, #67, #68, #69, #70) tamamlandı. Gerçek kartta doğrulama (`#27`, DHT22 + hortum delikleri sonrası M1/M2/E3) bekliyor.
 
-**Mevcut koddaki eksikler**
+**Dondurma öncesi açık / karar bekleyen noktalar**
 
-- Sensör `status` bilgisi SQLite'a kaydedilmiyor.
-- CSV dışa aktarımı yok (analiz ve yayın için gerekli).
-- Mock, README §7.3'teki fizik tabanlı simülatör değil (ET, mm cinsinden doz yok); model ön eğitimi için ayrı simülatör gerekecek.
+- `scripts/deploy.sh` ve App Lab'da asıl `sketch.ino` teyidi (`#27`)
+- Yatak B: 20 Aralık test suyunun 72 saatlik pencereye etkisi ve `dose_mm = 2.0` / `60 sn` marjı (`#71`)
+- SQLite eşzamanlılık güvenliği (WAL / `busy_timeout`) ve tüm tabloları kapsayan `suiz.sqlite` yedekleme planı (`#72`)
+- `app/quality/checks.py` şu an yalnızca `st=1` ve `pump_on=1` eliyor; `spike`, `freeze`, çapraz tutarlılık ve 0–1 sağlık skoru E5 sonrasına bırakılsın mı (`#64`)
 
-**Hiç başlanmamış modüller**
+**Henüz başlanmamış (Faz 3 / E5 sonrası)**
 
-- Gerçek veri adaptörü, kalibrasyon (ham ADC → % nem), akış ve depo hacmi hesabı
-- Sensör sağlığı ve anomali kontrolü
-- Kural tabanlı ve zamanlayıcı politikası, su bütçesi (mm), karar kaydı
-- Open-Meteo istemcisi (ET₀, radyasyon)
-- Nem tahmin modeli ve gölge mod
-- Yerel web panosu
-- Ürün uygunluk ve senaryo motoru
+- Open-Meteo istemcisi (ET₀, radyasyon) ve Hargreaves yedeği
+- Fizik tabanlı simülatör (`simulation/water_balance.py`), nem tahmin modeli ve gölge mod
+- Yerel web panosu (FastAPI, port 8000)
+- Ürün uygunluk ve senaryo motoru (`app/scenario/engine.py`)
 
 **Ekip kararı bekleyen noktalar**
 
@@ -317,7 +315,7 @@ Veri yolu §3'te, mesaj adları ve sözleşme §4'te tanımlıdır. En kritik ek
 - [x] Pano: FastAPI, kartta ayrı servis, port 8000 (§2, §3.1)
 - [x] Tek ekim: deneme verisi, dondurma, tam veri (§1, §8)
 - [x] Sözleşme v1 komut kuralları [PR #10](https://github.com/Berceste-Team/Su-z/pull/10) ile onaylandı. [Issue #11](https://github.com/Berceste-Team/Su-z/issues/11) kararları §4'e işlendi. Kalan donanım doğrulamaları §4.7 ve §10'da.
-- [ ] `status` alanının SQLite'ta nerede tutulacağı (sütun mu, ayrı tablo mu)
+- [x] `status` alanının SQLite'ta nerede tutulacağı: `measurements.sensors_json` içinde (`soil_5cm_st`, `soil_10cm_st`, `dht_st`, PR #53)
 - [x] README, site ve donanım planındaki iki turlu takvimin tek ekime göre güncellenmesi (23 Kasım)
 
 ## 7. Hedef klasör ve dosya yapısı
@@ -329,39 +327,37 @@ su-z/
 ├── app/                        # bizim Python paketimiz (Windows'ta da çalışır)
 │   ├── storage/
 │   │   ├── measurement.py      ✅ ortak ölçüm modeli
-│   │   ├── sqlite.py           ✅ ölçüm kaydı
-│   │   ├── events.py           sulama sonucu ve güvenlik olayı kayıtları
-│   │   └── export_csv.py       gece günlük CSV dışa aktarım
+│   │   ├── sqlite.py           ✅ ölçüm kaydı (sensors_json içinde st alanları)
+│   │   ├── commands.py         ✅ komut kaydı (req_id AUTOINCREMENT)
+│   │   ├── decisions.py        ✅ karar kaydı ve komut bağlantısı
+│   │   ├── events.py           ✅ sulama sonucu ve güvenlik olayı kayıtları
+│   │   └── export_csv.py       ✅ gece günlük measurements CSV dışa aktarım
 │   ├── ingest/
 │   │   ├── mock_adapter.py     ✅ mock ve v1 mesajları → Measurement
 │   │   ├── contract.py         ✅ §4'teki mesaj adları, alan sıraları ve kodların Python karşılığı
-│   │   ├── bridge_adapter.py   Bridge ölçüm mesajları → Measurement
-│   │   └── calibration.py      ham ADC → % nem, darbe → litre
+│   │   ├── bridge_adapter.py   ✅ Bridge ölçüm ve olay mesajları → SQLite
+│   │   └── calibration.py      ✅ ham ADC → % nem, darbe → litre
 │   ├── control/
-│   │   ├── commands.py         suiz_irrigate, suiz_reset_lock çağrıları
-│   │   └── heartbeat.py        15 sn'de bir suiz_heartbeat
-│   ├── quality/checks.py       aralık, hız, donma, çapraz tutarlılık, sağlık skoru
+│   │   ├── commands.py         ✅ suiz_irrigate, suiz_reset_lock çağrıları
+│   │   └── heartbeat.py        ✅ 15 sn'de bir suiz_heartbeat
+│   ├── quality/checks.py       ✅ ilk sürüm (st=1 ve pump_on=1; ek kontroller #64)
 │   ├── weather/open_meteo.py   ET₀ ve radyasyon; internet yoksa Hargreaves
 │   ├── policy/
-│   │   ├── timer.py            Yatak A: günde iki kez ≈ 1 mm
-│   │   ├── loop.py             10 dakikada bir politikaları çalıştırır (şimdilik Yatak A zamanlayıcısı)
-│   │   ├── rules.py            Yatak B MVP: sağlam sensörlerin nem ortalaması ≤ eşik → 2 mm; sensör arızası #14
-│   │   ├── budget.py           su bütçesi (mm), 72 saat penceresi
-│   │   └── decision_log.py     her kararın girdisi, gerekçesi, sonucu
+│   │   ├── timer.py            ✅ Yatak A: günde iki kez ≈ 1 mm (ve Yatak B yedek dozu)
+│   │   ├── loop.py             ✅ 10 dakikada bir politikaları çalıştırır (sağlık/stop kontrollü)
+│   │   ├── rules.py            ✅ Yatak B MVP: sağlam sensörlerin nem ortalaması ≤ eşik → 2 mm; sensör arızası #14
+│   │   └── budget.py           ✅ su bütçesi (mm), 72 saat penceresi
 │   ├── models/                 baz çizgisi ve 1/3/6 saat nem tahmini
 │   ├── crops/roka.yaml         ürün profili: eşikler, Kc, Ky
 │   ├── scenario/engine.py      FAO-33 senaryo motoru
 │   ├── dashboard/              FastAPI pano (kartta ayrı servis, SQLite'ı okur, port 8000)
-│   ├── settings.toml           yatak alanı, darbe/L, debi, zamanlayıcı, Yatak B kuralı (doz, bekleme, bütçe; E1 eşiği ve kalibrasyonu), karar periyodu (deploy.sh yalnızca app/'i taşıdığı için burada)
-│   ├── settings.py             settings.toml'u okur ve doğrular
-│   └── runtime.py              ölçüm, MCU sonuç/güvenlik kaydı, heartbeat ve karar döngüsünü kuran giriş noktası
+│   ├── settings.toml           ✅ yatak alanı, darbe/L, debi, zamanlayıcı, Yatak B kuralı ve E1 kalibrasyonu (deploy.sh yalnızca app/'i taşıdığı için burada)
+│   ├── settings.py             ✅ settings.toml'u okur ve doğrular
+│   └── runtime.py              ✅ ölçüm, MCU sonuç/güvenlik kaydı, heartbeat, karar döngüsü ve gece CSV giriş noktası
 ├── uno-q-app/                  # kartta ~/ArduinoApps/suiz/ olarak çalışan App Lab uygulaması
-│   ├── app.yaml
-│   ├── sketch/sketch.ino       donanımcının MCU kodu (§4'e göre)
-│   └── python/main.py          ince giriş: app paketini yükler, runtime'ı bridge kaynağıyla başlatır
-├── config/
-│   └── calibration.yaml        E1 sonuçları: kuru/doygun ADC, darbe/litre
-├── scripts/deploy.sh           kartta: git pull → uno-q-app'i ~/ArduinoApps/suiz'e kopyala → App'i yeniden başlat
+│   ├── sketch/sketch.ino       ✅ donanımcının MCU güvenlik ve telemetri kodu (PR #61, §4'e göre)
+│   └── python/main.py          ✅ ince giriş: app paketini yükler, runtime'ı bridge kaynağıyla başlatır
+├── scripts/deploy.sh           ✅ kartta: HEAD'den app/ ve main.py'yi ~/ArduinoApps/suiz/python/'a taşır ve App'i yeniden başlatır
 ├── simulation/
 │   ├── mock_sensors.py         ✅ sahte sensör verisi
 │   └── water_balance.py        fizik tabanlı simülatör (model ön eğitimi)
@@ -427,11 +423,11 @@ Sketch §4'teki adlarla ve alan sıralarıyla yazılır. Aşağıdaki maddeler d
 
 **Sözleşme ve Bridge**
 
-- [ ] Mesaj adları, alan sıraları ve kodlar (§4.2–4.5) sketch'e birebir uygulanır; ad ya da sıra değişikliği önce §4'e işlenir.
-- [ ] `suiz_irrigate` çağrısı `provide_safe` ile karşılanır. MCU, `suiz_irrigation_result` mesajını yalnızca `OK` ile kabul edilen bir sulama sona erdiğinde tam bir kez gönderir. Reddedilen isteğin ret kodu `suiz_irrigate` çağrısına anında yanıt olarak döner.
-- [ ] Heartbeat 60 saniye gelmezse pompa kapatılır, güvenli beklemeye geçilir (pompa çalışmaz) ve `HEARTBEAT_LOST` gönderilir.
-- [ ] Akış darbeleri kesmeyle sayılır ve toplam sayacı sıfırlanmaz.
-- [ ] Bridge PoC (§4.6) yazılım tarafıyla birlikte çalıştırılır.
+- [x] Mesaj adları, alan sıraları ve kodlar (§4.2–4.5) `uno-q-app/sketch/sketch.ino`'ya uygulandı (PR #61; sahada canlı teyit #27'de).
+- [x] `suiz_irrigate` çağrısı `provide_safe` ile karşılanır. MCU, `suiz_irrigation_result` mesajını yalnızca `OK` ile kabul edilen bir sulama sona erdiğinde tam bir kez gönderir.
+- [x] Heartbeat 60 saniye gelmezse pompa kapatılır, güvenli beklemeye geçilir ve `HEARTBEAT_LOST` gönderilir.
+- [x] Akış darbeleri kesmeyle sayılır (`D2`/`D3`, 9 Aralık 2026) ve toplam sayacı sıfırlanmaz.
+- [x] Bridge PoC (§4.6) yazılım tarafıyla birlikte çalıştırıldı (7 Aralık 2026).
 
 **Kart ve ağ**
 
@@ -440,9 +436,9 @@ Sketch §4'teki adlarla ve alan sıralarıyla yazılır. Aşağıdaki maddeler d
 
 **Ölçüm kalitesi**
 
-- [ ] Sensörlerin kart kenarları oje ile korunmuş olmalı ve sensörler iki yatakta aynı derinliklerde (5 ve 10 cm) durmalı.
-- [ ] ADC çözünürlüğü (ör. 0–4095) ve kalibrasyonda çıkan kuru/doygun ADC değerleri yazılım tarafına iletilir; `config/calibration.yaml`'a girer.
-- [ ] YF-S401'in litre başına darbe sayısı 10 Aralık'ta mezürle ölçüldü (§4.7 madde 2). Akış doğruluğu E3'te küçük dozlarla tekrar kontrol edilir.
+- [x] Sensörlerin kart kenarları şeffaf oje ile yalıtıldı (18 Aralık 2026) ve sensörler iki yatakta aynı derinliklerde (5 ve 10 cm) yerleştirildi (19 Aralık 2026).
+- [x] 12-bit ADC (0–4095) ve E1 kuru/doygun değerleri `app/settings.toml`'a işlendi (PR #70, `config/calibration.yaml` yerine).
+- [x] YF-S401'in litre başına darbe sayısı 10 Aralık'ta mezürle ölçüldü (§4.7 madde 2). Akış doğruluğu E3'te küçük dozlarla tekrar kontrol edilir.
 - [ ] Tek ekim olduğu için sensör yeri, derinliği ve kablolama tam veri dönemi boyunca değiştirilmez; zorunlu değişiklik tarihiyle not edilir.
 
 ## 11. Görev takibi
