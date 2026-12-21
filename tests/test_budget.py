@@ -69,6 +69,27 @@ def test_largest_part_fits_fifty_seconds_of_measured_flow():
     assert BED_A.max_part_mm(50) == pytest.approx(1.96, abs=0.01)
 
 
+@pytest.mark.parametrize(("flow", "dose", "fits"), [
+    (0.408, 2.0, True),    # exactly 50 s; floats give 1.9999999999999998 mm (#78)
+    (0.204, 1.0, True),
+    (0.41, 2.0, True),
+    (0.4079, 2.0, False),  # really too slow
+    (0.40799999, 2.0, False),
+    (0.2039, 1.0, False),
+    (0.135, 1.0, False),   # bed B's flow on 20 Dec 2026
+    (0.135, 2.0, False),
+])
+def test_dose_fits_a_part_at_the_exact_limit_but_not_below_it(flow, dose, fits):
+    bed = BedHydraulics(area_m2=0.17, pulses_per_liter=1896, flow_l_per_min=flow)
+    assert bed.fits_part(dose, 50) is fits
+
+
+@pytest.mark.parametrize("dose", [0, -1.0, float("nan"), float("inf"), True, "2"])
+def test_fits_part_rejects_a_dose_that_is_not_a_positive_number(dose):
+    with pytest.raises(ValueError, match="dose_mm"):
+        BED_B.fits_part(dose, 50)
+
+
 @pytest.mark.parametrize(("dose", "limit", "parts"), [
     (1.0, 1.96, [1.0]),
     (1.96, 1.96, [1.96]),

@@ -117,7 +117,7 @@ class BedBRule:
             raise ValueError("is_synthetic must be a boolean that matches the sender")
         if backup.bed != BED or backup.policy != "backup_dose":
             raise ValueError("backup must be bed B's backup_dose timer")
-        if config.dose_mm > hydraulics.max_part_mm(DEFAULT_PART_S):
+        if not hydraulics.fits_part(config.dose_mm, DEFAULT_PART_S):
             raise ValueError("dose_mm must fit one dose part of the measured flow")
         self._config = config
         self._hydraulics = hydraulics

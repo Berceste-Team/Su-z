@@ -150,6 +150,26 @@ def test_custom_file_is_read(tmp_path):
     assert settings.decision_period_s == 300
 
 
+@pytest.mark.parametrize("old, new", [
+    ("flow_l_per_min = 0.41", "flow_l_per_min = 0.408"),  # bed B, 2 mm in exactly 50 s (#78)
+    ("flow_l_per_min = 0.40\n", "flow_l_per_min = 0.204\n"),  # bed A, 1 mm in exactly 50 s
+])
+def test_a_flow_that_gives_the_dose_in_exactly_fifty_seconds_is_accepted(tmp_path, old, new):
+    assert VALID.count(old) == 1
+    load_settings(write(tmp_path, VALID.replace(old, new)))
+
+
+@pytest.mark.parametrize("old, new, where", [
+    ("flow_l_per_min = 0.41", "flow_l_per_min = 0.4079", "bed_b"),
+    ("flow_l_per_min = 0.41", "flow_l_per_min = 0.135", "bed_b"),
+    ("flow_l_per_min = 0.40\n", "flow_l_per_min = 0.2039\n", "timer"),
+    ("flow_l_per_min = 0.40\n", "flow_l_per_min = 0.135\n", "timer"),
+])
+def test_a_flow_too_slow_for_the_dose_is_rejected(tmp_path, old, new, where):
+    with pytest.raises(ValueError, match=where):
+        load_settings(write(tmp_path, VALID.replace(old, new)))
+
+
 def test_hydraulics_cannot_be_changed_after_loading(tmp_path):
     settings = load_settings(write(tmp_path, VALID))
     with pytest.raises(TypeError):

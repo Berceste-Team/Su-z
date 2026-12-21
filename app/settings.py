@@ -123,7 +123,7 @@ def load_settings(path: Path = DEFAULT_SETTINGS) -> Settings:
         dose_mm=timer["dose_mm"],
         grace=timedelta(minutes=_whole(timer["grace_min"], "[timer] grace_min")),
     )
-    if schedule.dose_mm > hydraulics[timer["bed"]].max_part_mm(DEFAULT_PART_S):
+    if not hydraulics[timer["bed"]].fits_part(schedule.dose_mm, DEFAULT_PART_S):
         raise ValueError("[timer] dose_mm must fit one dose part of the measured flow")
 
     period = _whole(data["decision_period_s"], "decision_period_s")
@@ -131,7 +131,7 @@ def load_settings(path: Path = DEFAULT_SETTINGS) -> Settings:
         raise ValueError("decision_period_s must be shorter than the timer grace period")
 
     bed_b = _bed_b(data["bed_b"])
-    if bed_b.dose_mm > hydraulics["B"].max_part_mm(DEFAULT_PART_S):
+    if not hydraulics["B"].fits_part(bed_b.dose_mm, DEFAULT_PART_S):
         raise ValueError("[bed_b] dose_mm must fit one dose part of the measured flow")
 
     bed_a_calibration = None
