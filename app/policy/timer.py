@@ -107,7 +107,7 @@ class BedTimer:
             raise ValueError(f"policy must be one of {sorted(TIMER_POLICIES)}")
         if type(is_synthetic) is not bool or sender.is_synthetic is not is_synthetic:
             raise ValueError("is_synthetic must be a boolean that matches the sender")
-        if schedule.dose_mm > hydraulics.max_part_mm(part_s):
+        if not hydraulics.fits_part(schedule.dose_mm, part_s):
             raise ValueError("a timer dose must fit one dose part of the measured flow")
         self._bed = bed
         self._schedule = schedule
