@@ -401,7 +401,7 @@ Sulama; şu koşulların **tümü** sağlandığında istenir:
 3. Son 72 saatte verilen su + planlanan doz ≤ 1,5 × 3 × bütçe_hızı (72 saatlik kayan pencere).
 4. Depo seviyesi güvenli aralıktadır.
 
-> **20 Aralık 2026 kararı.** Deney bütçesini korumak için B’nin yedek dozu da toplam bütçeye ve 72 saatlik sınıra tabi olacak. Biri aşılacaksa istek gönderilmeyecek ve uyarı kaydedilecek. Zorunlu elle sulama deney sapması olarak kaydedilecek. Bu ön kontrol henüz kodda yok.
+> **20 Aralık 2026 kararı.** Deney bütçesini korumak için B’nin yedek dozu da toplam bütçeye ve 72 saatlik sınıra tabi olacak. Biri aşılacaksa istek gönderilmeyecek ve uyarı kaydedilecek. Zorunlu elle sulama deney sapması olarak kaydedilecek. Bu ön kontrol kodda var (PR #85, 21 Aralık 2026).
 
 **Karar durumları**
 
