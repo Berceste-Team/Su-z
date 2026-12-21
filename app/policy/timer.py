@@ -14,6 +14,8 @@ Python only asks; the MCU safety rules decide (§4.4):
 - OK, any other rejection, a Bridge failure or an answer that was not stored:
   the slot is closed and the request is not resent (rule 4). The answer is in
   the command log.
+- Dose held back by the caller (bed B's water budget): the slot is recorded as
+  not watered, with the cause, and never made up.
 - Python not running at the slot time: the dose is still given within the
   grace period; later, the slot is recorded as missed and not watered.
 - Measurement-only mode at any moment between the slot and its dose (#81):
@@ -23,6 +25,7 @@ Python only asks; the MCU safety rules decide (§4.4):
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta, timezone, tzinfo
 from functools import partial
+import logging
 from math import ceil
 
 from app.control.commands import CommandOutcome, CommandSender, IrrigationRequest
@@ -30,6 +33,8 @@ from app.ingest.contract import BEDS, MCU_MAX_RUN_S, MCU_MIN_INTERVAL_S
 from app.policy.budget import BedHydraulics
 from app.storage.decisions import Decision, SQLiteDecisionLog
 from app.storage.mode import SQLiteModeLog
+
+logger = logging.getLogger(__name__)
 
 # Turkey has used UTC+3 all year since 2016; no time zone database is needed.
 TURKEY = timezone(timedelta(hours=3), "TRT")
@@ -127,8 +132,15 @@ class BedTimer:
     def policy(self) -> str:
         return self._policy
 
-    def tick(self, now: datetime) -> CommandOutcome | None:
-        """Handle the latest slot if it is still open. Call every decision period."""
+    @property
+    def dose_mm(self) -> float:
+        return self._schedule.dose_mm
+
+    def tick(self, now: datetime, *, held_back: str | None = None) -> CommandOutcome | None:
+        """Handle the latest slot if it is still open. Call every decision period.
+
+        held_back is the reason why the dose may not be given now, if any.
+        """
         if not isinstance(now, datetime) or now.utcoffset() is None:
             raise ValueError("now must be a timezone-aware datetime")
         slot = self._schedule.latest_slot(now)
@@ -153,6 +165,13 @@ class BedTimer:
                 f"missed slot {slot:%H:%M}: {cause} within {self._schedule.grace} of it; "
                 "not watered"
             ))
+            return None
+
+        if held_back is not None:
+            reason = (f"{self._policy} dose for slot {slot:%H:%M} held back: {held_back}; "
+                      "not watered, not made up later")
+            self._record(now, slot, action="wait", reason=reason)
+            logger.warning("Bed %s: %s", self._bed, reason)
             return None
 
         if decision_id is None:

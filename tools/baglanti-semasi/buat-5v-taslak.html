@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Suİz · Buat değişiklik taslağı</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1120px;padding:24px;background:#f2f6f5;color:#153541;font:16px/1.5 system-ui}
+h1,h2,p{margin:6px 0 12px}small{font-weight:700;letter-spacing:.1em;color:#9a4314}
+section,details{background:white;border:1px solid #cedddc;border-radius:15px;padding:18px;margin:16px 0}
+.grid{display:grid;grid-template-columns:2fr 3fr;gap:24px}.grid section{border-top:6px solid #bf5a29;margin:0}
+.grid section+section{border-color:#09786d}article{border-radius:9px;background:#eef5f6;margin:9px 0;padding:12px}
+strong{color:#00695d}.warn{background:#fff2d8;color:#793909}summary{cursor:pointer;font-weight:bold}
+iframe{width:100%;height:78vh;border:0}a{color:#036461} @media(max-width:700px){.grid{grid-template-columns:1fr;gap:12px}}
+</style>
+<small>SUİZ &nbsp; / &nbsp; 20 ARALIK 2026 &nbsp; / &nbsp; ÖNERİ · UYGULANMADI</small>
+<h1>Buatın iki ayrı kablo çıkışı</h1>
+<p>Mevcut yerleşim yönü korunuyor. W15 değişiyor. W17 ve hortum delikleri sahada tamamlandı. <a href="#once">Önceki çizimle karşılaştır ↓</a></p>
+<img style="width:100%" src="../../docs/sema/plan.svg" alt="Masa yerleşimi ve 5 V sinyal dönüşümü">
+<div class="grid">
+<section><small>SOL ÜST · ADA 1</small><h2>Pompa gücü</h2>
+<article>5 V / 2 A adaptör<br>↓<br>Ada 1 · 2 × 1000 µF<br>↓<br>MOSFET B ve A · 1N4007</article>
+<p>UNO Q kumandası aynı kalır. D10 → A, D11 → B. Optik girişlerin dönüşü UNO_GND.</p>
+<article><b>Sol çıkış ↓</b><br>Pompa A (+ ve −) birlikte burulu<br>Pompa B (+ ve −) birlikte burulu</article>
+<p>Pompa adaptörünün eksi hattını UNO_GND ile birleştirme.</p></section>
+<section><small>SAĞ ÜST · UNO Q → ALT · ADA 2</small><h2>Sensörler ve sinyal</h2>
+<article><strong>W15 · Yeni ve ayrı 5 V dağıtımı</strong><br>UNO Q USB-C ile beslenirken JANALOG 5 V → iki YF-S401 kırmızı. İki siyah → Orta 12’li UNO_GND. Kırmızıları önce Sağ 6’lıdan ayır. Sağ 6’lı 3,3 V kalır.</article>
+<article><strong>İki bağımsız kanal</strong><br>Her kanalda sarı uçtan sensörün 5 V hattına iki paralel 10 kΩ, sarı uçtan ölçüm noktasına 20 kΩ, oradan UNO_GND’ye seri 20 kΩ + 10 kΩ bağlanır. A ölçüm noktası D2, B ölçüm noktası D3 içindir. İki sarı uç birbirinden ayrı kalır.</article>
+<article><b>Sağ çıkış ↓</b><br>YF A/B · Şamandıra A/B → D4/D5 · Nem → A0–A3 · DHT22 → D12. Nem ve DHT22 beslemesi 3,3 V. Sinyalleri kendi dönüşleriyle taşı.</article>
+</section></div>
+<section class="warn"><b>Bağlantı öncesi</b> · İki besleme kesikken kablola. D2/D3 ayrıyken sensör beslemesini yükte ve iki çıkışın sabit LOW/HIGH seviyelerini ölç. 5 V sinyali doğrudan karta verme. Multimetre kısa parazitleri göstermez. Seviyeler doğrulanmadan girişleri bağlama. Ardından pompa çalışırken mezür ve pasif kanal sayımıyla doğrula.</section>
+<section><b>Su hattı</b> · Sandalye veya masa → pompa → çekvalf → YF → delikli hortum. En dolu su yüzeyi en alçak deliğin ve en alçak kablo ekinin altında kalmalı. Yaklaşık 4 L’de ekler suyun üstünde kaldı. B pompası şimdilik korunuyor.</section>
+<details id="once"><summary>Önceki yerleşim · W15 henüz 3,3 V beslemede</summary>
+<iframe loading="lazy" title="Önceki bağlantı şeması" src="buat-gercek-yerlesim.html"></iframe></details>
+<a href="https://docs.arduino.cc/tutorials/uno-q/power-specification/">UNO Q güç</a> · <a href="https://www.robotistan.com/yfs401-akis-sensoru-3mm">YF-S401</a>
+</html>

@@ -10,10 +10,9 @@ are passed in (AGENTS.md code rule 6); the runtime reads them from config.
   exceeds the remaining budget (§5.2).
 - Dose parts (#11): a large dose is split into equal parts that fit about
   50 s of measured pump flow; the MCU runs the pump for at most 60 s.
-- Backup dose (#34, 7 Dec 2026): it is not checked against the budget or
-  the window, only against the MCU limits, but its water is counted as used.
-  Its water also counts in the 72-hour window of later decisions, because it
-  was really given (to be confirmed by the team).
+- Backup dose (#34): checked against the budget and the window like any other
+  dose (team decision, 20 Dec 2026, replacing the one of 7 Dec); its water
+  counts in both.
 """
 
 from collections.abc import Iterable
@@ -171,7 +170,7 @@ class WaterBudget:
         return sum(item.mm for item in _deliveries(now, deliveries, self.bed) if item.at > now - WINDOW)
 
     def allows(self, planned_mm: float, now: datetime, deliveries: Iterable[Delivery]) -> bool:
-        """Whether a regular (not backup) dose fits the budget and the 72-hour window."""
+        """Whether a dose, backup or not, fits the budget and the 72-hour window."""
         planned = _positive_number("planned_mm", planned_mm)
         history = _deliveries(now, deliveries, self.bed)
         # After the period the rate is 0, so the window limit below rejects every dose.
