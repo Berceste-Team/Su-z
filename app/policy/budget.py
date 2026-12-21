@@ -85,6 +85,11 @@ class BedHydraulics:
             raise ValueError(f"part_s must not exceed the MCU limit of {MCU_MAX_RUN_S} s")
         return self.flow_l_per_min * part_s / 60 / self.area_m2
 
+    def fits_part(self, dose_mm: float, part_s: float) -> bool:
+        """Whether a dose fits part_s seconds of flow, ignoring float rounding only (#78)."""
+        dose = _positive_number("dose_mm", dose_mm)
+        return dose <= self.max_part_mm(part_s) * (1 + _TOLERANCE)
+
 
 def split_dose(dose_mm: float, *, max_part_mm: float) -> list[float]:
     """Split a dose into the fewest equal parts no larger than max_part_mm."""
