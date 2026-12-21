@@ -41,6 +41,8 @@ def test_calibrate_only_configured_trustworthy_channel_without_altering_raw_meas
     })
     assert result.sensors["soil_5cm_pct"] == pytest.approx(50)
     assert result.sensors["soil_10cm_pct"] is None
+    assert result.sensors["soil_5cm_e1_clip"] == 0
+    assert result.sensors["soil_10cm_e1_clip"] is None
     assert result.sensors["soil_10cm_raw_adc"] == 4050
     assert "soil_5cm_pct" not in source.sensors
     assert result.timestamp == source.timestamp
@@ -67,3 +69,41 @@ def test_bad_status_never_calibrates_even_if_adc_is_present():
     result = calibrated_soil(source, {("B", 5): ProbeCalibration(3000, 1000)})
     assert result.sensors["soil_5cm_pct"] is None
     assert result.is_synthetic
+
+
+@pytest.mark.parametrize("bed, depth, dry, wet, adc, pct, clip", [
+    ("A", 10, 2750, 1830, 1315, 100, 1),  # S3 in the field
+    ("B", 5, 2750, 1850, 1733, 100, 1),   # S7 in the field
+    ("A", 5, 2760, 1860, 2800, 0, -1),
+    ("A", 5, 2760, 1860, 2760, 0, 0),
+    ("A", 5, 2760, 1860, 1860, 100, 0),
+    ("B", 10, 2750, 1850, 2300, 50, 0),
+    ("B", 10, 1000, 3000, 3500, 100, 1),
+    ("B", 10, 1000, 3000, 500, 0, -1),
+])
+def test_e1_clipping_is_recorded_per_probe(bed, depth, dry, wet, adc, pct, clip):
+    channel = f"soil_{depth}cm"
+    source = Measurement(bed, datetime(2026, 12, 20, tzinfo=timezone.utc), "uno-q", False, {
+        f"{channel}_adc": adc, f"{channel}_raw_adc": adc, f"{channel}_st": 0,
+    })
+    probe = ProbeCalibration(dry, wet)
+    result = calibrated_soil(source, {(bed, depth): probe})
+    assert result.sensors[f"{channel}_pct"] == pytest.approx(pct)
+    assert result.sensors[f"{channel}_e1_clip"] == clip
+    assert result.sensors[f"{channel}_raw_adc"] == adc
+    assert result.sensors[f"{channel}_adc"] == adc
+    assert result.sensors[f"{channel}_st"] == 0
+    assert probe == ProbeCalibration(dry, wet)
+    assert probe.percent(adc) == pytest.approx(pct)
+    assert f"{channel}_e1_clip" not in source.sensors
+
+
+def test_missing_or_bad_probe_does_not_claim_clipping():
+    source = Measurement("B", datetime(2026, 12, 20, tzinfo=timezone.utc), "uno-q", False, {
+        "soil_5cm_adc": None, "soil_5cm_raw_adc": 4095, "soil_5cm_st": 1,
+        "soil_10cm_adc": None, "soil_10cm_st": 0,
+    })
+    result = calibrated_soil(source, {("B", 5): ProbeCalibration(2750, 1850)})
+    assert result.sensors["soil_5cm_e1_clip"] is None
+    assert "soil_10cm_e1_clip" not in result.sensors
+    assert result.sensors["soil_5cm_raw_adc"] == 4095

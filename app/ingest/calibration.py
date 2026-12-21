@@ -26,19 +26,33 @@ class ProbeCalibration:
 
     def percent(self, adc: int | None) -> float | None:
         """Map a valid ADC count to a bounded relative moisture percentage."""
+        percent, _ = self.percent_with_clip(adc)
+        return percent
+
+    def percent_with_clip(self, adc: int | None) -> tuple[float | None, int | None]:
+        """Return relative moisture and E1 clipping direction.
+
+        -1 means drier than the measured dry endpoint, 1 wetter than the
+        saturated endpoint, 0 within the inclusive endpoints, and None
+        for an unavailable reading. Clipping alone is not a sensor fault.
+        """
         if adc is None:
-            return None
+            return None, None
         if not _normal_adc(adc):
             raise ValueError("ADC must be a normal count or None")
         percent = 100 * (adc - self.dry_adc) / (self.wet_adc - self.dry_adc)
-        return min(100.0, max(0.0, percent))
+        if percent < 0.0:
+            return 0.0, -1
+        if percent > 100.0:
+            return 100.0, 1
+        return percent, 0
 
 
 def calibrated_soil(
     measurement: Measurement,
     calibrations: Mapping[tuple[str, int], ProbeCalibration],
 ) -> Measurement:
-    """Add percentages only for explicitly calibrated probes; preserve raw data."""
+    """Add percentages and E1 clipping diagnostics for calibrated probes; preserve raw data."""
     sensors = dict(measurement.sensors)
     for depth in (5, 10):
         calibration = calibrations.get((measurement.bed_id, depth))
@@ -48,7 +62,9 @@ def calibrated_soil(
         adc = sensors.get(f"{channel}_adc")
         if sensors.get(f"{channel}_st", NORMAL) != NORMAL:
             adc = None
-        sensors[f"{channel}_pct"] = calibration.percent(adc)
+        percent, clip = calibration.percent_with_clip(adc)
+        sensors[f"{channel}_pct"] = percent
+        sensors[f"{channel}_e1_clip"] = clip
     return replace(measurement, sensors=sensors)
 
 
