@@ -9,7 +9,8 @@ A mode change and the sending of an automatic request take the same lock, also
 across processes (Hilal's review of #83): once a change to measurement-only is
 stored, no request is on its way and none follows. The lock is an exclusive
 transaction on a separate, empty SQLite file, so the measurements database is
-never locked during a Bridge call and a crashed process frees the lock.
+never locked during a Bridge call and a crashed process frees the lock. Do not
+delete that file while the runtime is on.
 """
 
 from collections.abc import Iterator
@@ -82,13 +83,17 @@ class SQLiteModeLog:
             yield
 
     @contextmanager
-    def sending(self) -> Iterator[None]:
+    def sending(self, *, since: datetime | None = None) -> Iterator[None]:
         """Send one automatic request inside this block; the mode cannot change meanwhile.
 
-        Raises MeasurementOnlyActive, before the block runs, if the mode is on.
+        Raises MeasurementOnlyActive, before the block runs, if the mode is on
+        or, with since, was on at any time from then: a short maintenance that
+        is already over still cancels a dose decided before it.
         """
         with self._locked():
-            if self.measurement_only():
+            if self.measurement_only() or (
+                since is not None and self.measurement_only_during(since)
+            ):
                 raise MeasurementOnlyActive()
             yield
 
@@ -124,12 +129,13 @@ class SQLiteModeLog:
         changes = self.read()
         return bool(changes) and changes[-1].measurement_only
 
-    def measurement_only_during(self, start: datetime, end: datetime) -> bool:
-        """Whether the mode was active at any time from start to end."""
-        start, end = _utc("start", start), _utc("end", end)
+    def measurement_only_during(self, start: datetime, end: datetime | None = None) -> bool:
+        """Whether the mode was active at any time from start to end (or until now)."""
+        start = _utc("start", start)
+        end = None if end is None else _utc("end", end)
         changes = self.read()
         return any(
-            change.measurement_only and change.changed_at <= end
+            change.measurement_only and (end is None or change.changed_at <= end)
             and (following is None or following.changed_at > start)
             for change, following in zip(changes, [*changes[1:], None])
         )

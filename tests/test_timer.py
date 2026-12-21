@@ -543,6 +543,49 @@ def test_a_mode_set_while_the_request_is_prepared_stops_it(logs, monkeypatch, be
     assert len(bridge.calls) == 1
 
 
+@pytest.mark.parametrize("started", [-60, 1])  # seconds from the start of the round
+@pytest.mark.parametrize("bed, policy", [("A", "timer"), ("B", "backup_dose")])
+def test_a_short_maintenance_while_the_request_is_prepared_skips_the_slot(
+    logs, monkeypatch, bed, policy, started,
+):
+    """On and off again between the policy's check and the send (second review of #83)."""
+    commands, decisions = logs
+    bridge = FakeBridge()
+    timer, clock = make_timer(logs, bridge, bed=bed, policy=policy)
+    modes = modes_of(logs)
+    link = decisions.attach_command
+
+    def link_and_switch_twice(decision_id, req_id):
+        link(decision_id, req_id)
+        modes.set_measurement_only(True, at=at(18, 8, 5) + timedelta(seconds=started))
+        modes.set_measurement_only(
+            False, at=at(18, 8, 5) + timedelta(seconds=started + 1))
+
+    monkeypatch.setattr(decisions, "attach_command", link_and_switch_twice)
+    assert tick(timer, clock, at(18, 8, 5)) is None
+    monkeypatch.undo()
+    assert bridge.calls == []
+    command, = commands.read(is_synthetic=True)
+    assert command.error.startswith("not sent")
+    skipped = decisions.read(is_synthetic=True)[-1].decision
+    assert skipped.action == "wait" and "measurement-only mode" in skipped.reason
+
+    tick(timer, clock, at(18, 8, 15))
+    assert bridge.calls == []
+    tick(timer, clock, at(18, 18, 0))
+    assert len(bridge.calls) == 1
+
+
+def test_a_mode_set_just_after_the_grace_period_still_stops_the_last_request(logs, monkeypatch):
+    commands, decisions = logs
+    bridge = FakeBridge()
+    timer, clock = make_timer(logs, bridge)
+    end = at(18, 10, 0)  # the last moment of the grace period
+    switch_mode_while_linking(monkeypatch, decisions, modes_of(logs), end + timedelta(seconds=1))
+    tick(timer, clock, end)
+    assert bridge.calls == []
+
+
 def test_a_slot_at_the_moment_of_return_to_normal_is_watered(logs):
     bridge = FakeBridge()
     timer, clock = make_timer(logs, bridge)

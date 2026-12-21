@@ -238,6 +238,27 @@ def test_a_mode_set_while_the_request_is_prepared_stops_the_rule(setup, monkeypa
     assert setup.last().decision.inputs["window_mm"] == 0.0
 
 
+def test_a_short_maintenance_while_the_request_is_prepared_stops_the_rule(setup, monkeypatch):
+    link = setup.decisions.attach_command
+
+    def link_and_switch_twice(decision_id, req_id):
+        link(decision_id, req_id)
+        setup.modes.set_measurement_only(True, at=NOW + timedelta(seconds=1))
+        setup.modes.set_measurement_only(False, at=NOW + timedelta(seconds=2))
+
+    monkeypatch.setattr(setup.decisions, "attach_command", link_and_switch_twice)
+    setup.readings(NOW, DRY, DRY)
+    setup.tick()
+    monkeypatch.undo()
+    assert setup.bridge.calls == []
+    assert setup.last().decision.action == "wait"
+
+    later = NOW + timedelta(minutes=10)
+    setup.readings(later, DRY, DRY, span=timedelta(minutes=9))
+    setup.tick(later)  # decided again from fresh readings
+    assert len(setup.bridge.calls) == 1
+
+
 def test_measurement_only_mode_stops_the_backup_dose_and_never_makes_it_up(setup):
     setup.modes.set_measurement_only(True, at=AT_0805 - timedelta(hours=1))
     setup.readings(AT_0805 + timedelta(minutes=30), DRY, DRY, st5=1, st10=1,

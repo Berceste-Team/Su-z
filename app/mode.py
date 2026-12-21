@@ -7,8 +7,9 @@
 The mode is kept in the runtime's database, so it takes effect without a
 restart, can be set while the runtime is stopped, and survives restarts and
 deploys. Once the command has succeeded, no new automatic request reaches the
-MCU; it waits for one that is just being sent. It does not stop a pump that is already running, and it goes back to
-normal if the database file is replaced by a new one.
+MCU; it waits for one that is just being sent. It does not stop a pump that is
+already running, and the mode goes back to normal if the database file is
+replaced by a new one.
 """
 
 import argparse
@@ -28,17 +29,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("mode", choices=(MEASUREMENT_ONLY, "normal", "status"))
     parser.add_argument("--database", type=Path, default=DEFAULT_DATABASE)
     options = parser.parse_args(argv)
-    if not options.database.is_file():
-        print(f"{options.database} does not exist; mode not changed", file=sys.stderr)
-        return 1
     modes = SQLiteModeLog(options.database)
+    done = "mode not changed"
     try:
+        if not options.database.is_file():
+            raise FileNotFoundError("the database does not exist")
         modes.initialize()
         if options.mode != "status":
             modes.set_measurement_only(options.mode == MEASUREMENT_ONLY)
+            done = f"mode set to {options.mode}, but it could not be read back"
         changes = modes.read()
-    except sqlite3.Error as error:
-        print(f"{options.database}: {error}; mode not changed", file=sys.stderr)
+    except (OSError, sqlite3.Error) as error:
+        print(f"{options.database}: {error}; {done}", file=sys.stderr)
         return 1
     if not changes:
         print("Mode: normal")

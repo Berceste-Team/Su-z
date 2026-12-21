@@ -181,9 +181,9 @@ class BedTimer:
                 IrrigationRequest(bed=self._bed, target_pulses=self._pulses,
                                   max_run_s=self._max_run_s),
                 before_send=partial(self._decisions.attach_command, decision_id),
-                gate=self._modes.sending,
+                gate=partial(self._modes.sending, since=slot),
             )
-        except MeasurementOnlyActive:  # switched on since the check above
+        except MeasurementOnlyActive:  # maintenance since the check above
             return self._skip_for_measurement_only(now, slot)
 
     def _skip_for_measurement_only(self, now: datetime, slot: datetime) -> None:

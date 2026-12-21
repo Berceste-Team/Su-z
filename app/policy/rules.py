@@ -201,9 +201,9 @@ class BedBRule:
             return self._sender.irrigate(
                 IrrigationRequest(bed=BED, target_pulses=self._pulses, max_run_s=self._max_run_s),
                 before_send=partial(self._decisions.attach_command, decision_id),
-                gate=self._modes.sending,
+                gate=partial(self._modes.sending, since=now),
             )
-        except MeasurementOnlyActive:  # switched on since the check at the start
+        except MeasurementOnlyActive:  # maintenance since the check at the start
             return self._wait(now, None, inputs, MEASUREMENT_ONLY_REASON)
 
     def _open_decision(self) -> int | None:

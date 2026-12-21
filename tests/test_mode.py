@@ -231,6 +231,59 @@ def test_the_lock_file_can_be_shared_by_the_container_and_the_board_user(tmp_pat
     assert (tmp_path / "suiz.sqlite.mode-lock").stat().st_mode & 0o777 == 0o666
 
 
+def test_command_line_reports_a_lock_file_it_cannot_create(tmp_path, modes, monkeypatch, capsys):
+    def denied(self, *args, **kwargs):
+        raise PermissionError(13, "Permission denied", str(self))
+
+    monkeypatch.setattr("pathlib.Path.touch", denied)
+    assert not (tmp_path / "suiz.sqlite.mode-lock").exists()
+    assert main(["measurement-only", "--database", str(tmp_path / "suiz.sqlite")]) == 1
+    error = capsys.readouterr().err
+    assert "Permission denied" in error and "not changed" in error
+    assert modes.measurement_only() is False
+
+
+def test_command_line_reports_an_existing_lock_file_it_cannot_write(tmp_path, modes, capsys):
+    lock = tmp_path / "suiz.sqlite.mode-lock"
+    with modes.sending():
+        pass
+    lock.chmod(0o444)
+    if os.access(lock, os.W_OK):
+        pytest.skip("this user may write any file")
+    try:
+        assert main(["measurement-only", "--database", str(tmp_path / "suiz.sqlite")]) == 1
+    finally:
+        lock.chmod(0o666)
+    assert "not changed" in capsys.readouterr().err
+    assert modes.measurement_only() is False
+
+
+def test_command_line_reports_a_folder_it_cannot_open(tmp_path, monkeypatch, capsys):
+    def denied(self, *args, **kwargs):
+        raise PermissionError(13, "Permission denied", str(self))
+
+    monkeypatch.setattr("pathlib.Path.is_file", denied)
+    assert main(["status", "--database", str(tmp_path / "suiz.sqlite")]) == 1
+    assert "Permission denied" in capsys.readouterr().err
+
+
+def test_a_stored_change_is_never_reported_as_not_made(tmp_path, modes, monkeypatch, capsys):
+    store = SQLiteModeLog.set_measurement_only
+
+    def store_then_break_reading(self, value, **kwargs):
+        store(self, value, **kwargs)
+        monkeypatch.setattr(SQLiteModeLog, "read", broken)
+
+    def broken(self):
+        raise sqlite3.OperationalError("disk I/O error")
+
+    monkeypatch.setattr(SQLiteModeLog, "set_measurement_only", store_then_break_reading)
+    assert main(["measurement-only", "--database", str(tmp_path / "suiz.sqlite")]) == 1
+    error = capsys.readouterr().err
+    assert "not changed" not in error
+    assert "mode set to measurement-only" in error
+
+
 def test_an_error_while_sending_frees_the_lock(modes, monkeypatch):
     monkeypatch.setattr("app.storage.mode.LOCK_TIMEOUT_S", 0.1)
     with pytest.raises(RuntimeError):
