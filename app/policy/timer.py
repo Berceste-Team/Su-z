@@ -32,7 +32,7 @@ from app.control.commands import CommandOutcome, CommandSender, IrrigationReques
 from app.ingest.contract import BEDS, MCU_MAX_RUN_S, MCU_MIN_INTERVAL_S
 from app.policy.budget import BedHydraulics
 from app.storage.decisions import Decision, SQLiteDecisionLog
-from app.storage.mode import SQLiteModeLog
+from app.storage.mode import MeasurementOnlyActive, SQLiteModeLog
 
 logger = logging.getLogger(__name__)
 
@@ -150,10 +150,7 @@ class BedTimer:
         if closed:
             return None
         if self._modes.measurement_only_during(slot, slot + self._schedule.grace):
-            self._record(now, slot, action="wait", reason=(
-                f"slot {slot:%H:%M} skipped: measurement-only mode; not watered, not made up later"
-            ))
-            return None
+            return self._skip_for_measurement_only(now, slot)
         if now - slot > self._schedule.grace:
             if sent:
                 cause = "the MCU answered BUSY every time"
@@ -179,10 +176,20 @@ class BedTimer:
                 f"{self._policy} dose for slot {slot:%H:%M} (≈ {self._schedule.dose_mm} mm) "
                 "asked from the MCU; its answer is in the command log"
             ))
-        return self._sender.irrigate(
-            IrrigationRequest(bed=self._bed, target_pulses=self._pulses, max_run_s=self._max_run_s),
-            before_send=partial(self._decisions.attach_command, decision_id),
-        )
+        try:
+            return self._sender.irrigate(
+                IrrigationRequest(bed=self._bed, target_pulses=self._pulses,
+                                  max_run_s=self._max_run_s),
+                before_send=partial(self._decisions.attach_command, decision_id),
+                gate=self._modes.sending,
+            )
+        except MeasurementOnlyActive:  # switched on since the check above
+            return self._skip_for_measurement_only(now, slot)
+
+    def _skip_for_measurement_only(self, now: datetime, slot: datetime) -> None:
+        self._record(now, slot, action="wait", reason=(
+            f"slot {slot:%H:%M} skipped: measurement-only mode; not watered, not made up later"
+        ))
 
     def _slot_state(self, slot: datetime) -> tuple[bool, int | None, bool]:
         """Whether the slot is closed, its irrigate decision if any, and if a request went out.

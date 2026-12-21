@@ -6,6 +6,7 @@ Python never drives the pump: it only asks, and the MCU safety rules decide.
 """
 
 from collections.abc import Callable
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Protocol
@@ -118,33 +119,38 @@ class CommandSender:
         request: IrrigationRequest,
         *,
         before_send: Callable[[int], None] | None = None,
+        gate: Callable[[], AbstractContextManager[None]] | None = None,
     ) -> CommandOutcome:
         """Log, send once and log the answer.
 
         before_send(req_id) runs after the command is logged and before the
-        Bridge call, e.g. to link the command to its decision. If it raises,
-        nothing is sent: the command is marked "not sent" and the error raised.
+        Bridge call, e.g. to link the command to its decision. The Bridge call
+        then runs inside gate(), which may refuse it, e.g. in measurement-only
+        mode (#81). If either raises, nothing is sent: the command is marked
+        "not sent" and the error raised.
         """
         if not isinstance(request, IrrigationRequest):
             raise ValueError("request must be an IrrigationRequest")
         req_id = self._reserve(IRRIGATE, request.bed, request.target_pulses, request.max_run_s)
-        if before_send is not None:
-            try:
+        call = (SUIZ_IRRIGATE, VERSION, req_id, request.bed, request.target_pulses,
+                request.max_run_s)
+        try:
+            if before_send is not None:
                 before_send(req_id)
-            except Exception as failure:
-                self._log.record_result(
-                    req_id, answer=None, error=f"{NOT_SENT}: {type(failure).__name__}: {failure}")
-                raise
-        return self._send(
-            req_id, IRRIGATE,
-            (SUIZ_IRRIGATE, VERSION, req_id, request.bed, request.target_pulses, request.max_run_s),
-        )
+            with gate() if gate is not None else nullcontext():
+                reply = self._ask(IRRIGATE, call)
+        except Exception as failure:  # _ask itself never raises
+            self._log.record_result(
+                req_id, answer=None, error=f"{NOT_SENT}: {type(failure).__name__}: {failure}")
+            raise
+        return self._record(req_id, IRRIGATE, *reply)
 
     def reset_lock(self, bed: str) -> CommandOutcome:
         """Clear a bed's lock. Call only on a user's request (§4.4)."""
         _require_bed(bed)
         req_id = self._reserve(RESET_LOCK, bed, None, None)
-        return self._send(req_id, RESET_LOCK, (SUIZ_RESET_LOCK, VERSION, bed))
+        return self._record(
+            req_id, RESET_LOCK, *self._ask(RESET_LOCK, (SUIZ_RESET_LOCK, VERSION, bed)))
 
     def _reserve(
         self, kind: str, bed: str, target_pulses: int | None, max_run_s: int | None,
@@ -158,17 +164,18 @@ class CommandSender:
             is_synthetic=self._is_synthetic,
         )
 
-    def _send(self, req_id: int, kind: str, call: tuple) -> CommandOutcome:
-        answer: str | None = None
-        error: str | None = None
+    def _ask(self, kind: str, call: tuple) -> tuple[str | None, str | None]:
+        """Call the Bridge once; return the answer or the error. Never raises."""
         try:
             reply = self._bridge.call(*call)
         except Exception as failure:  # any Bridge failure: record it, never resend
-            error = f"bridge call failed: {type(failure).__name__}: {failure}"
-        else:
-            if isinstance(reply, str) and reply in _ANSWERS[kind]:
-                answer = reply
-            else:
-                error = f"unexpected answer: {reply!r}"
+            return None, f"bridge call failed: {type(failure).__name__}: {failure}"
+        if isinstance(reply, str) and reply in _ANSWERS[kind]:
+            return reply, None
+        return None, f"unexpected answer: {reply!r}"
+
+    def _record(
+        self, req_id: int, kind: str, answer: str | None, error: str | None,
+    ) -> CommandOutcome:
         self._log.record_result(req_id, answer=answer, error=error)
         return CommandOutcome(req_id=req_id, kind=kind, answer=answer, error=error)

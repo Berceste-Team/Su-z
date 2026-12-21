@@ -213,6 +213,31 @@ def test_measurement_only_mode_stops_the_rule_until_normal_mode(setup):
     assert [call[3:5] for call in setup.bridge.calls] == [("B", DOSE_PULSES)]
 
 
+def test_a_mode_set_while_the_request_is_prepared_stops_the_rule(setup, monkeypatch):
+    link = setup.decisions.attach_command
+
+    def link_and_switch(decision_id, req_id):
+        link(decision_id, req_id)
+        setup.modes.set_measurement_only(True, at=NOW)
+
+    monkeypatch.setattr(setup.decisions, "attach_command", link_and_switch)
+    setup.readings(NOW, DRY, DRY)
+    assert setup.tick() is None
+    assert setup.bridge.calls == []
+    command, = setup.commands.read()
+    assert command.error.startswith("not sent") and "measurement-only" in command.error
+    assert setup.last().decision.action == "wait"
+    assert "measurement-only mode" in setup.last().decision.reason
+
+    monkeypatch.undo()
+    later = NOW + timedelta(minutes=10)
+    setup.modes.set_measurement_only(False, at=later)
+    setup.readings(later, DRY, DRY, span=timedelta(minutes=9))
+    setup.tick(later)  # the unsent request counts neither as water nor for settle
+    assert len(setup.bridge.calls) == 1
+    assert setup.last().decision.inputs["window_mm"] == 0.0
+
+
 def test_measurement_only_mode_stops_the_backup_dose_and_never_makes_it_up(setup):
     setup.modes.set_measurement_only(True, at=AT_0805 - timedelta(hours=1))
     setup.readings(AT_0805 + timedelta(minutes=30), DRY, DRY, st5=1, st10=1,

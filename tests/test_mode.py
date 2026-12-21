@@ -1,11 +1,18 @@
 """Measurement-only mode (#81): recording goes on, no automatic irrigation request is sent."""
 
 from datetime import datetime, timedelta, timezone
+import os
+import sqlite3
+import subprocess
+import sys
+from threading import Event, Thread
 
 import pytest
 
+from app.control.commands import CommandSender, IrrigationRequest
 from app.mode import main
-from app.storage.mode import SQLiteModeLog
+from app.storage.commands import SQLiteCommandLog
+from app.storage.mode import MeasurementOnlyActive, SQLiteModeLog
 
 
 T0 = datetime(2026, 12, 21, 5, 0, tzinfo=timezone.utc)
@@ -73,7 +80,7 @@ def test_every_period_counts(modes):
     assert modes.measurement_only_during(T0 + 4 * HOUR, T0 + 5.5 * HOUR) is True
 
 
-@pytest.mark.parametrize("value, at", [(1, T0), ("on", T0), (True, datetime(2026, 12, 21)), (True, None)])
+@pytest.mark.parametrize("value, at", [(1, T0), ("on", T0), (True, datetime(2026, 12, 21))])
 def test_invalid_changes_are_rejected(modes, value, at):
     with pytest.raises(ValueError):
         modes.set_measurement_only(value, at=at)
@@ -117,3 +124,117 @@ def test_command_line_reports_a_database_error(tmp_path, capsys):
     path.write_bytes(b"this is not a SQLite file" * 100)
     assert main(["measurement-only", "--database", str(path)]) == 1
     assert "not changed" in capsys.readouterr().err
+
+
+# --- one lock for a mode change and a send (Hilal's review of #83) ---
+
+def test_a_send_is_refused_in_measurement_only_mode(modes):
+    with modes.sending():
+        pass
+    modes.set_measurement_only(True, at=T0)
+    with pytest.raises(MeasurementOnlyActive):
+        with modes.sending():
+            pytest.fail("must not get here")
+
+
+def test_the_mode_change_waits_for_a_request_that_is_being_sent(tmp_path, modes):
+    """Once the command reports the new mode, no request is on its way (two processes)."""
+    path = tmp_path / "suiz.sqlite"
+    log = SQLiteCommandLog(path)
+    log.initialize()
+    calling, answer = Event(), Event()
+
+    class SlowBridge:
+        def call(self, *args):
+            calling.set()
+            assert answer.wait(20)
+            return "OK"
+
+    sender = CommandSender(SlowBridge(), log, is_synthetic=False)
+    sending = Thread(target=sender.irrigate, args=(IrrigationRequest("A", 335, 39),),
+                     kwargs={"gate": modes.sending})
+    sending.start()
+    assert calling.wait(20)
+    command = subprocess.Popen(
+        [sys.executable, "-m", "app.mode", "measurement-only", "--database", str(path)])
+    try:
+        with pytest.raises(subprocess.TimeoutExpired):
+            command.wait(1.5)
+        assert modes.measurement_only() is False
+        released_at = datetime.now(timezone.utc)
+        answer.set()
+        assert command.wait(20) == 0
+    finally:
+        answer.set()
+        command.kill()
+        sending.join(20)
+    assert modes.measurement_only() is True
+    assert modes.read()[0].changed_at >= released_at  # the time the mode really began
+    assert log.read()[0].answer == "OK"
+
+
+def test_a_change_that_cannot_get_the_lock_is_reported_as_not_made(tmp_path, modes, monkeypatch, capsys):
+    monkeypatch.setattr("app.storage.mode.LOCK_TIMEOUT_S", 0.1)
+    with modes.sending():
+        assert main(["measurement-only", "--database", str(tmp_path / "suiz.sqlite")]) == 1
+    assert "not changed" in capsys.readouterr().err
+    assert modes.measurement_only() is False
+
+
+def test_nothing_is_sent_when_the_lock_is_taken(tmp_path, modes, monkeypatch):
+    monkeypatch.setattr("app.storage.mode.LOCK_TIMEOUT_S", 0.1)
+    log = SQLiteCommandLog(tmp_path / "suiz.sqlite")
+    log.initialize()
+    calls = []
+
+    class Bridge:
+        def call(self, *args):
+            calls.append(args)
+            return "OK"
+
+    sender = CommandSender(Bridge(), log, is_synthetic=False)
+    with modes.sending():
+        with pytest.raises(sqlite3.OperationalError):
+            sender.irrigate(IrrigationRequest("A", 335, 39), gate=modes.sending)
+    assert calls == []
+    assert log.read()[0].error.startswith("not sent")
+    sender.irrigate(IrrigationRequest("A", 335, 39), gate=modes.sending)  # the lock is free again
+    assert len(calls) == 1
+
+
+def test_a_lock_file_without_write_permission_blocks_sending(tmp_path, modes):
+    """SQLite opens such a file read-only and would report a lock that excludes nobody."""
+    lock = tmp_path / "suiz.sqlite.mode-lock"
+    with modes.sending():
+        pass
+    lock.chmod(0o444)
+    if os.access(lock, os.W_OK):
+        pytest.skip("this user may write any file")
+    try:
+        with pytest.raises(sqlite3.OperationalError):
+            with modes.sending():
+                pytest.fail("must not get here")
+        with pytest.raises(sqlite3.OperationalError):
+            modes.set_measurement_only(True)
+    finally:
+        lock.chmod(0o666)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX permissions")
+def test_the_lock_file_can_be_shared_by_the_container_and_the_board_user(tmp_path, modes):
+    previous = os.umask(0o077)
+    try:
+        with modes.sending():
+            pass
+    finally:
+        os.umask(previous)
+    assert (tmp_path / "suiz.sqlite.mode-lock").stat().st_mode & 0o777 == 0o666
+
+
+def test_an_error_while_sending_frees_the_lock(modes, monkeypatch):
+    monkeypatch.setattr("app.storage.mode.LOCK_TIMEOUT_S", 0.1)
+    with pytest.raises(RuntimeError):
+        with modes.sending():
+            raise RuntimeError("bridge")
+    with modes.sending():
+        pass

@@ -4,13 +4,29 @@ In measurement-only mode the runtime records, beats and exports as usual but
 sends no automatic irrigation request. Every change is kept with its time, so
 the mode survives a restart and the record shows when it was active. Without
 any change the mode is normal.
+
+A mode change and the sending of an automatic request take the same lock, also
+across processes (Hilal's review of #83): once a change to measurement-only is
+stored, no request is on its way and none follows. The lock is an exclusive
+transaction on a separate, empty SQLite file, so the measurements database is
+never locked during a Bridge call and a crashed process frees the lock.
 """
 
-from contextlib import closing
+from collections.abc import Iterator
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 import sqlite3
+
+LOCK_TIMEOUT_S = 30  # longer than one Bridge call
+
+
+class MeasurementOnlyActive(Exception):
+    """An automatic request was refused because measurement-only mode is on."""
+
+    def __init__(self) -> None:
+        super().__init__("measurement-only mode")
 
 
 def _utc(name: str, value: object) -> datetime:
@@ -30,6 +46,7 @@ class SQLiteModeLog:
 
     def __init__(self, path: str | Path) -> None:
         self._path = Path(path).resolve()
+        self._lock_path = self._path.with_name(self._path.name + ".mode-lock")
 
     def _connect(self) -> sqlite3.Connection:
         return sqlite3.connect(self._path)
@@ -44,18 +61,55 @@ class SQLiteModeLog:
                 )
             """)
 
-    def set_measurement_only(self, value: bool, *, at: datetime) -> bool:
-        """Store a change and return True, or return False if the mode is already set."""
+    @contextmanager
+    def _locked(self) -> Iterator[None]:
+        """Hold the lock shared by mode changes and automatic requests.
+
+        Raises sqlite3.OperationalError if it stays taken for LOCK_TIMEOUT_S or
+        the lock file cannot be written.
+        """
+        try:
+            self._lock_path.touch(exist_ok=False)
+            self._lock_path.chmod(0o666)  # the container and the board's user may differ
+        except FileExistsError:
+            pass
+        connection = sqlite3.connect(self._lock_path, timeout=LOCK_TIMEOUT_S, isolation_level=None)
+        with closing(connection):  # closing ends the transaction and frees the lock
+            connection.execute("BEGIN EXCLUSIVE")
+            # On a read-only file SQLite begins without an exclusive lock and without an
+            # error; a write, undone when the connection closes, reveals it.
+            connection.execute("PRAGMA user_version = 1")
+            yield
+
+    @contextmanager
+    def sending(self) -> Iterator[None]:
+        """Send one automatic request inside this block; the mode cannot change meanwhile.
+
+        Raises MeasurementOnlyActive, before the block runs, if the mode is on.
+        """
+        with self._locked():
+            if self.measurement_only():
+                raise MeasurementOnlyActive()
+            yield
+
+    def set_measurement_only(self, value: bool, *, at: datetime | None = None) -> bool:
+        """Store a change and return True, or return False if the mode is already set.
+
+        Waits for a request that is being sent. at defaults to the time after that wait.
+        """
         if type(value) is not bool:
             raise ValueError("value must be a boolean")
-        changed_at = _utc("at", at).isoformat(timespec="microseconds")
-        if self.measurement_only() is value:
-            return False
-        with closing(self._connect()) as connection, connection:
-            connection.execute(
-                "INSERT INTO mode_changes (changed_at_utc, measurement_only) VALUES (?, ?)",
-                (changed_at, value),
-            )
+        if at is not None:
+            at = _utc("at", at)
+        with self._locked():
+            if self.measurement_only() is value:
+                return False
+            changed_at = (at or datetime.now(timezone.utc)).isoformat(timespec="microseconds")
+            with closing(self._connect()) as connection, connection:
+                connection.execute(
+                    "INSERT INTO mode_changes (changed_at_utc, measurement_only) VALUES (?, ?)",
+                    (changed_at, value),
+                )
         return True
 
     def read(self) -> list[ModeChange]:

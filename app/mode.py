@@ -6,13 +6,13 @@
 
 The mode is kept in the runtime's database, so it takes effect without a
 restart, can be set while the runtime is stopped, and survives restarts and
-deploys. It does not stop a pump that is already running, and it goes back to
+deploys. Once the command has succeeded, no new automatic request reaches the
+MCU; it waits for one that is just being sent. It does not stop a pump that is already running, and it goes back to
 normal if the database file is replaced by a new one.
 """
 
 import argparse
 from collections.abc import Sequence
-from datetime import datetime, timezone
 from pathlib import Path
 import sqlite3
 import sys
@@ -35,8 +35,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         modes.initialize()
         if options.mode != "status":
-            modes.set_measurement_only(options.mode == MEASUREMENT_ONLY,
-                                       at=datetime.now(timezone.utc))
+            modes.set_measurement_only(options.mode == MEASUREMENT_ONLY)
         changes = modes.read()
     except sqlite3.Error as error:
         print(f"{options.database}: {error}; mode not changed", file=sys.stderr)

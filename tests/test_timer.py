@@ -507,6 +507,42 @@ def test_a_busy_slot_is_not_asked_again_after_measurement_only_mode(logs):
     assert len(bridge.calls) == 1
 
 
+def switch_mode_while_linking(monkeypatch, decisions, modes, at):
+    """The mode is switched by another process after the policy's own check (review of #83)."""
+    link = decisions.attach_command
+
+    def link_and_switch(decision_id, req_id):
+        link(decision_id, req_id)
+        modes.set_measurement_only(True, at=at)
+
+    monkeypatch.setattr(decisions, "attach_command", link_and_switch)
+
+
+@pytest.mark.parametrize("bed, policy", [("A", "timer"), ("B", "backup_dose")])
+def test_a_mode_set_while_the_request_is_prepared_stops_it(logs, monkeypatch, bed, policy):
+    commands, decisions = logs
+    bridge = FakeBridge()
+    timer, clock = make_timer(logs, bridge, bed=bed, policy=policy)
+    modes = modes_of(logs)
+    switch_mode_while_linking(monkeypatch, decisions, modes, at(18, 8, 0))
+    assert tick(timer, clock, at(18, 8, 0)) is None
+    assert bridge.calls == []
+    command, = commands.read(is_synthetic=True)
+    assert command.answer is None
+    assert command.error.startswith("not sent") and "measurement-only" in command.error
+    asked, skipped = decisions.read(is_synthetic=True)
+    assert asked.req_ids == (1,)
+    assert skipped.decision.action == "wait"
+    assert "measurement-only mode" in skipped.decision.reason
+
+    monkeypatch.undo()
+    modes.set_measurement_only(False, at=at(18, 8, 10))
+    tick(timer, clock, at(18, 8, 20))
+    assert bridge.calls == []  # the slot stays closed
+    tick(timer, clock, at(18, 18, 0))
+    assert len(bridge.calls) == 1
+
+
 def test_a_slot_at_the_moment_of_return_to_normal_is_watered(logs):
     bridge = FakeBridge()
     timer, clock = make_timer(logs, bridge)

@@ -55,12 +55,13 @@ from app.storage.commands import CommandRecord, SQLiteCommandLog
 from app.storage.decisions import Decision, SQLiteDecisionLog
 from app.storage.events import SQLiteEventLog
 from app.storage.measurement import Measurement
-from app.storage.mode import SQLiteModeLog
+from app.storage.mode import MeasurementOnlyActive, SQLiteModeLog
 from app.storage.sqlite import SQLiteMeasurementStore
 
 BED = "B"
 PROBES = ("soil_5cm", "soil_10cm")
 POLICY = "rules"
+MEASUREMENT_ONLY_REASON = "measurement-only mode: no automatic irrigation, backup dose included"
 
 
 def _positive(name: str, value: object) -> None:
@@ -139,8 +140,7 @@ class BedBRule:
         if not isinstance(now, datetime) or now.utcoffset() is None:
             raise ValueError("now must be a timezone-aware datetime")
         if self._modes.measurement_only():
-            return self._wait(now, None, {}, (
-                "measurement-only mode: no automatic irrigation, backup dose included"))
+            return self._wait(now, None, {}, MEASUREMENT_ONLY_REASON)
         if self._config.threshold_pct is None:
             return self._wait(now, "normal", {}, (
                 "no moisture threshold yet (E1 calibration pending); "
@@ -197,10 +197,14 @@ class BedBRule:
             decision_id = self._record(now, "irrigate", "sulama", inputs, (
                 f"{level}: {self._config.dose_mm} mm asked from the MCU; "
                 "its answer is in the command log"))
-        return self._sender.irrigate(
-            IrrigationRequest(bed=BED, target_pulses=self._pulses, max_run_s=self._max_run_s),
-            before_send=partial(self._decisions.attach_command, decision_id),
-        )
+        try:
+            return self._sender.irrigate(
+                IrrigationRequest(bed=BED, target_pulses=self._pulses, max_run_s=self._max_run_s),
+                before_send=partial(self._decisions.attach_command, decision_id),
+                gate=self._modes.sending,
+            )
+        except MeasurementOnlyActive:  # switched on since the check at the start
+            return self._wait(now, None, inputs, MEASUREMENT_ONLY_REASON)
 
     def _open_decision(self) -> int | None:
         """The latest rule decision, if it is an irrigate decision nothing has carried out yet.
