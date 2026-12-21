@@ -30,6 +30,8 @@ def deployment(tmp_path):
     (repo / "app" / "runtime.py").write_text("new runtime\n")
     (repo / "uno-q-app" / "python").mkdir(parents=True)
     (repo / "uno-q-app" / "python" / "main.py").write_text("new entry\n")
+    (repo / "uno-q-app" / "sketch").mkdir()
+    (repo / "uno-q-app" / "sketch" / "sketch.ino").write_text("board sketch")
     git(repo, "add", ".")
     git(repo, "commit", "-m", "Test fixture")
 
@@ -103,3 +105,36 @@ def test_deploy_rejects_non_main_checkout_before_touching_app(deployment):
     assert result.returncode != 0
     assert not log.exists()
     assert (target / "python" / "main.py").read_text() == "old entry\n"
+
+
+@pytest.mark.parametrize("sketch_state", ["missing", "different"])
+def test_deploy_rejects_unmatched_sketch_before_touching_app(deployment, sketch_state):
+    repo, target, log, env = deployment
+    sketch = target / "sketch" / "sketch.ino"
+    if sketch_state == "missing":
+        sketch.unlink()
+    else:
+        sketch.write_text("different sketch")
+
+    result = run(deployment)
+
+    assert result.returncode != 0
+    assert "sketch.ino" in result.stderr
+    assert not log.exists()  # neither app stop nor app start
+    assert (target / "python" / "app" / "runtime.py").read_text() == "old runtime\n"
+    assert (target / "python" / "main.py").read_text() == "old entry\n"
+    assert (target / "data" / "suiz.sqlite").read_bytes() == b"existing database"
+    assert (target / "app.yaml").read_text() == "name: suiz"
+    assert not list(target.parent.glob(".suiz-python-*"))
+
+
+def test_deploy_compares_to_committed_sketch_not_working_tree(deployment):
+    repo, target, log, env = deployment
+    (repo / "uno-q-app" / "sketch" / "sketch.ino").write_text("uncommitted sketch")
+
+    result = run(deployment)
+
+    assert result.returncode == 0, result.stderr
+    assert log.read_text().splitlines() == ["app stop user:suiz", "app start user:suiz"]
+    assert (target / "sketch" / "sketch.ino").read_text() == "board sketch"
+    assert (target / "data" / "suiz.sqlite").read_bytes() == b"existing database"

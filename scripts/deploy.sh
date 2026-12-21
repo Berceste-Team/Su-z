@@ -15,6 +15,17 @@ if [[ "$(basename "$target")" != suiz || "$(git -C "$repo" branch --show-current
     echo "Deploy the main checkout to the existing suiz app." >&2
     exit 1
 fi
+# App Lab can compile and upload its local sketch when starting the Python app.
+# Refuse to touch the app if that sketch differs from the committed main sketch.
+sketch="$target/sketch/sketch.ino"
+if [[ ! -f "$sketch" ]]; then
+    echo "Missing App Lab sketch.ino at $sketch; deployment cancelled." >&2
+    exit 1
+fi
+if ! git -C "$repo" show HEAD:uno-q-app/sketch/sketch.ino | cmp -s - "$sketch"; then
+    echo "App Lab sketch.ino differs from main HEAD; verify the MCU sketch before deploying." >&2
+    exit 1
+fi
 command -v arduino-app-cli >/dev/null
 parent="$(dirname "$target")"
 stage="$(mktemp -d "$parent/.suiz-python-stage.XXXXXX")"
