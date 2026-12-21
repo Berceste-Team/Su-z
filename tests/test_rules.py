@@ -182,9 +182,8 @@ def test_one_suspect_probe_and_a_wet_healthy_one_wait(setup):
     assert setup.bridge.calls == []
 
 
-@pytest.mark.parametrize("flags", [dict(st5=1, st10=1), dict(pump_on=1)])
-def test_no_healthy_probe_is_safe_standby_without_water(setup, flags):
-    setup.readings(NOW, DRY, DRY, **flags)
+def test_no_healthy_probe_is_safe_standby_without_water(setup):
+    setup.readings(NOW, DRY, DRY, st5=1, st10=1)
     setup.tick()
     assert setup.bridge.calls == []
     decision = setup.last().decision
@@ -609,3 +608,112 @@ def test_the_rule_does_not_join_a_busy_backup_dose_decision(setup):
     assert [(d.decision.policy, d.req_ids) for d in stored] == [
         ("backup_dose", (1,)), ("rules", (2,)),
     ]
+
+
+# --- readings taken while either pump runs (#77) ---
+
+def given_run(setup, bed, start, seconds=None, *, answer="OK", error=None, max_run_s=60):
+    """One irrigate command and, if seconds is given, its result."""
+    req_id = setup.commands.reserve(kind="irrigate", bed=bed, target_pulses=335,
+                                    max_run_s=max_run_s, sent_at=start, is_synthetic=False)
+    setup.commands.record_result(req_id, answer=answer, error=error)
+    if seconds is not None:
+        setup.events.save_result(
+            IrrigationResult(1, req_id, bed, "done", "OK", seconds * 1000, 335),
+            received_at=start + timedelta(seconds=seconds), is_synthetic=False)
+
+
+def ago(minutes, seconds=0):
+    return NOW - timedelta(minutes=minutes) + timedelta(seconds=seconds)
+
+
+@pytest.mark.parametrize("bed", ["A", "B"])
+def test_readings_during_either_pump_run_stay_out_of_the_mean(tmp_path, bed):
+    setup = Setup(tmp_path / "suiz.sqlite", config(settle=timedelta(minutes=1)))
+    given_run(setup, bed, ago(6), 50)
+    for minutes, adc in ((8, WET), (2, WET), (1, WET)):
+        setup.reading(ago(minutes), adc, adc)
+    for seconds in (0, 20, 50):  # start, middle and end of the run; pump_on is bed B's own flag
+        setup.reading(ago(6, seconds), DRY, DRY)
+    setup.tick()
+    assert setup.bridge.calls == []
+    assert setup.last().decision.inputs["moisture_pct"] == pytest.approx(100 * 1100 / 1500)
+    assert len(setup.store.read(bed_id="B")) == 6  # the raw records stay
+
+
+def test_readings_just_before_and_after_a_run_count(setup):
+    given_run(setup, "A", ago(6), 50)
+    setup.reading(ago(6, -1), DRY, DRY)
+    setup.reading(ago(6, 51), WET, WET)
+    setup.tick()
+    assert setup.last().decision.inputs["moisture_pct"] == pytest.approx((20 + 100 * 1100 / 1500) / 2)
+
+
+def test_a_run_without_a_result_lasts_at_most_max_run_s(setup):
+    given_run(setup, "A", ago(6), max_run_s=39)
+    setup.reading(ago(6, 39), DRY, DRY)
+    setup.reading(ago(6, 40), WET, WET)
+    setup.tick()
+    assert setup.last().decision.inputs["moisture_pct"] == pytest.approx(100 * 1100 / 1500)
+
+
+def test_a_late_result_does_not_stretch_the_run(setup):
+    given_run(setup, "A", ago(6), 300, max_run_s=39)  # the result arrived 5 minutes late
+    setup.reading(ago(6, 39), DRY, DRY)
+    setup.reading(ago(6, 40), WET, WET)
+    setup.tick()
+    assert setup.last().decision.inputs["moisture_pct"] == pytest.approx(100 * 1100 / 1500)
+
+
+@pytest.mark.parametrize("outcome", [
+    dict(answer="BUSY"), dict(answer="TANK_LOW"),
+    dict(answer=None, error="not sent: database is locked"),
+])
+def test_a_request_that_started_no_pump_excludes_nothing(setup, outcome):
+    given_run(setup, "A", ago(0, -20), **outcome)
+    setup.reading(NOW, DRY, DRY)
+    setup.tick()
+    assert len(setup.bridge.calls) == 1
+
+
+def test_a_faulty_looking_reading_during_a_run_does_not_make_the_probe_suspect(setup):
+    setup.readings(ago(1), DRY, DRY, span=timedelta(minutes=8))
+    given_run(setup, "A", ago(0, -20))
+    setup.reading(NOW, DRY, DRY, st5=1, st10=1)
+    setup.tick()
+    assert len(setup.bridge.calls) == 1
+    assert setup.last().decision.inputs["probes"] == "soil_5cm,soil_10cm"
+
+
+@pytest.mark.parametrize("own_pump", [True, False])
+def test_only_excluded_readings_mean_no_decision_not_a_sensor_fault(setup, own_pump):
+    if not own_pump:
+        given_run(setup, "A", ago(0, -20))
+    setup.reading(NOW, DRY, DRY, pump_on=int(own_pump))
+    setup.tick()
+    assert setup.bridge.calls == []
+    decision = setup.last().decision
+    assert (decision.action, decision.state) == ("wait", None)
+    assert "while a pump ran" in decision.reason
+
+    later = NOW + timedelta(minutes=10)
+    setup.reading(later, DRY, DRY)  # both pumps off again
+    setup.tick(later)
+    assert len(setup.bridge.calls) == 1
+
+
+def test_a_healthy_reading_only_during_a_run_does_not_hold_back_the_backup_dose(setup):
+    setup.readings(AT_0805, DRY, DRY, st5=1, st10=1, span=timedelta(hours=25),
+                   step=timedelta(minutes=10))
+    given_run(setup, "A", AT_0805 - timedelta(hours=14), 30)
+    setup.reading(AT_0805 - timedelta(hours=14) + timedelta(seconds=10), DRY, DRY)
+    setup.tick(AT_0805)
+    assert [call[3:5] for call in setup.bridge.calls] == [("B", BACKUP_PULSES)]
+
+
+def test_a_bed_a_run_is_not_bed_b_water(setup):
+    given_run(setup, "A", ago(5), 30)
+    setup.readings(NOW, DRY, DRY)
+    setup.tick()
+    assert len(setup.bridge.calls) == 1  # no settle wait after bed A's run
+    assert setup.last().decision.inputs["window_mm"] == 0.0

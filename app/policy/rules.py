@@ -5,7 +5,10 @@ Every decision period:
    water at all, the backup dose included (Hilal's review of #69).
 1. Sensor health (README §7.4, #14): a probe counts only if its latest
    pump-off reading in the window is healthy (quality checks); then only its
-   healthy samples are averaged.
+   healthy samples are averaged. A reading taken while either pump ran is left
+   out, because the pumps disturb the shared wiring (#77); it stays in the store
+   and is no sensor fault. Runs come from the command log and the MCU results,
+   since pump_on shows only the reading's own bed.
    - One probe suspect: decide with the healthy one.
    - Both suspect: Güvenli Bekleme, no irrigation. If no healthy reading came
      for backup_after (24 h), the backup dose is given at bed A's timer slots
@@ -43,7 +46,7 @@ from app.control.commands import (
     IrrigationRequest,
 )
 from app.ingest.calibration import ProbeCalibration
-from app.ingest.contract import IRRIGATE_REJECT_CODES
+from app.ingest.contract import BEDS, IRRIGATE_REJECT_CODES
 from app.policy.budget import BedHydraulics, Delivery, WaterBudget
 from app.policy.timer import DEFAULT_PART_S, BedTimer, max_run_s_for
 from app.quality.checks import check_soil
@@ -135,8 +138,12 @@ class BedBRule:
             return self._wait(now, "normal", {}, (
                 "no moisture threshold yet (E1 calibration pending); "
                 "bed B gets no automatic water, backup dose included"))
-        pump_off = [m for m in self._readings(now - self._config.window, now)
-                    if check_soil(m) is not None]
+        readings = self._readings(now - self._config.window, now)
+        pump_off = self._pump_off(readings, now)
+        if readings and not pump_off:
+            return self._wait(now, None, {}, (
+                "every reading in the window was taken while a pump ran: "
+                "no decision until both pumps are off"))
         healthy = {
             probe: ([m.sensors[f"{probe}_adc"] for m in pump_off if self._ok(m, probe)]
                     if pump_off and self._ok(pump_off[-1], probe) else [])
@@ -216,6 +223,27 @@ class BedBRule:
                                             start=start)
                 if m.timestamp <= now]
 
+    def _pump_off(self, readings: list[Measurement], now: datetime) -> list[Measurement]:
+        """Readings taken while neither bed's pump ran.
+
+        A run lasts from the request until its result, but no longer than its
+        max_run_s, when the MCU stops the pump even if the result is late or lost.
+        """
+        ended = {
+            stored.result.req_id: stored.received_at
+            for stored in self._events.read_results(is_synthetic=self._is_synthetic)
+        }
+        runs = []
+        for bed in BEDS:
+            for record in self._may_have_watered(now, bed):
+                latest = record.sent_at + timedelta(seconds=record.max_run_s)
+                runs.append((record.sent_at, min(latest, ended.get(record.req_id, latest))))
+        return [
+            m for m in readings
+            if check_soil(m) is not None
+            and not any(start <= m.timestamp <= end for start, end in runs)
+        ]
+
     @staticmethod
     def _ok(measurement: Measurement, probe: str) -> bool:
         health = check_soil(measurement)
@@ -228,7 +256,8 @@ class BedBRule:
         history = self._readings(limit - timedelta(hours=1), now)
         observed = any(m.timestamp <= limit for m in history)
         healthy_since = any(
-            m.timestamp > limit and any(self._ok(m, probe) for probe in PROBES) for m in history)
+            m.timestamp > limit and any(self._ok(m, probe) for probe in PROBES)
+            for m in self._pump_off(history, now))
         if observed and not healthy_since:
             outcome = self._backup.tick(now)
             if outcome is not None:
@@ -260,7 +289,7 @@ class BedBRule:
         ]
         deliveries += [
             self._delivery(record.sent_at, record.target_pulses)
-            for record in self._may_have_watered(now) if record.req_id not in results
+            for record in self._may_have_watered(now, BED) if record.req_id not in results
         ]
         return deliveries
 
@@ -268,18 +297,18 @@ class BedBRule:
         return Delivery(at=at, bed=BED, mm=self._hydraulics.pulses_to_mm(pulses),
                         backup=False, is_synthetic=self._is_synthetic)
 
-    def _may_have_watered(self, now: datetime) -> list[CommandRecord]:
-        """Bed B irrigate requests sent by now that were not rejected or left unsent."""
+    def _may_have_watered(self, now: datetime, bed: str) -> list[CommandRecord]:
+        """A bed's irrigate requests sent by now that were not rejected or left unsent."""
         return [
             record for record in self._commands.read(is_synthetic=self._is_synthetic)
-            if record.bed == BED and record.kind == IRRIGATE and record.sent_at <= now
+            if record.bed == bed and record.kind == IRRIGATE and record.sent_at <= now
             and record.answer not in IRRIGATE_REJECT_CODES
             and not (record.error or "").startswith(NOT_SENT)
         ]
 
     def _last_accepted(self, now: datetime) -> datetime | None:
         """Latest bed B request that may have watered."""
-        return max((record.sent_at for record in self._may_have_watered(now)), default=None)
+        return max((record.sent_at for record in self._may_have_watered(now, BED)), default=None)
 
     # --- decision log --------------------------------------------------------
 
