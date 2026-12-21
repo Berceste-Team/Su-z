@@ -1,6 +1,7 @@
 """Bed B's rule-based policy, the MVP before the forecast model (README §7.5, #34).
 
 Every decision period:
+- In measurement-only mode (#81) nothing is asked, the backup dose included.
 0. Without E1 (threshold and dry/wet calibration) bed B gets no automatic
    water at all, the backup dose included (Hilal's review of #69).
 1. Sensor health (README §7.4, #14): a probe counts only if its latest
@@ -51,6 +52,7 @@ from app.storage.commands import CommandRecord, SQLiteCommandLog
 from app.storage.decisions import Decision, SQLiteDecisionLog
 from app.storage.events import SQLiteEventLog
 from app.storage.measurement import Measurement
+from app.storage.mode import SQLiteModeLog
 from app.storage.sqlite import SQLiteMeasurementStore
 
 BED = "B"
@@ -106,6 +108,7 @@ class BedBRule:
         events: SQLiteEventLog,
         commands: SQLiteCommandLog,
         decisions: SQLiteDecisionLog,
+        modes: SQLiteModeLog,
         sender: CommandSender,
         backup: BedTimer,
         is_synthetic: bool,
@@ -122,6 +125,7 @@ class BedBRule:
         self._events = events
         self._commands = commands
         self._decisions = decisions
+        self._modes = modes
         self._sender = sender
         self._backup = backup
         self._is_synthetic = is_synthetic
@@ -131,6 +135,9 @@ class BedBRule:
     def tick(self, now: datetime) -> CommandOutcome | None:
         if not isinstance(now, datetime) or now.utcoffset() is None:
             raise ValueError("now must be a timezone-aware datetime")
+        if self._modes.measurement_only():
+            return self._wait(now, None, {}, (
+                "measurement-only mode: no automatic irrigation, backup dose included"))
         if self._config.threshold_pct is None:
             return self._wait(now, "normal", {}, (
                 "no moisture threshold yet (E1 calibration pending); "

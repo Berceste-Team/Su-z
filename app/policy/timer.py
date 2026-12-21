@@ -16,6 +16,8 @@ Python only asks; the MCU safety rules decide (§4.4):
   the command log.
 - Python not running at the slot time: the dose is still given within the
   grace period; later, the slot is recorded as missed and not watered.
+- Measurement-only mode at any moment between the slot and its dose (#81):
+  the slot is recorded as skipped and never made up.
 """
 
 from dataclasses import dataclass
@@ -27,6 +29,7 @@ from app.control.commands import CommandOutcome, CommandSender, IrrigationReques
 from app.ingest.contract import BEDS, MCU_MAX_RUN_S, MCU_MIN_INTERVAL_S
 from app.policy.budget import BedHydraulics
 from app.storage.decisions import Decision, SQLiteDecisionLog
+from app.storage.mode import SQLiteModeLog
 
 # Turkey has used UTC+3 all year since 2016; no time zone database is needed.
 TURKEY = timezone(timedelta(hours=3), "TRT")
@@ -93,6 +96,7 @@ class BedTimer:
         hydraulics: BedHydraulics,
         sender: CommandSender,
         decisions: SQLiteDecisionLog,
+        modes: SQLiteModeLog,
         policy: str = "timer",
         is_synthetic: bool,
         part_s: float = DEFAULT_PART_S,
@@ -109,6 +113,7 @@ class BedTimer:
         self._schedule = schedule
         self._sender = sender
         self._decisions = decisions
+        self._modes = modes
         self._policy = policy
         self._is_synthetic = is_synthetic
         self._pulses = hydraulics.mm_to_pulses(schedule.dose_mm)
@@ -131,6 +136,11 @@ class BedTimer:
             return None
         closed, decision_id, sent = self._slot_state(slot)
         if closed:
+            return None
+        if self._modes.measurement_only_during(slot, slot + self._schedule.grace):
+            self._record(now, slot, action="wait", reason=(
+                f"slot {slot:%H:%M} skipped: measurement-only mode; not watered, not made up later"
+            ))
             return None
         if now - slot > self._schedule.grace:
             if sent:

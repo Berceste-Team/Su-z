@@ -2,7 +2,8 @@
 
 The runtime records real measurements and the MCU's irrigation results and
 safety events, sends the heartbeat, and runs the decision loop: bed A's
-timer and bed B's rule with its sensor-fault backup dose (#34).
+timer and bed B's rule with its sensor-fault backup dose (#34). In
+measurement-only mode (app/mode.py, #81) the loop asks for no irrigation.
 """
 
 import argparse
@@ -35,6 +36,7 @@ from app.storage.commands import SQLiteCommandLog
 from app.storage.decisions import SQLiteDecisionLog
 from app.storage.events import SQLiteEventLog
 from app.storage.measurement import Measurement
+from app.storage.mode import SQLiteModeLog
 from app.storage.export_csv import run_nightly_export
 from app.storage.sqlite import SQLiteMeasurementStore
 
@@ -78,6 +80,12 @@ def run(
     commands.initialize()
     decisions = SQLiteDecisionLog(database)
     decisions.initialize()
+    modes = SQLiteModeLog(database)
+    modes.initialize()
+    if modes.measurement_only():
+        logger.warning("Mode: measurement-only; no automatic irrigation request is sent")
+    else:
+        logger.info("Mode: normal")
 
     calibrations = settings.probe_calibrations
 
@@ -103,6 +111,7 @@ def run(
         hydraulics=settings.hydraulics[settings.timer_bed],
         sender=sender,
         decisions=decisions,
+        modes=modes,
         is_synthetic=False,
     )
     bed_b = BedBRule(
@@ -112,6 +121,7 @@ def run(
         events=events,
         commands=commands,
         decisions=decisions,
+        modes=modes,
         sender=sender,
         backup=BedTimer(
             bed="B",
@@ -119,6 +129,7 @@ def run(
             hydraulics=settings.hydraulics["B"],
             sender=sender,
             decisions=decisions,
+            modes=modes,
             policy="backup_dose",
             is_synthetic=False,
         ),

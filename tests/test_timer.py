@@ -10,6 +10,7 @@ from app.policy.budget import BedHydraulics
 from app.policy.timer import TURKEY, BedTimer, TimerSchedule
 from app.storage.commands import SQLiteCommandLog
 from app.storage.decisions import SQLiteDecisionLog
+from app.storage.mode import SQLiteModeLog
 
 
 BED_A = BedHydraulics(area_m2=0.17, pulses_per_liter=1971, flow_l_per_min=0.40)
@@ -38,7 +39,12 @@ def logs(tmp_path):
     commands, decisions = SQLiteCommandLog(path), SQLiteDecisionLog(path)
     commands.initialize()
     decisions.initialize()
+    SQLiteModeLog(path).initialize()
     return commands, decisions
+
+
+def modes_of(logs):
+    return SQLiteModeLog(logs[1]._path)
 
 
 def make_timer(logs, bridge, *, policy="timer", bed="A", synthetic=True, schedule=None):
@@ -51,6 +57,7 @@ def make_timer(logs, bridge, *, policy="timer", bed="A", synthetic=True, schedul
         hydraulics=BED_A,
         sender=sender,
         decisions=decisions,
+        modes=modes_of(logs),
         policy=policy,
         is_synthetic=synthetic,
     )
@@ -202,7 +209,7 @@ def test_backup_dose_reuses_the_schedule_for_bed_b(logs):
     sender = CommandSender(bridge, commands, is_synthetic=True, clock=lambda: at(18, 18))
     timer = BedTimer(
         bed="B", schedule=TimerSchedule(), hydraulics=hydraulics_b, sender=sender,
-        decisions=decisions, policy="backup_dose", is_synthetic=True,
+        decisions=decisions, modes=modes_of(logs), policy="backup_dose", is_synthetic=True,
     )
 
     timer.tick(at(18, 18, 0))
@@ -291,7 +298,7 @@ def test_timer_and_sender_must_agree_on_synthetic(logs):
     real_sender = CommandSender(FakeBridge(), commands, is_synthetic=False)
     with pytest.raises(ValueError, match="sender"):
         BedTimer(bed="A", schedule=TimerSchedule(), hydraulics=BED_A, sender=real_sender,
-                 decisions=decisions, is_synthetic=True)
+                 decisions=decisions, modes=modes_of(logs), is_synthetic=True)
     assert real_sender.is_synthetic is False
 
 
@@ -429,3 +436,82 @@ def test_a_slot_never_sent_because_of_storage_errors_is_missed_with_that_cause(l
     assert missed.action == "wait"
     assert "could not be sent" in missed.reason
     assert "BUSY" not in missed.reason
+
+
+# --- measurement-only mode (#81) ---
+
+@pytest.mark.parametrize("bed, policy", [("A", "timer"), ("B", "backup_dose")])
+def test_measurement_only_mode_skips_the_slot_and_never_makes_it_up(logs, bed, policy):
+    bridge = FakeBridge()
+    timer, clock = make_timer(logs, bridge, bed=bed, policy=policy)
+    modes = modes_of(logs)
+    modes.set_measurement_only(True, at=at(18, 7, 55))
+    assert tick(timer, clock, at(18, 8, 0)) is None
+    modes.set_measurement_only(False, at=at(18, 8, 30))
+    assert tick(timer, clock, at(18, 8, 40)) is None  # within grace, still not made up
+    assert bridge.calls == []
+    stored, = logs[1].read(is_synthetic=True)
+    assert (stored.decision.policy, stored.decision.action) == (policy, "wait")
+    assert "measurement-only mode" in stored.decision.reason
+
+    tick(timer, clock, at(18, 18, 0))  # the next slot is a normal one
+    assert len(bridge.calls) == 1
+
+
+def test_a_slot_in_measurement_only_mode_is_skipped_even_if_no_tick_saw_the_mode(logs):
+    bridge = FakeBridge()
+    timer, clock = make_timer(logs, bridge)
+    modes = modes_of(logs)
+    modes.set_measurement_only(True, at=at(18, 7, 58))
+    modes.set_measurement_only(False, at=at(18, 8, 3))
+    tick(timer, clock, at(18, 8, 5))
+    assert bridge.calls == []
+
+
+def test_a_mode_set_just_after_the_round_began_still_holds_the_slot_back(logs):
+    bridge = FakeBridge()
+    timer, clock = make_timer(logs, bridge)
+    modes_of(logs).set_measurement_only(True, at=at(18, 8, 0) + timedelta(seconds=1))
+    tick(timer, clock, at(18, 8, 0))
+    assert bridge.calls == []
+
+
+def test_a_busy_slot_is_not_asked_again_after_measurement_only_mode(logs):
+    bridge = FakeBridge("BUSY")
+    timer, clock = make_timer(logs, bridge)
+    modes = modes_of(logs)
+    tick(timer, clock, at(18, 8, 0))
+    modes.set_measurement_only(True, at=at(18, 8, 5))
+    tick(timer, clock, at(18, 8, 10))
+    modes.set_measurement_only(False, at=at(18, 8, 15))
+    tick(timer, clock, at(18, 8, 20))
+    assert len(bridge.calls) == 1
+
+
+def test_a_slot_at_the_moment_of_return_to_normal_is_watered(logs):
+    bridge = FakeBridge()
+    timer, clock = make_timer(logs, bridge)
+    modes = modes_of(logs)
+    modes.set_measurement_only(True, at=at(18, 7, 0))
+    modes.set_measurement_only(False, at=at(18, 8, 0))
+    tick(timer, clock, at(18, 8, 0))
+    assert len(bridge.calls) == 1
+
+
+def test_a_mode_set_after_the_grace_period_does_not_explain_a_missed_slot(logs):
+    timer, clock = make_timer(logs, FakeBridge())
+    modes_of(logs).set_measurement_only(True, at=at(18, 11, 0))
+    tick(timer, clock, at(18, 11, 5))
+    stored, = logs[1].read(is_synthetic=True)
+    assert "Python was not running" in stored.decision.reason
+
+
+def test_nothing_is_sent_when_the_mode_cannot_be_read(logs):
+    bridge = FakeBridge()
+    timer, clock = make_timer(logs, bridge)
+    with sqlite3.connect(logs[1]._path) as connection:
+        connection.execute("DROP TABLE mode_changes")
+    connection.close()
+    with pytest.raises(sqlite3.Error):
+        tick(timer, clock, at(18, 8, 0))
+    assert bridge.calls == []

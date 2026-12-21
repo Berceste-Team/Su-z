@@ -13,6 +13,7 @@ from app.policy.timer import TURKEY, BedTimer, TimerSchedule
 from app.storage.commands import SQLiteCommandLog
 from app.storage.decisions import SQLiteDecisionLog
 from app.storage.events import SQLiteEventLog
+from app.storage.mode import SQLiteModeLog
 from app.storage.sqlite import SQLiteMeasurementStore
 
 
@@ -63,18 +64,20 @@ class Setup:
         self.commands.initialize()
         self.decisions = SQLiteDecisionLog(path)
         self.decisions.initialize()
+        self.modes = SQLiteModeLog(path)
+        self.modes.initialize()
         self.bridge = FakeBridge()
         self.clock = NOW
         sender = CommandSender(self.bridge, self.commands, is_synthetic=False,
                                clock=lambda: self.clock)
         backup = BedTimer(
             bed="B", schedule=TimerSchedule(), hydraulics=HYDRAULICS_B, sender=sender,
-            decisions=self.decisions, policy="backup_dose", is_synthetic=False,
+            decisions=self.decisions, modes=self.modes, policy="backup_dose", is_synthetic=False,
         )
         self.rule = BedBRule(
             config=rule_config or config(), hydraulics=HYDRAULICS_B, store=self.store,
             events=self.events, commands=self.commands, decisions=self.decisions,
-            sender=sender, backup=backup, is_synthetic=False,
+            modes=self.modes, sender=sender, backup=backup, is_synthetic=False,
         )
         self.seq = 0
 
@@ -190,6 +193,41 @@ def test_no_healthy_probe_is_safe_standby_without_water(setup, flags):
     decision = setup.last().decision
     assert (decision.action, decision.state) == ("wait", "guvenli_bekleme")
     assert "no irrigation" in decision.reason
+
+
+# --- measurement-only mode (#81) ---
+
+def test_measurement_only_mode_stops_the_rule_until_normal_mode(setup):
+    setup.modes.set_measurement_only(True, at=NOW - timedelta(minutes=5))
+    setup.readings(NOW, DRY, DRY)
+    assert setup.tick() is None
+    assert setup.bridge.calls == []
+    assert setup.commands.read() == []
+    decision = setup.last().decision
+    assert (decision.policy, decision.action, decision.state) == ("rules", "wait", None)
+    assert "measurement-only mode" in decision.reason
+
+    later = NOW + timedelta(minutes=10)
+    setup.modes.set_measurement_only(False, at=later)
+    setup.readings(later, DRY, DRY, span=timedelta(minutes=9))
+    setup.tick(later)  # a new decision from fresh readings
+    assert [call[3:5] for call in setup.bridge.calls] == [("B", DOSE_PULSES)]
+
+
+def test_measurement_only_mode_stops_the_backup_dose_and_never_makes_it_up(setup):
+    setup.modes.set_measurement_only(True, at=AT_0805 - timedelta(hours=1))
+    setup.readings(AT_0805 + timedelta(minutes=30), DRY, DRY, st5=1, st10=1,
+                   span=timedelta(hours=25), step=timedelta(minutes=10))
+    setup.tick(AT_0805)
+    setup.modes.set_measurement_only(False, at=AT_0805 + timedelta(minutes=5))
+    setup.tick(AT_0805 + timedelta(minutes=10))
+    assert setup.bridge.calls == []
+
+    evening = AT_0805.replace(hour=18)
+    setup.readings(evening, DRY, DRY, st5=1, st10=1, span=timedelta(hours=9),
+                   step=timedelta(minutes=10))
+    setup.tick(evening)
+    assert [call[3:5] for call in setup.bridge.calls] == [("B", BACKUP_PULSES)]
 
 
 def test_stale_readings_count_as_suspect(setup):
@@ -360,12 +398,12 @@ def test_backup_timer_must_be_bed_b_backup_dose(tmp_path):
     sender = CommandSender(setup.bridge, setup.commands, is_synthetic=False)
     for bed, policy in (("A", "backup_dose"), ("B", "timer")):
         backup = BedTimer(bed=bed, schedule=TimerSchedule(), hydraulics=HYDRAULICS_B,
-                          sender=sender, decisions=setup.decisions, policy=policy,
+                          sender=sender, decisions=setup.decisions, modes=setup.modes, policy=policy,
                           is_synthetic=False)
         with pytest.raises(ValueError):
             BedBRule(config=config(), hydraulics=HYDRAULICS_B, store=setup.store,
                      events=setup.events, commands=setup.commands, decisions=setup.decisions,
-                     sender=sender, backup=backup, is_synthetic=False)
+                     modes=setup.modes, sender=sender, backup=backup, is_synthetic=False)
 
 
 
