@@ -222,7 +222,7 @@ Süre ve hacim sınırları README §8'deki değerlerdir; MCU'da sabit olarak tu
 
 **Sensör arızasında Yatak B (28 Kasım 2026 kararı, #14):** MCU hiçbir zaman kendi başına sulama yapmaz; bu kural yalnızca Python'dadır. Yatak B'de iki nem sensöründen yalnızca biri şüpheliyse karar diğer sensöre göre verilir. İkisi birden şüpheliyse sulama yapılmaz ve uyarı verilir. Bu durum **24 saatten uzun** sürerse Python, Yatak A'nın zamanlayıcı dozunu Yatak B'ye uygular; olay kayda "yedek doz" olarak girer ve sonuç raporunda o günler işaretlenir. Gerekçe: bitki susuz kalmaz; yedek dozlar raporda açıkça görünür (README'deki dürüst raporlama ilkesi); donanıma ek iş çıkmaz.
 
-> **20 Aralık 2026 güncellemesi.** Deney bütçesini korumak için B’nin yedek dozu da toplam bütçeye ve 72 saatlik sınıra tabi olacak. Biri aşılacaksa istek gönderilmeyecek ve uyarı kaydedilecek. Zorunlu elle sulama deney sapması olarak kaydedilecek. Bu ön kontrol henüz kodda yok.
+> **20 Aralık 2026 güncellemesi.** Deney bütçesini korumak için B’nin yedek dozu da toplam bütçeye ve 72 saatlik sınıra tabi olacak. Biri aşılacaksa istek gönderilmeyecek ve uyarı kaydedilecek. Zorunlu elle sulama deney sapması olarak kaydedilecek. Bu ön kontrol kodda var (PR #85, 21 Aralık 2026).
 
 `bridge_adapter.py` gelen mesajları ortak `Measurement` modeline çevirir: `soil5_adc` → `soil_5cm_adc`, `soil10_adc` → `soil_10cm_adc`, kalibrasyondan sonra `soil_5cm_pct` ve `soil_10cm_pct`; `flow_pulses` → `flow_pulses_total`; `air_temp_c` → `air_temperature_c`; `air_rh_pct` → `relative_humidity_pct`. Ortam ölçümü `bed_id="ENV"` olarak saklanır. Mock üretici de aynı alanları üretecek şekilde güncellenir; böylece mock ve gerçek veri aynı yoldan geçer.
 

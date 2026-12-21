@@ -11,7 +11,7 @@
 >
 > Yaklaşık 4 L’de iki kovada da ekler yüzeyin üstünde kaldı. Bu gözlem yalnızca mevcut sabitleme için geçerli.
 >
-> Deney bütçesini korumak için B’nin yedek dozu da toplam bütçeye ve 72 saatlik sınıra tabi olacak. Biri aşılacaksa istek gönderilmeyecek ve uyarı kaydedilecek. Zorunlu elle sulama deney sapması olarak kaydedilecek. Bu ön kontrol henüz kodda yok.
+> Deney bütçesini korumak için B’nin yedek dozu da toplam bütçeye ve 72 saatlik sınıra tabi olacak. Biri aşılacaksa istek gönderilmeyecek ve uyarı kaydedilecek. Zorunlu elle sulama deney sapması olarak kaydedilecek. Bu ön kontrol kodda var (PR #85, 21 Aralık 2026).
 > **Kaynak:** Projenin güncel bilgisi [proje sitesinde](https://berceste-team.github.io/Su-z/) tutulur; bu belge donanım ve tesisatın ayrıntılı kaydıdır ve siteyle aynı karar ve tarihleri içerir. Görevler [GitHub issue'larında](https://github.com/Berceste-Team/Su-z/issues) tutulur (bkz. [AGENTS.md](../AGENTS.md)).
 >
 > Hazırlayan: donanım ve tesisat sorumlusu · İlk sürüm: 17 Ekim 2026 · Sadeleştirilmiş sürüm: 20 Ekim 2026

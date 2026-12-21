@@ -12,8 +12,8 @@ Every decision period:
    - One probe suspect: decide with the healthy one.
    - Both suspect: Güvenli Bekleme, no irrigation. If no healthy reading came
      for backup_after (24 h), the backup dose is given at bed A's timer slots
-     (Süleyman, 7 Dec 2026, #34): not checked against the budget, but its
-     water counts as used.
+     (#14, #34) if it fits the budget and the 72-hour window like any other
+     dose (team decision, 20 Dec 2026); if not, the slot is skipped with a warning.
 2. Moisture: the mean relative moisture of the healthy probes, from their
    measured dry/wet calibration (E1).
 3. At or below the threshold, one dose part is asked if
@@ -180,14 +180,10 @@ class BedBRule:
             return self._wait(now, "izleme", inputs, (
                 f"{level}: last request at {last:%H:%M} UTC, waiting {self._config.settle} "
                 "for the soil to respond"))
-        if not self._config.budget.allows(self._config.dose_mm, now, deliveries):
-            if self._config.dose_mm > inputs["remaining_mm"]:
-                return self._wait(now, "kritik_su", inputs, (
-                    f"{level}: {self._config.dose_mm} mm exceeds the remaining budget "
-                    f"of {inputs['remaining_mm']:.2f} mm"))
-            return self._wait(now, None, inputs, (
-                f"{level}: {self._config.dose_mm} mm would exceed the 72-hour window "
-                f"({inputs['window_mm']:.2f} mm given)"))
+        over_budget = self._over_budget(self._config.dose_mm, now, deliveries)
+        if over_budget is not None:
+            state = "kritik_su" if self._config.dose_mm > inputs["remaining_mm"] else None
+            return self._wait(now, state, inputs, f"{level}: {over_budget}")
 
         decision_id = self._open_decision()
         if decision_id is None:
@@ -259,14 +255,31 @@ class BedBRule:
             m.timestamp > limit and any(self._ok(m, probe) for probe in PROBES)
             for m in self._pump_off(history, now))
         if observed and not healthy_since:
-            outcome = self._backup.tick(now)
+            over_budget = self._over_budget(self._backup.dose_mm, now, self._deliveries(now))
+            outcome = self._backup.tick(now, held_back=over_budget)
             if outcome is not None:
                 return outcome
             return self._wait(now, "guvenli_bekleme", {}, (
                 f"both moisture probes suspect for over {self._config.backup_after}: "
-                "no irrigation by the rule; backup dose at the timer slots (#14, #34)"))
+                "no irrigation by the rule; backup dose at the timer slots (#14, #34)"
+                + (f", held back now: {over_budget}" if over_budget else "")))
         return self._wait(now, "guvenli_bekleme", {}, (
             "both moisture probes suspect or without fresh readings: no irrigation (#14)"))
+
+    # --- water budget --------------------------------------------------------
+
+    def _over_budget(
+        self, dose_mm: float, now: datetime, deliveries: list[Delivery],
+    ) -> str | None:
+        """Why the dose may not be given now, or None if the budget allows it."""
+        budget = self._config.budget
+        if budget.allows(dose_mm, now, deliveries):
+            return None
+        remaining = budget.remaining_mm(now, deliveries)
+        if dose_mm > remaining:
+            return f"{dose_mm} mm exceeds the remaining budget of {remaining:.2f} mm"
+        return (f"{dose_mm} mm would exceed the 72-hour window "
+                f"({budget.window_mm(now, deliveries):.2f} mm given)")
 
     # --- water history -------------------------------------------------------
 

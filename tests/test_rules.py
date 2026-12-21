@@ -222,6 +222,76 @@ def test_backup_dose_waits_for_a_slot(setup):
     assert "backup dose" in decision.reason
 
 
+# --- the backup dose keeps to the budget too (team decision, 20 Dec 2026, #34) ---
+
+def suspect_for_a_day(setup, end):
+    setup.readings(end, DRY, DRY, st5=1, st10=1, span=timedelta(hours=25),
+                   step=timedelta(minutes=10))
+
+
+def given_water(setup, *mm_and_time):
+    for req_id, (mm, at) in enumerate(mm_and_time, start=201):
+        setup.events.save_result(
+            IrrigationResult(1, req_id, "B", "done", "OK", 50_000, round(mm * 0.17 * 1896)),
+            received_at=at, is_synthetic=False)
+
+
+def backup_decisions(setup):
+    return [d.decision for d in setup.decisions.read(bed="B") if d.decision.policy == "backup_dose"]
+
+
+@pytest.mark.parametrize("given_mm, sent", [(9.4, True), (9.5, False)])
+def test_the_backup_dose_keeps_to_the_72_hour_window(setup, given_mm, sent):
+    # Water from before the period leaves the total budget whole, so the limit on
+    # 22 Dec 08:05 is 4.5 × 34 mm / 14.66 days ≈ 10.4 mm; the backup dose is 1 mm.
+    before_period = datetime(2026, 12, 20, 23, 0, tzinfo=TURKEY)
+    given_water(setup, (given_mm, before_period))
+    suspect_for_a_day(setup, AT_0805)
+    setup.tick(AT_0805)
+    assert bool(setup.bridge.calls) is sent
+    decision, = backup_decisions(setup)
+    assert decision.action == ("irrigate" if sent else "wait")
+    if not sent:
+        assert "72-hour window" in decision.reason
+        assert "not made up later" in decision.reason
+
+
+def test_the_backup_dose_keeps_to_the_total_budget_and_warns(setup, caplog):
+    late = datetime(2027, 1, 5, 8, 5, tzinfo=TURKEY)
+    given_water(setup, (33.5, datetime(2026, 12, 26, 13, 0, tzinfo=TURKEY)))
+    suspect_for_a_day(setup, late)
+    setup.tick(late)
+    assert setup.bridge.calls == []
+    assert setup.commands.read() == []
+    decision, = backup_decisions(setup)
+    assert "remaining budget of 0.50 mm" in decision.reason
+    assert "remaining budget of 0.50 mm" in caplog.text
+    assert setup.last().decision.state == "guvenli_bekleme"
+    assert "held back" in setup.last().decision.reason
+
+
+def test_an_unanswered_backup_dose_counts_in_the_next_ones_window(setup):
+    given_water(setup, (8.7, datetime(2026, 12, 20, 23, 0, tzinfo=TURKEY)))
+    setup.commands.reserve(kind="irrigate", bed="B", target_pulses=BACKUP_PULSES, max_run_s=38,
+                           sent_at=AT_0805 - timedelta(hours=14), is_synthetic=False)
+    suspect_for_a_day(setup, AT_0805)
+    setup.tick(AT_0805)
+    assert setup.bridge.calls == []  # 8.7 + 1 reserved + 1 > 10.4 mm at most
+
+
+def test_a_held_back_backup_slot_is_closed_once_and_the_next_slot_is_checked_again(setup):
+    given_water(setup, (9.8, AT_0805 - timedelta(hours=71, minutes=55)))  # leaves at 08:10
+    evening = AT_0805.replace(hour=18)
+    setup.readings(evening, DRY, DRY, st5=1, st10=1, span=timedelta(hours=35),
+                   step=timedelta(minutes=10))
+    for minutes in (0, 10, 130):
+        setup.tick(AT_0805 + timedelta(minutes=minutes))
+    assert setup.bridge.calls == []
+    assert len(backup_decisions(setup)) == 1
+    setup.tick(evening)
+    assert [call[3:5] for call in setup.bridge.calls] == [("B", BACKUP_PULSES)]
+
+
 def test_no_backup_dose_before_24_hours_of_suspect_readings(setup):
     setup.readings(AT_0805, DRY, DRY, st5=1, st10=1, span=timedelta(hours=23, minutes=50), step=timedelta(minutes=10))
     setup.tick(AT_0805)
