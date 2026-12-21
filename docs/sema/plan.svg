@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 730" width="1120" height="730" font-family="Segoe UI, sans-serif" fill="#15384a" font-size="15">
+<title>Suİz • Planlanan masa yerleşimi ve iki akış sensörü için sinyal dönüşümü</title>
+<defs>
+<pattern id="pins" width="12" height="10" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r="3" fill="#d1e6e4"/></pattern>
+<g id="bucket">
+<path d="M0 0H155L142 164H13Z" fill="#eff5fa" stroke="#70869a" stroke-width="3"/>
+<path d="M10 87H146L140 162H15Z" fill="#9edbfd"/>
+<path d="M-4 0H159" stroke="#536f80" stroke-width="9" stroke-linecap="round"/>
+<text x="78" y="32" text-anchor="middle" font-weight="bold">12 L</text>
+<text x="78" y="110" text-anchor="middle">≈ 4 L</text>
+<path d="M34 -8V134" stroke="#bd552f" stroke-width="4"/><rect x="27" y="50" width="14" height="24" rx="5" fill="#223749"/>
+<text x="47" y="67" font-size="13">Kuru ek</text>
+<rect x="23" y="129" width="62" height="28" rx="9" fill="#234d6d"/><text x="54" y="148" fill="white" text-anchor="middle" font-size="12">Pompa</text>
+</g>
+<g id="bed">
+<path d="M0 0H274L260 128H14Z" fill="#c99266" stroke="#97502f" stroke-width="2"/>
+<path d="M7 22H267L257 110H17Z" fill="#85563c"/>
+<path transform="translate(44 21)" d="M0 0Q-37 -5 -26 -25Q-6 -26 0 -5Q5 -38 26 -31Q32 -10 0 0" fill="#409461"/><path transform="translate(104 21)" d="M0 0Q-37 -5 -26 -25Q-6 -26 0 -5Q5 -38 26 -31Q32 -10 0 0" fill="#409461"/><path transform="translate(164 21)" d="M0 0Q-37 -5 -26 -25Q-6 -26 0 -5Q5 -38 26 -31Q32 -10 0 0" fill="#409461"/><path transform="translate(224 21)" d="M0 0Q-37 -5 -26 -25Q-6 -26 0 -5Q5 -38 26 -31Q32 -10 0 0" fill="#409461"/>
+<path d="M14 21H260" stroke="#144766" stroke-width="7" stroke-linecap="round"/>
+<path transform="translate(37 31)" d="M0 0Q-10 15 0 15Q10 15 0 0" fill="#86dbfc"/><path transform="translate(86 31)" d="M0 0Q-10 15 0 15Q10 15 0 0" fill="#86dbfc"/><path transform="translate(135 31)" d="M0 0Q-10 15 0 15Q10 15 0 0" fill="#86dbfc"/><path transform="translate(184 31)" d="M0 0Q-10 15 0 15Q10 15 0 0" fill="#86dbfc"/><path transform="translate(233 31)" d="M0 0Q-10 15 0 15Q10 15 0 0" fill="#86dbfc"/>
+</g>
+</defs>
+<rect width="1120" height="730" fill="#eef4f4"/>
+<text x="34" y="39" font-weight="bold" font-size="25">Suİz  /  Masa üstü yerleşimi</text>
+<text x="1084" y="36" text-anchor="end" fill="#a54714" font-weight="bold">PLAN  •  HENÜZ UYGULANMADI</text>
+<rect x="20" y="58" width="1080" height="310" rx="18" fill="white"/>
+<path d="M282 254V134Q282 82 334 82H786Q838 82 838 134V254" fill="#eff9f4" stroke="#77b2a0" stroke-width="3"/>
+<rect x="512" y="75" width="96" height="28" rx="7" fill="#215d57"/><text x="560" y="95" fill="white" text-anchor="middle">DHT22</text>
+<path d="M40 309H1080" stroke="#896445" stroke-width="13" stroke-linecap="round"/>
+<use href="#bucket" x="56" y="138"/><use href="#bed" x="278" y="174"/>
+<text x="415" y="258" text-anchor="middle" fill="white" font-weight="bold" font-size="19">A · Kontrol</text>
+<text x="415" y="280" text-anchor="middle" fill="white">15 cm toprak</text>
+<path d="M141 280H166V104H241V195H292" fill="none" stroke="#1674a6" stroke-width="6" stroke-linejoin="round"/>
+<path transform="translate(201 104) scale(1 1)" d="M-10 -10L8 0L-10 10ZM9 -11V11" stroke="#113b5a" stroke-width="3" fill="white"/>
+<text x="201" y="85" text-anchor="middle" font-size="13">Çekvalf</text>
+<rect x="211" y="124" width="60" height="42" rx="7" fill="#243e53"/>
+<text x="241" y="142" text-anchor="middle" fill="white" font-size="12">YF-S401</text><text x="241" y="159" text-anchor="middle" fill="#98dffa">A ↓</text><use href="#bucket" x="909" y="138"/><use href="#bed" x="568" y="174"/>
+<text x="705" y="258" text-anchor="middle" fill="white" font-weight="bold" font-size="19">B · Suİz</text>
+<text x="705" y="280" text-anchor="middle" fill="white">15 cm toprak</text>
+<path d="M994 280H1016V104H879V195H828" fill="none" stroke="#1674a6" stroke-width="6" stroke-linejoin="round"/>
+<path transform="translate(968 104) scale(-1 1)" d="M-10 -10L8 0L-10 10ZM9 -11V11" stroke="#113b5a" stroke-width="3" fill="white"/>
+<text x="961" y="85" text-anchor="middle" font-size="13">Çekvalf</text>
+<rect x="849" y="124" width="60" height="42" rx="7" fill="#243e53"/>
+<text x="879" y="142" text-anchor="middle" fill="white" font-size="12">YF-S401</text><text x="879" y="159" text-anchor="middle" fill="#98dffa">B ↓</text>
+<text x="560" y="346" text-anchor="middle">En dolu su seviyesi hem eklerin hem en alçak deliğin altında kalmalı.   •   Hedef 0,50–0,70 L/dk / hat   •   Ölçeksiz</text>
+<rect x="20" y="381" width="1080" height="329" rx="18" fill="white"/>
+<text x="46" y="417" font-size="21" font-weight="bold">W15  /  Sensör beslemesi ve sinyal dönüşü</text>
+<text x="1073" y="416" text-anchor="end" fill="#815111">Pompa adaptörü ayrı kalır</text>
+<g transform="translate(40 437)">
+<rect width="510" height="211" rx="12" fill="#f2f7fa"/>
+<rect x="15" y="66" width="108" height="86" rx="10" fill="#243e53"/>
+<text x="69" y="104" fill="white" text-anchor="middle" font-weight="bold">YF-S401 A</text>
+<text x="69" y="127" fill="#b8e8ff" text-anchor="middle">Sarı →</text>
+<path d="M69 66V29H255M190 29V105M255 29V105" fill="none" stroke="#c13a2d" stroke-width="3"/>
+<text x="69" y="21" fill="#ab3127">UNO Q · 5 V</text>
+<path d="M69 152V187H375M375 105V187" fill="none" stroke="#42596a" stroke-width="3"/>
+<path d="M123 105H375" stroke="#c28410" stroke-width="4"/>
+<path d="M375 105H450" stroke="#1264ad" stroke-width="4"/>
+<rect x="432" y="85" width="66" height="40" fill="#03676a" rx="7"/>
+<text x="465" y="111" text-anchor="middle" fill="white" font-weight="bold">D2</text>
+<text x="465" y="145" text-anchor="middle" font-size="13">INPUT</text>
+<text x="69" y="204" font-size="14">UNO_GND</text>
+<text x="218" y="137" text-anchor="middle" fill="#825000">2 × 10 kΩ</text>
+<text x="218" y="157" text-anchor="middle" fill="#825000">paralel</text>
+<rect x="163" y="53" width="54" height="24" rx="4" fill="#fff1d8" stroke="#a87532"/><text x="190" y="70" font-size="13" text-anchor="middle">10 kΩ</text>
+<rect x="228" y="53" width="54" height="24" rx="4" fill="#fff1d8" stroke="#a87532"/><text x="255" y="70" font-size="13" text-anchor="middle">10 kΩ</text>
+<rect x="288" y="93" width="54" height="24" rx="4" fill="#fff1d8" stroke="#a87532"/><text x="315" y="110" font-size="13" text-anchor="middle">20 kΩ</text>
+<rect x="348" y="120" width="54" height="24" rx="4" fill="#fff1d8" stroke="#a87532"/><text x="375" y="137" font-size="13" text-anchor="middle">20 kΩ</text>
+<rect x="348" y="152" width="54" height="24" rx="4" fill="#fff1d8" stroke="#a87532"/><text x="375" y="169" font-size="13" text-anchor="middle">10 kΩ</text>
+<circle cx="190" cy="29" r="4.5" fill="#18384b"/>
+<circle cx="190" cy="105" r="4.5" fill="#18384b"/>
+<circle cx="255" cy="105" r="4.5" fill="#18384b"/>
+<circle cx="375" cy="105" r="4.5" fill="#18384b"/>
+</g>
+<g transform="translate(570 437)">
+<rect width="510" height="211" rx="12" fill="#f2f7fa"/>
+<rect x="15" y="66" width="108" height="86" rx="10" fill="#243e53"/>
+<text x="69" y="104" fill="white" text-anchor="middle" font-weight="bold">YF-S401 B</text>
+<text x="69" y="127" fill="#b8e8ff" text-anchor="middle">Sarı →</text>
+<path d="M69 66V29H255M190 29V105M255 29V105" fill="none" stroke="#c13a2d" stroke-width="3"/>
+<text x="69" y="21" fill="#ab3127">UNO Q · 5 V</text>
+<path d="M69 152V187H375M375 105V187" fill="none" stroke="#42596a" stroke-width="3"/>
+<path d="M123 105H375" stroke="#c28410" stroke-width="4"/>
+<path d="M375 105H450" stroke="#1264ad" stroke-width="4"/>
+<rect x="432" y="85" width="66" height="40" fill="#03676a" rx="7"/>
+<text x="465" y="111" text-anchor="middle" fill="white" font-weight="bold">D3</text>
+<text x="465" y="145" text-anchor="middle" font-size="13">INPUT</text>
+<text x="69" y="204" font-size="14">UNO_GND</text>
+<text x="218" y="137" text-anchor="middle" fill="#825000">2 × 10 kΩ</text>
+<text x="218" y="157" text-anchor="middle" fill="#825000">paralel</text>
+<rect x="163" y="53" width="54" height="24" rx="4" fill="#fff1d8" stroke="#a87532"/><text x="190" y="70" font-size="13" text-anchor="middle">10 kΩ</text>
+<rect x="228" y="53" width="54" height="24" rx="4" fill="#fff1d8" stroke="#a87532"/><text x="255" y="70" font-size="13" text-anchor="middle">10 kΩ</text>
+<rect x="288" y="93" width="54" height="24" rx="4" fill="#fff1d8" stroke="#a87532"/><text x="315" y="110" font-size="13" text-anchor="middle">20 kΩ</text>
+<rect x="348" y="120" width="54" height="24" rx="4" fill="#fff1d8" stroke="#a87532"/><text x="375" y="137" font-size="13" text-anchor="middle">20 kΩ</text>
+<rect x="348" y="152" width="54" height="24" rx="4" fill="#fff1d8" stroke="#a87532"/><text x="375" y="169" font-size="13" text-anchor="middle">10 kΩ</text>
+<circle cx="190" cy="29" r="4.5" fill="#18384b"/>
+<circle cx="190" cy="105" r="4.5" fill="#18384b"/>
+<circle cx="255" cy="105" r="4.5" fill="#18384b"/>
+<circle cx="375" cy="105" r="4.5" fill="#18384b"/>
+</g>
+<text x="560" y="682" text-anchor="middle" font-weight="bold" fill="#a54714">D2 ve D3 ayrıyken önce gerilimleri ölç. 5 V sinyali doğrudan bağlama. • Toplam 6 × 10 kΩ ve 4 × 20 kΩ</text>
+</svg>
