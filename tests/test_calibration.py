@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from math import copysign
 
 import pytest
 
@@ -107,3 +108,13 @@ def test_missing_or_bad_probe_does_not_claim_clipping():
     assert result.sensors["soil_5cm_e1_clip"] is None
     assert "soil_10cm_e1_clip" not in result.sensors
     assert result.sensors["soil_5cm_raw_adc"] == 4095
+
+
+@pytest.mark.parametrize("dry, wet", [(2760, 1860), (2750, 1830), (2750, 1850), (1000, 3000)])
+def test_exact_dry_endpoint_has_positive_zero(dry, wet):
+    calibration = ProbeCalibration(dry, wet)
+    percent, clip = calibration.percent_with_clip(dry)
+    assert percent == 0.0
+    assert clip == 0
+    assert copysign(1.0, percent) == 1.0
+    assert copysign(1.0, calibration.percent(dry)) == 1.0

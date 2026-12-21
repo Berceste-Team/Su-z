@@ -45,7 +45,7 @@ class ProbeCalibration:
             return 0.0, -1
         if percent > 100.0:
             return 100.0, 1
-        return percent, 0
+        return percent + 0.0, 0
 
 
 def calibrated_soil(
