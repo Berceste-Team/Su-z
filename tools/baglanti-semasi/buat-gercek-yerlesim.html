@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Suİz — Gerçek Buat Yerleşimi ve Balkon Su Hattı Şeması</title>
+<style>
+:root{
+  --bg:#f6f7f6; --paper:#ffffff; --panel:#eef2f0; --ink:#1a211f; --muted:#56625d;
+  --line:#cfd7d3; --accent:#0b6e68; --accent-soft:#dff1ef;
+  --box:#f1f4f2; --cardboard:#efe5d8; --cardboard-stroke:#b79c7b;
+  --ada1:#e3f5ea; --ada1-s:#1f8a4c; --ada1-t:#14532d;
+  --ada2:#f6e8d5; --ada2-s:#b96e20; --ada2-t:#5c3309;
+  --uno:#e0f3f2; --uno-s:#0b6e68; --uno-t:#094743;
+  --mosb:#e4f7f0; --mosb-s:#0f825b; --mosa:#e5effc; --mosa-s:#1f5fa8;
+  --warn:#925700; --warn-bg:#fdf2d7; --warn-s:#d48a0c;
+  --todo:#b84514; --todo-bg:#fce8df; --todo-s:#d9541c;
+  --ok:#146c43; --ok-bg:#e2f4ea; --ok-s:#238b57;
+  --bad:#a61e26; --bad-bg:#fde8ea; --bad-s:#c92a35;
+  --water:#2b79c2; --water-soft:#cfe4f7; --gnd-w:#1e293b;
+  --soil:#a68562; --wood:#ccb797; --wood-s:#8b7759;
+  --body:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;
+  --mono:"IBM Plex Mono","Consolas",ui-monospace,monospace;
+  color-scheme:light;
+}
+html[data-theme="dark"]{
+  --bg:#0f1413; --paper:#161d1b; --panel:#1d2724; --ink:#e5ebe8; --muted:#97a5a0;
+  --line:#2b3632; --accent:#56c2b7; --accent-soft:#153633;
+  --box:#1b2422; --cardboard:#2e2419; --cardboard-stroke:#7b6043;
+  --ada1:#143022; --ada1-s:#42c179; --ada1-t:#bdf5d5;
+  --ada2:#3a2716; --ada2-s:#e09a43; --ada2-t:#fde0b2;
+  --uno:#103130; --uno-s:#48c5b8; --uno-t:#aef2ea;
+  --mosb:#0f3328; --mosb-s:#3fd19a; --mosa:#162943; --mosa-s:#60a5fa;
+  --warn:#f0c467; --warn-bg:#332812; --warn-s:#e0a43b;
+  --todo:#ff9b6d; --todo-bg:#3b1e13; --todo-s:#f97336;
+  --ok:#74e0a3; --ok-bg:#143222; --ok-s:#3bbf77;
+  --bad:#ff949b; --bad-bg:#3a161a; --bad-s:#f05c67;
+  --water:#5da8f0; --water-soft:#1e3a59; --gnd-w:#cbd5e1;
+  --soil:#7d6246; --wood:#63523c; --wood-s:#998160;
+  color-scheme:dark;
+}
+@media (prefers-color-scheme:dark){
+  html:not([data-theme="light"]){
+    --bg:#0f1413; --paper:#161d1b; --panel:#1d2724; --ink:#e5ebe8; --muted:#97a5a0;
+    --line:#2b3632; --accent:#56c2b7; --accent-soft:#153633;
+    --box:#1b2422; --cardboard:#2e2419; --cardboard-stroke:#7b6043;
+    --ada1:#143022; --ada1-s:#42c179; --ada1-t:#bdf5d5;
+    --ada2:#3a2716; --ada2-s:#e09a43; --ada2-t:#fde0b2;
+    --uno:#103130; --uno-s:#48c5b8; --uno-t:#aef2ea;
+    --mosb:#0f3328; --mosb-s:#3fd19a; --mosa:#162943; --mosa-s:#60a5fa;
+    --warn:#f0c467; --warn-bg:#332812; --warn-s:#e0a43b;
+    --todo:#ff9b6d; --todo-bg:#3b1e13; --todo-s:#f97336;
+    --ok:#74e0a3; --ok-bg:#143222; --ok-s:#3bbf77;
+    --bad:#ff949b; --bad-bg:#3a161a; --bad-s:#f05c67;
+    --water:#5da8f0; --water-soft:#1e3a59; --gnd-w:#cbd5e1;
+    --soil:#7d6246; --wood:#63523c; --wood-s:#998160;
+    color-scheme:dark;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--body)}
+.wrap{max-width:1180px;margin:0 auto;padding:12px 14px 28px}
+.top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+h1{font-size:19px;margin:0 0 2px;letter-spacing:-.01em}
+.sub{color:var(--muted);font-size:12.5px;margin:0}
+.bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.btn{font:500 12px var(--mono);background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px 10px;cursor:pointer;line-height:1.2}
+.btn:hover{border-color:var(--accent)}
+.btn[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.todo-btn[aria-pressed="true"]{background:var(--ok-s);color:#fff;border-color:var(--ok-s)}
+.btn.ok-btn[aria-pressed="true"]{background:var(--ok-s);color:#fff;border-color:var(--ok-s)}
+.sep{width:1px;height:20px;background:var(--line);margin:0 4px}
+.stage{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:8px;overflow-x:auto}
+.stage svg{width:100%;height:auto;display:block;min-width:760px}
+.view{display:none}
+.view.active{display:block}
+.note-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
+.ncard{background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:9px 11px;font-size:12.2px}
+.ncard > b:first-child{display:block;font-size:11.5px;font-family:var(--mono);color:var(--accent);margin-bottom:3px;text-transform:uppercase;letter-spacing:.03em}
+.ncard.warn{border-left:3px solid var(--warn-s);background:var(--warn-bg)}
+.ncard.warn > b:first-child{color:var(--warn)}
+.ncard.todo{border-left:3px solid var(--ok-s);background:var(--ok-bg)}
+.ncard.todo > b:first-child{color:var(--ok)}
+.tw{overflow-x:auto;margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:8px}
+table{width:100%;border-collapse:collapse;font-size:12.5px;min-width:680px}
+th{font:500 11px var(--mono);color:var(--muted);text-align:left;padding:7px 9px;border-bottom:1.5px solid var(--ink);letter-spacing:.03em;white-space:nowrap}
+td{padding:6px 9px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+tr.wire-row{cursor:pointer}
+tr.wire-row:hover,tr.wire-row.sel{background:var(--accent-soft)}
+tr.wire-row.dim{opacity:.38}
+.m{font-family:var(--mono);font-size:11.5px;white-space:nowrap}
+.pill{display:inline-block;padding:1px 6px;border-radius:999px;font:600 10.5px var(--mono);white-space:nowrap}
+.pill.ok{background:var(--ok-bg);color:var(--ok);border:1px solid var(--ok-s)}
+.pill.todo{background:var(--ok-bg);color:var(--ok);border:1px solid var(--ok-s)}
+.sw{display:inline-block;width:12px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.wg{transition:opacity .15s,stroke-width .15s;cursor:pointer}
+.wg.dim{opacity:.12}
+.wg.hi path,.wg.hi line{stroke-width:4.4 !important}
+.leg{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:10px 0 0;padding:10px 12px;list-style:none;background:var(--paper);border:1px solid var(--line);border-radius:8px;font-size:12.3px}
+.leg li{display:flex;gap:8px;align-items:flex-start}
+.num{flex:0 0 19px;height:19px;border-radius:50%;background:var(--ink);color:var(--bg);font:700 10.5px/19px var(--mono);text-align:center}
+#tip{position:fixed;pointer-events:none;z-index:99;background:var(--ink);color:var(--bg);padding:6px 9px;border-radius:5px;font:11.5px/1.35 var(--body);max-width:260px;box-shadow:0 6px 18px rgba(0,0,0,.22);display:none}
+@media (max-width:780px){
+  .note-strip,.leg{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Suİz — Gerçek Buat Yerleşimi &amp; Balkon Su Hattı Şeması</h1>
+      <p class="sub">20 Aralık 2026 as-built · Fotoğraf yönüyle birebir: Sol üst Ada 1 (5 V) · Orta-sol MOSFET B &amp; A · Sağ üst UNO Q · Alt Ada 2 (6–12–6 header, köprü <b>takılı ✓</b>)</p>
+    </div>
+    <div style="display:flex;gap:6px;align-items:center">
+      <button type="button" class="btn view-tab" data-view="buat" aria-pressed="true">Buat içi (elektrik)</button>
+      <button type="button" class="btn view-tab" data-view="balkon" aria-pressed="false">Balkon · İlk yerleşim</button>
+      <button type="button" class="btn view-tab" data-view="plan" aria-pressed="false">Plan · Masa ve 5 V</button>
+      <button type="button" class="btn" id="themeBtn" title="Açık / koyu tema">Tema</button>
+    </div>
+  </div>
+
+  <!-- ================= VIEW 1: BUAT İÇİ (ELEKTRİK) ================= -->
+  <div id="view-buat" class="view active">
+    <div class="bar" role="group" aria-label="Kablo filtresi">
+      <button type="button" class="btn flt" data-f="all" aria-pressed="true">Tümü</button>
+      <button type="button" class="btn ok-btn flt" data-f="ok" aria-pressed="false">✓ Takılı</button>
+      <button type="button" class="btn ok-btn flt" data-f="dht" aria-pressed="false">DHT22</button>
+      <span class="sep"></span>
+      <button type="button" class="btn flt" data-f="g5v" aria-pressed="false">5 V Pompa</button>
+      <button type="button" class="btn flt" data-f="nem" aria-pressed="false">Nem A0–A3</button>
+      <button type="button" class="btn flt" data-f="akis" aria-pressed="false">Akış D2–D3</button>
+      <button type="button" class="btn flt" data-f="sam" aria-pressed="false">Şamandıra D4–D5</button>
+      <button type="button" class="btn flt" data-f="g33" aria-pressed="false">3,3 V / GND</button>
+    </div>
+
+    <div class="stage">
+      <svg id="svgBuat" viewBox="0 0 1160 760" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Buat içi gerçek yerleşim ve kablolama şeması">
+        <defs>
+          <marker id="arrG" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M1,1 L9,5 L1,9 Z" fill="#1f8a4c"/>
+          </marker>
+          <style>
+            .lbl{font-family:"IBM Plex Sans","Segoe UI",sans-serif;fill:var(--ink)}
+            .mut{font-family:"IBM Plex Sans","Segoe UI",sans-serif;fill:var(--muted)}
+            .mon{font-family:"IBM Plex Mono","Consolas",monospace;fill:var(--ink)}
+          </style>
+        </defs>
+
+        <!-- Background -->
+        <rect width="1160" height="760" fill="var(--paper)"/>
+
+        <!-- BUAT OUTER ENCLOSURE -->
+        <rect x="266" y="18" width="878" height="726" rx="16" fill="var(--box)" stroke="var(--muted)" stroke-width="2.4"/>
+        <text x="705" y="42" class="mon" font-size="12" font-weight="700" text-anchor="middle" fill="var(--muted)">BUAT İÇİ (280 × 210 × 74 mm · FOTOĞRAF YÖNÜYLE BİREBİR AYNI)</text>
+        <!-- Cardboard backplate -->
+        <rect x="288" y="54" width="834" height="670" rx="8" fill="var(--cardboard)" stroke="var(--cardboard-stroke)" stroke-width="1.4" stroke-dasharray="6 4"/>
+        <!-- Left cable entry hole -->
+        <circle cx="266" cy="390" r="19" fill="var(--paper)" stroke="var(--muted)" stroke-width="2.4"/>
+        <text x="266" y="394" class="mon" font-size="8.5" font-weight="700" text-anchor="middle">GİRİŞ</text>
+        <text x="266" y="421" class="mut" font-size="7.8" text-anchor="middle">damla döngüsü</text>
+
+        <!-- ==================== LEFT EXTERNAL COMPONENT CARDS ==================== -->
+        <!-- 1. 5V Adapter -->
+        <rect x="14" y="64" width="184" height="92" rx="7" fill="var(--bad-bg)" stroke="var(--bad-s)" stroke-width="1.6"/>
+        <text x="106" y="84" class="mon" font-size="11" font-weight="700" text-anchor="middle" fill="var(--bad)">5 V 2 A ADAPTÖR</text>
+        <text x="26" y="103" class="lbl" font-size="10.5">Fiş kesildi · klemens bağlı</text>
+        <text x="26" y="120" class="mon" font-size="10" fill="var(--bad)">● +5 V kırmızı</text>
+        <text x="26" y="136" class="mon" font-size="10">● 5 V GND siyah</text>
+        <text x="106" y="150" class="mut" font-size="8.8" text-anchor="middle">Yalnızca pompalar · EZ9R05440 priz</text>
+
+        <!-- 2. Pumps A & B -->
+        <rect x="14" y="182" width="184" height="108" rx="7" fill="var(--mosa)" stroke="var(--mosa-s)" stroke-width="1.6"/>
+        <text x="106" y="201" class="mon" font-size="11" font-weight="700" text-anchor="middle">POMPALAR (×2)</text>
+        <text x="24" y="219" class="lbl" font-size="10">• <tspan font-weight="700">Pompa B</tspan> → Sol MOSFET</text>
+        <text x="24" y="235" class="lbl" font-size="10">• <tspan font-weight="700">Pompa A</tspan> → Sağ MOSFET</text>
+        <text x="24" y="253" class="mon" font-size="9.5" fill="var(--bad)">Kırmızı → + klemensi</text>
+        <text x="24" y="267" class="mon" font-size="9.5">Siyah   → LOAD klemensi</text>
+        <text x="106" y="282" class="mut" font-size="8.5" text-anchor="middle">Ek ~10 cm · yeşil klemens + silikon</text>
+
+        <!-- 3. 4x Moisture Sensors -->
+        <rect x="14" y="314" width="184" height="122" rx="7" fill="var(--ada2)" stroke="var(--ada2-s)" stroke-width="1.6"/>
+        <text x="106" y="333" class="mon" font-size="11" font-weight="700" text-anchor="middle">4× NEM SENSÖRÜ (v1.2)</text>
+        <text x="24" y="352" class="mon" font-size="9.5">S2 → A0 (Yatak A · 5 cm)</text>
+        <text x="24" y="367" class="mon" font-size="9.5">S3 → A1 (Yatak A · 10 cm)</text>
+        <text x="24" y="382" class="mon" font-size="9.5">S7 → A2 (Yatak B · 5 cm)</text>
+        <text x="24" y="397" class="mon" font-size="9.5">S8 → A3 (Yatak B · 10 cm)</text>
+        <text x="24" y="414" class="lbl" font-size="9.5">Kır → Sol 6'lı · Siy → Orta 12'li</text>
+        <text x="106" y="429" class="mut" font-size="8.5" text-anchor="middle">3,3 V · 0,91–2,15 V · kenar oje ✓</text>
+
+        <!-- 4. Flow Sensors -->
+        <rect x="14" y="458" width="184" height="90" rx="7" fill="var(--warn-bg)" stroke="var(--warn-s)" stroke-width="1.6"/>
+        <text x="106" y="477" class="mon" font-size="11" font-weight="700" text-anchor="middle" fill="var(--warn)">AKIŞ A &amp; B (YF-S401)</text>
+        <text x="24" y="495" class="mon" font-size="9.5">A: 1971 darbe/L (0,40 L/dk)</text>
+        <text x="24" y="510" class="mon" font-size="9.5">B: 1896 darbe/L (0,41 L/dk)</text>
+        <text x="24" y="527" class="lbl" font-size="9.5">Kır → Sağ 6'lı · Siy → Orta 12'li</text>
+        <text x="106" y="541" class="mut" font-size="8.5" text-anchor="middle">Sarı → D2/D3 (3,3 V direkt, dirençsiz)</text>
+
+        <!-- 5. Float switches -->
+        <rect x="14" y="566" width="184" height="76" rx="7" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.6"/>
+        <text x="106" y="585" class="mon" font-size="11" font-weight="700" text-anchor="middle">ŞAMANDIRA A &amp; B</text>
+        <text x="24" y="603" class="lbl" font-size="9.8">• 1 tel → D4 / D5 (INPUT_PULLUP)</text>
+        <text x="24" y="619" class="lbl" font-size="9.8">• 1 tel → Orta 12'li (UNO_GND)</text>
+        <text x="106" y="634" class="mut" font-size="8.5" text-anchor="middle">Polarite yok · su varken LOW/kapalı</text>
+
+        <!-- 6. DHT22 (TAKILI!) -->
+        <rect x="14" y="660" width="184" height="80" rx="7" fill="var(--ok-bg)" stroke="var(--ok-s)" stroke-width="2" stroke-dasharray="5 3"/>
+        <rect x="128" y="666" width="62" height="16" rx="8" fill="var(--ok-s)"/>
+        <text x="159" y="677.5" font-family="IBM Plex Mono,monospace" font-size="9" font-weight="700" text-anchor="middle" fill="#fff">TAKILI</text>
+        <text x="68" y="679" class="mon" font-size="11" font-weight="700" text-anchor="middle" fill="var(--ok)">DHT22</text>
+        <text x="24" y="698" class="lbl" font-size="9.8">• + (VCC) → Sağ 6'lı (3,3 V)</text>
+        <text x="24" y="713" class="lbl" font-size="9.8">• − (GND) → Orta 12'li (UNO_GND)</text>
+        <text x="24" y="728" class="lbl" font-size="9.8">• OUT     → UNO Q D12</text>
+
+        <!-- ==================== ADA 1: GREEN 3x7 CM 5V BOARD ==================== -->
+        <rect x="312" y="78" width="256" height="134" rx="8" fill="var(--ada1)" stroke="var(--ada1-s)" stroke-width="2.2"/>
+        <rect x="498" y="85" width="62" height="16" rx="8" fill="var(--ok-s)"/>
+        <text x="529" y="96.5" font-family="IBM Plex Mono,monospace" font-size="8.8" font-weight="700" text-anchor="middle" fill="#fff">TAKILI ✓</text>
+        <text x="326" y="99" class="mon" font-size="12" font-weight="700" fill="var(--ada1-t)">ADA 1 · Yeşil 3×7 cm</text>
+        <text x="326" y="114" class="lbl" font-size="10">5 V Adaptör Dağıtımı + Filtre</text>
+
+        <!-- C1 and C2 capacitors -->
+        <g transform="translate(414,138)">
+          <circle cx="0" cy="0" r="14" fill="#334155" stroke="#0f172a" stroke-width="1.5"/>
+          <path d="M0,-14 A14,14 0 0,1 0,14 Z" fill="#64748b"/>
+          <text x="0" y="3" font-family="IBM Plex Mono,monospace" font-size="8" font-weight="700" text-anchor="middle" fill="#fff">C1</text>
+          <text x="0" y="25" class="mon" font-size="7.6" text-anchor="middle">1000µF</text>
+        </g>
+        <g transform="translate(462,138)">
+          <circle cx="0" cy="0" r="14" fill="#334155" stroke="#0f172a" stroke-width="1.5"/>
+          <path d="M0,-14 A14,14 0 0,1 0,14 Z" fill="#64748b"/>
+          <text x="0" y="3" font-family="IBM Plex Mono,monospace" font-size="8" font-weight="700" text-anchor="middle" fill="#fff">C2</text>
+          <text x="0" y="25" class="mon" font-size="7.6" text-anchor="middle">1000µF</text>
+        </g>
+
+        <!-- Input screw terminal indicator -->
+        <rect x="320" y="122" width="16" height="44" rx="2" fill="#2563eb" stroke="#1e3a8a"/>
+        <circle cx="328" cy="133" r="3.2" fill="#f87171"/>
+        <circle cx="328" cy="154" r="3.2" fill="#111827"/>
+        <text x="342" y="136" class="mon" font-size="8.5" font-weight="700">+5V</text>
+        <text x="342" y="157" class="mon" font-size="8.5" font-weight="700">GND</text>
+
+        <!-- Isolation warning -->
+        <rect x="324" y="176" width="232" height="22" rx="4" fill="var(--bad-bg)" stroke="var(--bad-s)" stroke-width="1.2"/>
+        <text x="440" y="191" class="mon" font-size="9.2" font-weight="700" text-anchor="middle" fill="var(--bad)">GALVANİK YALITIM · 5V_GND ≠ UNO_GND</text>
+
+        <!-- Output terminal pins (bottom edge) -->
+        <circle cx="348" cy="212" r="4" fill="#111827" stroke="#fff"/>
+        <circle cx="404" cy="212" r="4" fill="#dc2626" stroke="#fff"/>
+        <circle cx="478" cy="212" r="4" fill="#111827" stroke="#fff"/>
+        <circle cx="534" cy="212" r="4" fill="#dc2626" stroke="#fff"/>
+
+        <!-- ==================== MOSFET B (LEFT) & MOSFET A (RIGHT) ==================== -->
+        <!-- MOSFET B -->
+        <rect x="312" y="270" width="118" height="162" rx="8" fill="var(--mosb)" stroke="var(--mosb-s)" stroke-width="2.2"/>
+        <text x="371" y="289" class="mon" font-size="11.5" font-weight="700" text-anchor="middle">MOSFET B</text>
+        <text x="371" y="302" class="mut" font-size="8.8" text-anchor="middle">Sol · Yatak B (LR7843)</text>
+        <!-- Real 3-terminal order: -, LOAD, + -->
+        <rect x="322" y="309" width="98" height="30" rx="3" fill="#2563eb" stroke="#1e3a8a"/>
+        <circle cx="338" cy="324" r="5" fill="#111827" stroke="#dbeafe" stroke-width="1"/>
+        <circle cx="371" cy="324" r="5" fill="#475569" stroke="#dbeafe" stroke-width="1"/>
+        <circle cx="404" cy="324" r="5" fill="#dc2626" stroke="#dbeafe" stroke-width="1"/>
+        <text x="338" y="349" class="mon" font-size="8.5" font-weight="700" text-anchor="middle">−</text>
+        <text x="371" y="349" class="mon" font-size="8.2" font-weight="700" text-anchor="middle">LOAD</text>
+        <text x="404" y="349" class="mon" font-size="8.5" font-weight="700" text-anchor="middle">+</text>
+        <!-- 1N4007 flyback diode between LOAD and + (cathode bar on +) -->
+        <line x1="371" y1="357" x2="371" y2="370" stroke="var(--ink)" stroke-width="1.3"/>
+        <line x1="404" y1="357" x2="404" y2="370" stroke="var(--ink)" stroke-width="1.3"/>
+        <line x1="371" y1="370" x2="404" y2="370" stroke="var(--ink)" stroke-width="1.4"/>
+        <polygon points="382,364 382,376 392,370" fill="var(--ink)"/>
+        <line x1="393" y1="364" x2="393" y2="376" stroke="var(--ink)" stroke-width="2.2"/>
+        <text x="387" y="387" class="mon" font-size="7.6" text-anchor="middle">1N4007 (çizgi +)</text>
+        <!-- Bottom green 2-pin opto input -->
+        <rect x="335" y="396" width="72" height="24" rx="3" fill="#15803d" stroke="#14532d"/>
+        <circle cx="353" cy="408" r="3.6" fill="#111827" stroke="#dcfce7"/>
+        <circle cx="389" cy="408" r="3.6" fill="#38bdf8" stroke="#dcfce7"/>
+        <text x="353" y="429" class="mon" font-size="7.4" text-anchor="middle">GND</text>
+        <text x="389" y="429" class="mon" font-size="7.4" text-anchor="middle">PWM</text>
+
+        <!-- MOSFET A -->
+        <rect x="448" y="270" width="118" height="162" rx="8" fill="var(--mosa)" stroke="var(--mosa-s)" stroke-width="2.2"/>
+        <text x="507" y="289" class="mon" font-size="11.5" font-weight="700" text-anchor="middle">MOSFET A</text>
+        <text x="507" y="302" class="mut" font-size="8.8" text-anchor="middle">Sağ · Yatak A (LR7843)</text>
+        <!-- Real 3-terminal order: -, LOAD, + -->
+        <rect x="458" y="309" width="98" height="30" rx="3" fill="#2563eb" stroke="#1e3a8a"/>
+        <circle cx="474" cy="324" r="5" fill="#111827" stroke="#dbeafe" stroke-width="1"/>
+        <circle cx="507" cy="324" r="5" fill="#475569" stroke="#dbeafe" stroke-width="1"/>
+        <circle cx="540" cy="324" r="5" fill="#dc2626" stroke="#dbeafe" stroke-width="1"/>
+        <text x="474" y="349" class="mon" font-size="8.5" font-weight="700" text-anchor="middle">−</text>
+        <text x="507" y="349" class="mon" font-size="8.2" font-weight="700" text-anchor="middle">LOAD</text>
+        <text x="540" y="349" class="mon" font-size="8.5" font-weight="700" text-anchor="middle">+</text>
+        <!-- 1N4007 flyback diode between LOAD and + -->
+        <line x1="507" y1="357" x2="507" y2="370" stroke="var(--ink)" stroke-width="1.3"/>
+        <line x1="540" y1="357" x2="540" y2="370" stroke="var(--ink)" stroke-width="1.3"/>
+        <line x1="507" y1="370" x2="540" y2="370" stroke="var(--ink)" stroke-width="1.4"/>
+        <polygon points="518,364 518,376 528,370" fill="var(--ink)"/>
+        <line x1="529" y1="364" x2="529" y2="376" stroke="var(--ink)" stroke-width="2.2"/>
+        <text x="523" y="387" class="mon" font-size="7.6" text-anchor="middle">1N4007 (çizgi +)</text>
+        <!-- Bottom green 2-pin opto input -->
+        <rect x="471" y="396" width="72" height="24" rx="3" fill="#15803d" stroke="#14532d"/>
+        <circle cx="489" cy="408" r="3.6" fill="#111827" stroke="#dcfce7"/>
+        <circle cx="525" cy="408" r="3.6" fill="#38bdf8" stroke="#dcfce7"/>
+        <text x="489" y="429" class="mon" font-size="7.4" text-anchor="middle">GND</text>
+        <text x="525" y="429" class="mon" font-size="7.4" text-anchor="middle">PWM</text>
+
+        <!-- Real terminal order note -->
+        <rect x="312" y="438" width="254" height="22" rx="4" fill="var(--warn-bg)" stroke="var(--warn-s)" stroke-width="1"/>
+        <text x="439" y="452.5" class="mon" font-size="8.7" font-weight="700" text-anchor="middle" fill="var(--warn)">Gerçek klemens sırası: − · LOAD · + (alt yeşil = opto girişi)</text>
+
+        <!-- ==================== ARDUINO UNO Q (RIGHT TOP) ==================== -->
+        <rect x="698" y="78" width="400" height="364" rx="10" fill="var(--uno)" stroke="var(--uno-s)" stroke-width="2.4"/>
+        <text x="898" y="102" class="mon" font-size="14" font-weight="700" text-anchor="middle" fill="var(--uno-t)">ARDUINO UNO Q</text>
+        <text x="898" y="117" class="mut" font-size="9.5" text-anchor="middle">STM32U585 MCU (3,3 V mantık) + QRB2210 MPU · Kart adı: berceste</text>
+
+        <!-- Analog pin badges -->
+        <text x="716" y="135" class="mon" font-size="9.5" font-weight="700" fill="var(--mosa-s)">ANALOG (12-bit · 9-medyan)</text>
+        <g font-family="IBM Plex Mono,monospace" font-size="10.2" font-weight="700">
+          <rect x="714" y="142" width="150" height="21" rx="4" fill="#1d4ed8"/><text x="789" y="156" fill="#fff" text-anchor="middle">A0 ← S2 (A·5 cm)</text>
+          <rect x="714" y="168" width="150" height="21" rx="4" fill="#1d4ed8"/><text x="789" y="182" fill="#fff" text-anchor="middle">A1 ← S3 (A·10 cm)</text>
+          <rect x="714" y="194" width="150" height="21" rx="4" fill="#047857"/><text x="789" y="208" fill="#fff" text-anchor="middle">A2 ← S7 (B·5 cm)</text>
+          <rect x="714" y="220" width="150" height="21" rx="4" fill="#047857"/><text x="789" y="234" fill="#fff" text-anchor="middle">A3 ← S8 (B·10 cm)</text>
+        </g>
+
+        <!-- Digital pin badges -->
+        <text x="716" y="260" class="mon" font-size="9.5" font-weight="700" fill="var(--warn)">DİJİTAL (3,3 V)</text>
+        <g font-family="IBM Plex Mono,monospace" font-size="10.2" font-weight="700">
+          <rect x="714" y="267" width="150" height="21" rx="4" fill="#b45309"/><text x="789" y="281" fill="#fff" text-anchor="middle">D2 ← Akış A (IRQ)</text>
+          <rect x="714" y="293" width="150" height="21" rx="4" fill="#b45309"/><text x="789" y="307" fill="#fff" text-anchor="middle">D3 ← Akış B (IRQ)</text>
+          <rect x="714" y="319" width="150" height="21" rx="4" fill="#6d28d9"/><text x="789" y="333" fill="#fff" text-anchor="middle">D4 ← Şam. A (PU)</text>
+          <rect x="714" y="345" width="150" height="21" rx="4" fill="#6d28d9"/><text x="789" y="359" fill="#fff" text-anchor="middle">D5 ← Şam. B (PU)</text>
+          <rect x="714" y="371" width="150" height="21" rx="4" fill="#0369a1"/><text x="789" y="385" fill="#fff" text-anchor="middle">D10 → MOSFET A</text>
+          <rect x="714" y="397" width="150" height="21" rx="4" fill="#0369a1"/><text x="789" y="411" fill="#fff" text-anchor="middle">D11 → MOSFET B</text>
+        </g>
+
+        <!-- D12 DHT22 (TAKILI) -->
+        <rect x="886" y="371" width="194" height="47" rx="6" fill="var(--ok-bg)" stroke="var(--ok-s)" stroke-width="1.8" stroke-dasharray="5 3"/>
+        <text x="983" y="390" class="mon" font-size="10.8" font-weight="700" text-anchor="middle" fill="var(--ok)">D12 ← DHT22 Veri</text>
+        <text x="983" y="407" class="mon" font-size="9" font-weight="700" text-anchor="middle" fill="var(--ok)">✓ Gölgelikle bağlı</text>
+
+        <!-- UNO Q status summary box -->
+        <rect x="886" y="142" width="194" height="196" rx="7" fill="var(--paper)" stroke="var(--line)" stroke-width="1.2"/>
+        <text x="983" y="162" class="mon" font-size="9.5" font-weight="700" text-anchor="middle" fill="var(--accent)">DOĞRULANMIŞ AYAR</text>
+        <text x="898" y="182" class="mon" font-size="8.9">Çekirdek: zephyr 1.1.0</text>
+        <text x="898" y="198" class="mon" font-size="8.9">Python  : CPython 3.13.18</text>
+        <text x="898" y="214" class="mon" font-size="8.9">DHT küt.: 1.4.7</text>
+        <text x="898" y="230" class="mon" font-size="8.9">Akış IRQ: 2 ms debounce</text>
+        <text x="898" y="246" class="mon" font-size="8.9">Günlük  : 3000 darbe</text>
+        <text x="898" y="262" class="mon" font-size="8.9">Max süre: 60 sn / pompa</text>
+        <text x="898" y="278" class="mon" font-size="8.9">Bekleme : 20 dk / yatak</text>
+        <text x="898" y="294" class="mon" font-size="8.9">Eşik B  : %40 (E1)</text>
+        <rect x="898" y="305" width="170" height="22" rx="4" fill="var(--accent-soft)"/>
+        <text x="983" y="319.5" class="mon" font-size="8.6" font-weight="700" text-anchor="middle">USB-C 5 V 3 A (ayrı priz)</text>
+
+        <!-- Bottom power pins on UNO Q -->
+        <rect x="738" y="424" width="66" height="18" rx="3" fill="#334155"/>
+        <text x="771" y="436.5" font-family="IBM Plex Mono,monospace" font-size="9" font-weight="700" text-anchor="middle" fill="#fff">GND</text>
+        <rect x="942" y="424" width="76" height="18" rx="3" fill="#15803d"/>
+        <text x="980" y="436.5" font-family="IBM Plex Mono,monospace" font-size="9" font-weight="700" text-anchor="middle" fill="#fff">3,3 V</text>
+
+        <!-- ==================== ADA 2: BROWN 10x10 CM PERTINAKS (6 - 12 - 6) ==================== -->
+        <rect x="332" y="492" width="766" height="218" rx="10" fill="var(--ada2)" stroke="var(--ada2-s)" stroke-width="2.4"/>
+        <text x="715" y="514" class="mon" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--ada2-t)">ADA 2 · Kahverengi 10×10 cm Pertinaks (Soldan Sağa: 6 — 12 — 6 Dişi Header)</text>
+
+        <!-- SOL 6'LI: NEM_VCC -->
+        <rect x="356" y="544" width="186" height="150" rx="8" fill="var(--paper)" stroke="#ca8a04" stroke-width="2"/>
+        <text x="449" y="563" class="mon" font-size="11.2" font-weight="700" text-anchor="middle" fill="#a16207">SOL 6'LI · NEM_VCC</text>
+        <g font-family="IBM Plex Mono,monospace" font-size="8.6">
+          <circle cx="384" cy="580" r="4.2" fill="#facc15" stroke="#854d0e"/><text x="396" y="583" class="mon" font-size="8.4">1: Köprü (3,3 V ✓)</text>
+          <circle cx="384" cy="598" r="4.2" fill="#dc2626" stroke="#7f1d1d"/><text x="396" y="601" class="mon" font-size="8.4">2: S2 kırmızı (VCC)</text>
+          <circle cx="384" cy="616" r="4.2" fill="#dc2626" stroke="#7f1d1d"/><text x="396" y="619" class="mon" font-size="8.4">3: S3 kırmızı (VCC)</text>
+          <circle cx="384" cy="634" r="4.2" fill="#dc2626" stroke="#7f1d1d"/><text x="396" y="637" class="mon" font-size="8.4">4: S7 kırmızı (VCC)</text>
+          <circle cx="384" cy="652" r="4.2" fill="#dc2626" stroke="#7f1d1d"/><text x="396" y="655" class="mon" font-size="8.4">5: S8 kırmızı (VCC)</text>
+          <circle cx="384" cy="670" r="4.2" fill="none" stroke="var(--muted)" stroke-width="1.3"/><text x="396" y="673" class="mut" font-size="8.2">6: Boş (yedek)</text>
+        </g>
+
+        <!-- ORTA 12'Lİ: UNO_GND (EXACTLY 12 PINS!) -->
+        <rect x="576" y="544" width="278" height="150" rx="8" fill="var(--paper)" stroke="#64748b" stroke-width="2"/>
+        <text x="715" y="563" class="mon" font-size="11.2" font-weight="700" text-anchor="middle">ORTA 12'Lİ · UNO_GND (12 pin)</text>
+        <!-- Column 1 (pins 1-6) -->
+        <g font-family="IBM Plex Mono,monospace" font-size="8.2">
+          <circle cx="598" cy="580" r="3.9" fill="#0f172a" stroke="#94a3b8"/><text x="609" y="583" class="mon" font-size="8.1">1: UNO Q GND girişi</text>
+          <circle cx="598" cy="598" r="3.9" fill="#0f172a" stroke="#94a3b8"/><text x="609" y="601" class="mon" font-size="8.1">2: S2 siyah (GND)</text>
+          <circle cx="598" cy="616" r="3.9" fill="#0f172a" stroke="#94a3b8"/><text x="609" y="619" class="mon" font-size="8.1">3: S3 siyah (GND)</text>
+          <circle cx="598" cy="634" r="3.9" fill="#0f172a" stroke="#94a3b8"/><text x="609" y="637" class="mon" font-size="8.1">4: S7 siyah (GND)</text>
+          <circle cx="598" cy="652" r="3.9" fill="#0f172a" stroke="#94a3b8"/><text x="609" y="655" class="mon" font-size="8.1">5: S8 siyah (GND)</text>
+          <circle cx="598" cy="670" r="3.9" fill="#0f172a" stroke="#94a3b8"/><text x="609" y="673" class="mon" font-size="8.1">6: Akış A siyah</text>
+        </g>
+        <!-- Column 2 (pins 7-12) -->
+        <g font-family="IBM Plex Mono,monospace" font-size="8.2">
+          <circle cx="728" cy="580" r="3.9" fill="#0f172a" stroke="#94a3b8"/><text x="739" y="583" class="mon" font-size="8.1">7: Akış B siyah</text>
+          <circle cx="728" cy="598" r="3.9" fill="#7c3aed" stroke="#4c1d95"/><text x="739" y="601" class="mon" font-size="8.1">8: Şam. A (1 tel)</text>
+          <circle cx="728" cy="616" r="3.9" fill="#7c3aed" stroke="#4c1d95"/><text x="739" y="619" class="mon" font-size="8.1">9: Şam. B (1 tel)</text>
+          <circle cx="728" cy="634" r="3.9" fill="var(--ok-s)" stroke="var(--ok)" stroke-dasharray="2 1"/><text x="739" y="637" class="mon" font-size="8.1" fill="var(--ok)" font-weight="700">10: DHT22 (−) TAKILI</text>
+          <circle cx="728" cy="652" r="3.9" fill="none" stroke="var(--muted)" stroke-width="1.3"/><text x="739" y="655" class="mut" font-size="8">11: Boş (yedek)</text>
+          <circle cx="728" cy="670" r="3.9" fill="none" stroke="var(--muted)" stroke-width="1.3"/><text x="739" y="673" class="mut" font-size="8">12: Boş (yedek)</text>
+        </g>
+        <text x="715" y="688" class="mut" font-size="7.6" text-anchor="middle">Fizikselde tek 12'li sıra (tümü ortak bağlı); delik sırası temsilidir</text>
+
+        <!-- SAĞ 6'LI: UNO 3,3 V -->
+        <rect x="888" y="544" width="186" height="150" rx="8" fill="var(--paper)" stroke="#dc2626" stroke-width="2"/>
+        <text x="981" y="563" class="mon" font-size="11.2" font-weight="700" text-anchor="middle" fill="var(--bad)">SAĞ 6'LI · UNO 3,3 V</text>
+        <g font-family="IBM Plex Mono,monospace" font-size="8.6">
+          <circle cx="916" cy="580" r="4.2" fill="#16a34a" stroke="#14532d"/><text x="928" y="583" class="mon" font-size="8.4">1: UNO Q 3,3 V (yeşil)</text>
+          <circle cx="916" cy="598" r="4.2" fill="#facc15" stroke="#854d0e"/><text x="928" y="601" class="mon" font-size="8.4">2: Köprü (Sol 6'lı ✓)</text>
+          <circle cx="916" cy="616" r="4.2" fill="#dc2626" stroke="#7f1d1d"/><text x="928" y="619" class="mon" font-size="8.4">3: Akış A kırmızı</text>
+          <circle cx="916" cy="634" r="4.2" fill="#dc2626" stroke="#7f1d1d"/><text x="928" y="637" class="mon" font-size="8.4">4: Akış B kırmızı</text>
+          <circle cx="916" cy="652" r="4.2" fill="var(--ok-s)" stroke="var(--ok)"/><text x="928" y="655" class="mon" font-size="8.4" fill="var(--ok)" font-weight="700">5: DHT22 (+) TAKILI</text>
+          <circle cx="916" cy="670" r="4.2" fill="none" stroke="var(--muted)" stroke-width="1.3"/><text x="928" y="673" class="mut" font-size="8.2">6: Boş (yedek)</text>
+        </g>
+
+        <!-- ==================== WIRES LAYER (interactive groups) ==================== -->
+        <!-- Adapter -> Ada 1 (+5V & 5V GND) -->
+        <g class="wg" data-g="g5v" data-st="ok" data-id="W1" data-tip="5 V adaptör (+) → Ada 1 klemens (+) · TAKILI">
+          <path d="M198,116 L296,116 L296,133 L325,133" fill="none" stroke="#dc2626" stroke-width="2.6" stroke-linejoin="round"/>
+        </g>
+        <g class="wg" data-g="g5v" data-st="ok" data-id="W2" data-tip="5 V adaptör (−) → Ada 1 klemens (GND) · Galvanik yalıtımlı · TAKILI">
+          <path d="M198,136 L284,136 L284,154 L325,154" fill="none" stroke="var(--gnd-w)" stroke-width="2.6" stroke-linejoin="round"/>
+        </g>
+
+        <!-- Ada 1 -> MOSFET B & A (- and +) routed outside labels -->
+        <g class="wg" data-g="g5v" data-st="ok" data-id="W3" data-tip="Ada 1 (5V GND) → MOSFET B (−) · TAKILI">
+          <path d="M348,216 L348,254 L304,254 L304,324 L333,324" fill="none" stroke="var(--gnd-w)" stroke-width="2.3" stroke-linejoin="round"/>
+        </g>
+        <g class="wg" data-g="g5v" data-st="ok" data-id="W4" data-tip="Ada 1 (+5 V) → MOSFET B (+) · TAKILI">
+          <path d="M404,216 L404,254 L436,254 L436,324 L409,324" fill="none" stroke="#dc2626" stroke-width="2.3" stroke-linejoin="round"/>
+        </g>
+        <g class="wg" data-g="g5v" data-st="ok" data-id="W5" data-tip="Ada 1 (5V GND) → MOSFET A (−) · TAKILI">
+          <path d="M478,216 L478,254 L442,254 L442,324 L469,324" fill="none" stroke="var(--gnd-w)" stroke-width="2.3" stroke-linejoin="round"/>
+        </g>
+        <g class="wg" data-g="g5v" data-st="ok" data-id="W6" data-tip="Ada 1 (+5 V) → MOSFET A (+) · TAKILI">
+          <path d="M534,216 L534,254 L574,254 L574,324 L545,324" fill="none" stroke="#dc2626" stroke-width="2.3" stroke-linejoin="round"/>
+        </g>
+
+        <!-- Pumps -> MOSFET B & A (+ and LOAD) routed cleanly above MOSFET cards -->
+        <g class="wg" data-g="g5v" data-st="ok" data-id="W7" data-tip="Pompa B kırmızı/siyah → MOSFET B (+ / LOAD) · TAKILI">
+          <path d="M198,218 L244,218 L244,244 L298,244 L298,332 L371,332 L371,329" fill="none" stroke="var(--gnd-w)" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M198,230 L236,230 L236,236 L432,236 L432,320 L409,320" fill="none" stroke="#ef4444" stroke-width="2" stroke-linejoin="round"/>
+        </g>
+        <g class="wg" data-g="g5v" data-st="ok" data-id="W8" data-tip="Pompa A kırmızı/siyah → MOSFET A (+ / LOAD) · TAKILI">
+          <path d="M198,250 L228,250 L228,228 L580,228 L580,334 L507,334 L507,329" fill="none" stroke="var(--gnd-w)" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M198,262 L220,262 L220,221 L586,221 L586,319 L545,319" fill="none" stroke="#ef4444" stroke-width="2" stroke-linejoin="round"/>
+        </g>
+
+        <!-- UNO Q D10/D11 -> MOSFET A/B PWM -->
+        <g class="wg" data-g="g5v" data-st="ok" data-id="W9" data-tip="UNO Q D10 → MOSFET A PWM (alt yeşil klemens) · açılışta LOW · TAKILI">
+          <path d="M714,381 L606,381 L606,408 L529,408" fill="none" stroke="#0284c7" stroke-width="2.4" stroke-linejoin="round"/>
+        </g>
+        <g class="wg" data-g="g5v" data-st="ok" data-id="W10" data-tip="UNO Q D11 → MOSFET B PWM (alt yeşil klemens) · açılışta LOW · TAKILI">
+          <path d="M714,407 L618,407 L618,468 L389,468 L389,412" fill="none" stroke="#0284c7" stroke-width="2.4" stroke-linejoin="round"/>
+        </g>
+
+        <!-- UNO Q 3.3V & GND -> Ada 2 -->
+        <g class="wg" data-g="g33" data-st="ok" data-id="W11" data-tip="UNO Q 3,3 V (yeşil tel) → Ada 2 Sağ 6'lı · TAKILI">
+          <path d="M980,442 L980,544" fill="none" stroke="#16a34a" stroke-width="3" marker-end="url(#arrG)"/>
+        </g>
+        <g class="wg" data-g="g33" data-st="ok" data-id="W12" data-tip="UNO Q GND → Ada 2 Orta 12'li · TAKILI">
+          <path d="M771,442 L771,478 L715,478 L715,544" fill="none" stroke="var(--gnd-w)" stroke-width="3" stroke-linejoin="round"/>
+        </g>
+
+        <!-- Jumper bridge: SAĞ 6'LI <-> SOL 6'LI (TAKILDI!) -->
+        <g class="wg" data-g="g33" data-st="ok" data-id="W13" data-tip="Jumper köprü: Sağ 6'lı (UNO 3,3 V) ↔ Sol 6'lı (NEM_VCC) · 20 Ara TAKILDI ✓">
+          <path d="M981,544 C981,516 449,516 449,544" fill="none" stroke="#16a34a" stroke-width="3.6"/>
+          <rect x="615" y="518" width="200" height="19" rx="9.5" fill="var(--ok-bg)" stroke="var(--ok-s)" stroke-width="1.4"/>
+          <text x="715" y="531" class="mon" font-size="9.2" font-weight="700" text-anchor="middle" fill="var(--ok)">3,3 V KÖPRÜ · TAKILDI ✓</text>
+        </g>
+
+        <!-- Moisture sensors -> Sol 6'lı, Orta 12'li, A0-A3 -->
+        <g class="wg" data-g="nem" data-st="ok" data-id="W14" data-tip="4× Nem sensörü (S2/S3/S7/S8): Sinyal → A0–A3 · Kırmızı → Sol 6'lı · Siyah → Orta 12'li · TAKILI">
+          <!-- Signals bundle to A0-A3 -->
+          <path d="M198,342 L252,342 L252,318 L292,318 L292,474 L636,474 L636,190 L714,190" fill="none" stroke="#3b82f6" stroke-width="2.5" stroke-linejoin="round"/>
+          <!-- VCC to Sol 6'lı -->
+          <path d="M198,390 L236,390 L236,622 L356,622" fill="none" stroke="#eab308" stroke-width="2.4" stroke-linejoin="round"/>
+          <!-- GND to Orta 12'li -->
+          <path d="M198,406 L228,406 L228,722 L620,722 L620,694" fill="none" stroke="var(--gnd-w)" stroke-width="2" stroke-linejoin="round"/>
+        </g>
+
+        <!-- Flow sensors -> D2/D3, Sağ 6'lı, Orta 12'li -->
+        <g class="wg" data-g="akis" data-st="ok" data-id="W15" data-tip="Akış A &amp; B (YF-S401): Sarı → D2/D3 (3,3 V direkt) · Kırmızı → Sağ 6'lı · Siyah → Orta 12'li · TAKILI">
+          <path d="M198,494 L298,494 L298,480 L656,480 L656,288 L714,288" fill="none" stroke="#d97706" stroke-width="2.5" stroke-linejoin="round"/>
+          <path d="M198,508 L306,508 L306,714 L950,714 L950,694" fill="none" stroke="#dc2626" stroke-width="2" stroke-linejoin="round"/>
+        </g>
+
+        <!-- Float switches -> D4/D5, Orta 12'li -->
+        <g class="wg" data-g="sam" data-st="ok" data-id="W16" data-tip="Şamandıra A &amp; B: 1 tel → D4/D5 (INPUT_PULLUP) · 1 tel → Orta 12'li (UNO_GND) · TAKILI">
+          <path d="M198,596 L316,596 L316,486 L674,486 L674,340 L714,340" fill="none" stroke="#8b5cf6" stroke-width="2.4" stroke-linejoin="round"/>
+          <path d="M198,612 L322,612 L322,704 L715,704 L715,694" fill="none" stroke="#8b5cf6" stroke-width="1.8" stroke-linejoin="round" stroke-dasharray="4 2"/>
+        </g>
+
+        <!-- DHT22 (TAKILI!) -> D12, Sağ 6'lı, Orta 12'li -->
+        <g class="wg" data-g="dht" data-st="ok" data-id="W17" data-tip="TAKILI: DHT22 — OUT → D12 · (+) → Sağ 6'lı (3,3 V) · (−) → Orta 12'li (UNO_GND)">
+          <path d="M198,690 L226,690 L226,734 L1106,734 L1106,396 L1080,396" fill="none" stroke="var(--ok-s)" stroke-width="2.8" stroke-dasharray="7 5" stroke-linejoin="round"/>
+          <path d="M198,704 L218,704 L218,728 L1022,728 L1022,694" fill="none" stroke="#ef4444" stroke-width="2.2" stroke-dasharray="6 4" stroke-linejoin="round"/>
+          <path d="M198,718 L660,718 L660,694" fill="none" stroke="var(--ok-s)" stroke-width="2" stroke-dasharray="5 4" stroke-linejoin="round"/>
+        </g>
+      </svg>
+    </div>
+
+    <div class="note-strip">
+      <div class="ncard">
+        <b>E1 Kalibrasyonu (19 Ara · 12-bit)</b>
+        S2 (A0): kuru 2760 / doygun 1860 · S3 (A1): 2750 / 1830 · S7 (A2): 2750 / 1850 · S8 (A3): 2750 / 1850 · Eşik: <b>%40</b> (2390 ADC)
+      </div>
+      <div class="ncard warn">
+        <b>Güvenlik &amp; pin notları</b>
+        MOSFET gerçek sırası <b>−, LOAD, +</b>. 1N4007 gri çizgi <b>+</b>'dadır. YF-S401 ve v1.2 şu anda <b>3,3 V</b> ile besleniyor. W15 henüz dirençsiz. 5 V planında girişlere direnç ağı eklenecek. Pompa adaptörü ayrı kalır.
+      </div>
+      <div class="ncard ok">
+        <b>DHT22 bağlantısı</b>
+        <b>DHT22</b> gölgelikle bağlandı: OUT → <b>D12</b>, (+) → <b>Sağ 6'lı</b>, (−) → <b>Orta 12'li</b>. Pin sırasını modül üzerinden okuyun.
+      </div>
+    </div>
+
+    <div class="tw">
+      <table id="wireTable">
+        <thead>
+          <tr><th>HAT</th><th>DURUM</th><th>GRUP</th><th>NEREDEN</th><th>NEREYE</th><th>NOT</th></tr>
+        </thead>
+        <tbody>
+          <tr class="wire-row" data-id="W1" data-g="g5v" data-st="ok"><td class="m">W1–W2</td><td><span class="pill ok">✓ Takılı</span></td><td>5 V Adaptör</td><td>5 V 2 A adaptör (fiş kesildi)</td><td>Ada 1 (+5 V / 5 V GND)</td><td>2× 1000 µF filtreli · galvanik yalıtımlı</td></tr>
+          <tr class="wire-row" data-id="W3" data-g="g5v" data-st="ok"><td class="m">W3–W6</td><td><span class="pill ok">✓ Takılı</span></td><td>5 V Güç</td><td>Ada 1 (+5 V / 5 V GND)</td><td>MOSFET B &amp; A (+ / −)</td><td>Ortak UNO_GND ile birleşmez</td></tr>
+          <tr class="wire-row" data-id="W7" data-g="g5v" data-st="ok"><td class="m">W7</td><td><span class="pill ok">✓ Takılı</span></td><td>Pompa B</td><td>Pompa B (kırmızı / siyah)</td><td>Sol MOSFET B (+ / LOAD)</td><td>1N4007 (+ ile LOAD arası, çizgi +'da)</td></tr>
+          <tr class="wire-row" data-id="W8" data-g="g5v" data-st="ok"><td class="m">W8</td><td><span class="pill ok">✓ Takılı</span></td><td>Pompa A</td><td>Pompa A (kırmızı / siyah)</td><td>Sağ MOSFET A (+ / LOAD)</td><td>1N4007 (+ ile LOAD arası, çizgi +'da)</td></tr>
+          <tr class="wire-row" data-id="W9" data-g="g5v" data-st="ok"><td class="m">W9–W10</td><td><span class="pill ok">✓ Takılı</span></td><td>Tetik</td><td>UNO Q D10 / D11</td><td>MOSFET A / B alt yeşil klemens</td><td>Açılışta LOW (pompa kapalı başlar)</td></tr>
+          <tr class="wire-row" data-id="W11" data-g="g33" data-st="ok"><td class="m">W11–W12</td><td><span class="pill ok">✓ Takılı</span></td><td>3,3 V / GND</td><td>UNO Q 3,3 V (yeşil) &amp; GND</td><td>Ada 2 Sağ 6'lı &amp; Orta 12'li</td><td>Tüm sensörlerin ana beslemesi</td></tr>
+          <tr class="wire-row" data-id="W13" data-g="g33" data-st="ok"><td class="m">W13</td><td><span class="pill ok">✓ Takılı</span></td><td>Köprü</td><td>Ada 2 Sağ 6'lı (UNO 3,3 V)</td><td>Ada 2 Sol 6'lı (NEM_VCC)</td><td>20 Aralık'ta takıldığı doğrulandı ✓</td></tr>
+          <tr class="wire-row" data-id="W14" data-g="nem" data-st="ok"><td class="m">W14</td><td><span class="pill ok">✓ Takılı</span></td><td>Nem ×4</td><td>S2/S3 (Yatak A) · S7/S8 (Yatak B)</td><td>A0–A3 · Sol 6'lı · Orta 12'li</td><td>Kenarlar oje (18 Ara) · max 2,15 V ≤ 3,3 V</td></tr>
+          <tr class="wire-row" data-id="W15" data-g="akis" data-st="ok"><td class="m">W15</td><td><span class="pill ok">✓ Takılı</span></td><td>Akış ×2</td><td>YF-S401 A &amp; B</td><td>D2/D3 · Sağ 6'lı · Orta 12'li</td><td>3,3 V direkt · dirençsiz · 2 ms ISR filtresi</td></tr>
+          <tr class="wire-row" data-id="W16" data-g="sam" data-st="ok"><td class="m">W16</td><td><span class="pill ok">✓ Takılı</span></td><td>Şamandıra ×2</td><td>Dik tip şamandıra A &amp; B</td><td>D4/D5 · Orta 12'li (UNO_GND)</td><td>INPUT_PULLUP · su varken LOW/kapalı</td></tr>
+          <tr class="wire-row" data-id="W17" data-g="dht" data-st="ok"><td class="m">W17</td><td><span class="pill ok">✓ Takılı</span></td><td>DHT22</td><td>DHT22 modülü (gölgelik)</td><td>D12 · Sağ 6'lı · Orta 12'li</td><td>+ / OUT / − sırasını modül üzerinden okuyun</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ================= VIEW 2: BALKON YERLEŞİMİ & SU HATTI ================= -->
+  <div id="view-balkon" class="view">
+    <div class="stage">
+      <svg id="svgBalkon" viewBox="0 0 1160 640" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Balkon yerleşimi, kasalar, kovalar ve su hattı">
+        <defs>
+          <style>
+            .bl{font-family:"IBM Plex Sans","Segoe UI",sans-serif;fill:var(--ink)}
+            .bm{font-family:"IBM Plex Sans","Segoe UI",sans-serif;fill:var(--muted)}
+            .bmo{font-family:"IBM Plex Mono","Consolas",monospace;fill:var(--ink)}
+          </style>
+        </defs>
+        <rect width="1160" height="640" fill="var(--paper)"/>
+
+        <!-- Greenhouse film canopy -->
+        <path d="M126,96 Q580,10 1034,96" fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-dasharray="10 6"/>
+        <text x="580" y="34" class="bmo" font-size="11" font-weight="700" text-anchor="middle" fill="var(--accent)">YARI SAYDAM SERA NAYLONU (alt kenarlarda 5 cm havalandırma aralığı)</text>
+
+        <!-- Balcony table -->
+        <rect x="130" y="334" width="900" height="14" rx="2" fill="var(--wood)" stroke="var(--wood-s)" stroke-width="1.4"/>
+        <rect x="150" y="348" width="14" height="264" fill="var(--wood)" stroke="var(--wood-s)" stroke-width="1.4"/>
+        <rect x="996" y="348" width="14" height="264" fill="var(--wood)" stroke="var(--wood-s)" stroke-width="1.4"/>
+        <text x="580" y="366" class="bm" font-size="10.2" text-anchor="middle">balkon masası (duvar tarafı arkada)</text>
+
+        <!-- Floor line -->
+        <line x1="80" y1="612" x2="1080" y2="612" stroke="var(--muted)" stroke-width="2"/>
+        <text x="108" y="628" class="bm" font-size="9.5">balkon zemini</text>
+
+        <!-- Natural siphon-prevention line (table top level vs buckets on floor) -->
+        <line x1="120" y1="334" x2="1040" y2="334" stroke="var(--water)" stroke-width="1" stroke-dasharray="6 4" opacity=".55"/>
+        <text x="580" y="478" class="bmo" font-size="9.4" text-anchor="middle" fill="var(--water)">Kovalar masanın ALTINDA (yerde): doğal sifon engeli</text>
+
+        <!-- ===== CRATE A (LEFT): Yatak A · Kasa 1 Özçiçek ===== -->
+        <!-- Spacers (takozlar) - no drainage tray -->
+        <rect x="206" y="324" width="42" height="10" fill="var(--wood)" stroke="var(--wood-s)"/>
+        <rect x="424" y="324" width="42" height="10" fill="var(--wood)" stroke="var(--wood-s)"/>
+        <!-- Crate walls -->
+        <rect x="180" y="160" width="312" height="164" rx="3" fill="var(--panel)" stroke="var(--muted)" stroke-width="1.8"/>
+        <!-- Soil 15 cm -->
+        <rect x="184" y="218" width="304" height="102" fill="var(--soil)" opacity=".88"/>
+        <!-- Woven PP liner -->
+        <path d="M184,212 V319 H488 V212" fill="none" stroke="#1e293b" stroke-width="1.6" stroke-dasharray="4 3"/>
+        <text x="336" y="294" class="bmo" font-size="11" font-weight="700" text-anchor="middle" fill="#fff">YATAK A · KONTROL (Kasa 1, Özçiçek)</text>
+        <text x="336" y="310" class="bmo" font-size="9.2" text-anchor="middle" fill="#f1f5f9">47×36 cm · 15 cm toprak · tepsi yok (takozlu)</text>
+        <!-- Rocket sprouts -->
+        <g stroke="#2f855a" stroke-width="1.8" fill="none" stroke-linecap="round">
+          <path d="M214,218 q-5,-13 -9,-12 M214,218 q5,-15 9,-13"/>
+          <path d="M250,218 q-5,-12 -9,-11 M250,218 q5,-14 9,-12"/>
+          <path d="M300,218 q-5,-13 -9,-12 M300,218 q5,-14 9,-12"/>
+          <path d="M372,218 q-5,-12 -9,-11 M372,218 q5,-14 9,-12"/>
+          <path d="M418,218 q-5,-13 -9,-12 M418,218 q5,-15 9,-13"/>
+          <path d="M460,218 q-5,-12 -9,-11 M460,218 q5,-14 9,-12"/>
+        </g>
+        <!-- Drip hose centered (HOLES PENDING!) -->
+        <line x1="210" y1="212" x2="462" y2="212" stroke="var(--water)" stroke-width="5" stroke-linecap="round"/>
+        <line x1="210" y1="212" x2="462" y2="212" stroke="var(--ok-s)" stroke-width="2" stroke-dasharray="3 8"/>
+        <rect x="180" y="122" width="144" height="20" rx="10" fill="var(--ok-bg)" stroke="var(--ok-s)" stroke-width="1.4"/>
+        <text x="252" y="135.5" class="bmo" font-size="8.8" font-weight="700" text-anchor="middle" fill="var(--ok)">✓ Delikler açıldı</text>
+        <!-- Sensors S2 (5 cm) & S3 (10 cm) -->
+        <g data-tip="S2 (A0) · Yatak A · 5 cm derinlik · kenar oje ✓ (18 Ara) · E1: 2760/1860" class="tp">
+          <rect x="262" y="182" width="14" height="62" rx="2" fill="#2f3a36" stroke="#c92a35" stroke-width="2"/>
+          <rect x="260" y="170" width="18" height="22" rx="2" fill="#dfe9e6" stroke="#64748b"/>
+          <text x="269" y="154" class="bmo" font-size="8.6" font-weight="700" text-anchor="middle">S2 (5cm)</text>
+          <text x="269" y="256" class="bmo" font-size="7.6" font-weight="700" text-anchor="middle" fill="#fff">A0</text>
+        </g>
+        <g data-tip="S3 (A1) · Yatak A · 10 cm derinlik · kenar oje ✓ (18 Ara) · E1: 2750/1830" class="tp">
+          <rect x="394" y="182" width="14" height="82" rx="2" fill="#2f3a36" stroke="#c92a35" stroke-width="2"/>
+          <rect x="392" y="170" width="18" height="22" rx="2" fill="#dfe9e6" stroke="#64748b"/>
+          <text x="401" y="154" class="bmo" font-size="8.6" font-weight="700" text-anchor="middle">S3 (10cm)</text>
+          <text x="401" y="276" class="bmo" font-size="7.6" font-weight="700" text-anchor="middle" fill="#fff">A1</text>
+        </g>
+
+        <!-- ===== CRATE B (RIGHT): Yatak B · Kasa 2 Can Ticaret ===== -->
+        <rect x="694" y="324" width="42" height="10" fill="var(--wood)" stroke="var(--wood-s)"/>
+        <rect x="912" y="324" width="42" height="10" fill="var(--wood)" stroke="var(--wood-s)"/>
+        <rect x="668" y="160" width="312" height="164" rx="3" fill="var(--panel)" stroke="var(--muted)" stroke-width="1.8"/>
+        <rect x="672" y="218" width="304" height="102" fill="var(--soil)" opacity=".88"/>
+        <path d="M672,212 V319 H976 V212" fill="none" stroke="#1e293b" stroke-width="1.6" stroke-dasharray="4 3"/>
+        <text x="824" y="294" class="bmo" font-size="11" font-weight="700" text-anchor="middle" fill="#fff">YATAK B · SUİZ (Kasa 2, Can Ticaret)</text>
+        <text x="824" y="310" class="bmo" font-size="9.2" text-anchor="middle" fill="#f1f5f9">47×36 cm · 15 cm toprak · eşik %40 (E1)</text>
+        <g stroke="#2f855a" stroke-width="1.8" fill="none" stroke-linecap="round">
+          <path d="M702,218 q-5,-13 -9,-12 M702,218 q5,-15 9,-13"/>
+          <path d="M738,218 q-5,-12 -9,-11 M738,218 q5,-14 9,-12"/>
+          <path d="M788,218 q-5,-13 -9,-12 M788,218 q5,-14 9,-12"/>
+          <path d="M860,218 q-5,-12 -9,-11 M860,218 q5,-14 9,-12"/>
+          <path d="M906,218 q-5,-13 -9,-12 M906,218 q5,-15 9,-13"/>
+          <path d="M948,218 q-5,-12 -9,-11 M948,218 q5,-14 9,-12"/>
+        </g>
+        <line x1="698" y1="212" x2="950" y2="212" stroke="var(--water)" stroke-width="5" stroke-linecap="round"/>
+        <line x1="698" y1="212" x2="950" y2="212" stroke="var(--ok-s)" stroke-width="2" stroke-dasharray="3 8"/>
+        <rect x="836" y="122" width="144" height="20" rx="10" fill="var(--ok-bg)" stroke="var(--ok-s)" stroke-width="1.4"/>
+        <text x="908" y="135.5" class="bmo" font-size="8.8" font-weight="700" text-anchor="middle" fill="var(--ok)">✓ Delikler açıldı</text>
+        <g data-tip="S7 (A2) · Yatak B · 5 cm derinlik · kenar oje ✓ (18 Ara) · E1: 2750/1850" class="tp">
+          <rect x="750" y="182" width="14" height="62" rx="2" fill="#2f3a36" stroke="#c92a35" stroke-width="2"/>
+          <rect x="748" y="170" width="18" height="22" rx="2" fill="#dfe9e6" stroke="#64748b"/>
+          <text x="757" y="154" class="bmo" font-size="8.6" font-weight="700" text-anchor="middle">S7 (5cm)</text>
+          <text x="757" y="256" class="bmo" font-size="7.6" font-weight="700" text-anchor="middle" fill="#fff">A2</text>
+        </g>
+        <g data-tip="S8 (A3) · Yatak B · 10 cm derinlik · kenar oje ✓ (18 Ara) · E1: 2750/1850" class="tp">
+          <rect x="882" y="182" width="14" height="82" rx="2" fill="#2f3a36" stroke="#c92a35" stroke-width="2"/>
+          <rect x="880" y="170" width="18" height="22" rx="2" fill="#dfe9e6" stroke="#64748b"/>
+          <text x="889" y="154" class="bmo" font-size="8.6" font-weight="700" text-anchor="middle">S8 (10cm)</text>
+          <text x="889" y="276" class="bmo" font-size="7.6" font-weight="700" text-anchor="middle" fill="#fff">A3</text>
+        </g>
+
+        <!-- ===== BUCKET A (UNDER TABLE, ON FLOOR) ===== -->
+        <path d="M236,432 H372 L362,612 H246 Z" fill="var(--panel)" stroke="var(--muted)" stroke-width="2"/>
+        <!-- Water max 7-8 cm -->
+        <path d="M243,558 H365 L362,612 H246 Z" fill="var(--water-soft)" opacity=".9"/>
+        <line x1="234" y1="558" x2="374" y2="558" stroke="var(--water)" stroke-width="1.6" stroke-dasharray="4 3"/>
+        <text x="380" y="562" class="bmo" font-size="8.5" fill="var(--water)">≈ 4 L · ek altı</text>
+        <!-- Cable splice at ~10 cm -->
+        <circle cx="268" cy="534" r="5" fill="#16a34a" stroke="#14532d"/>
+        <text x="226" y="537" class="bmo" font-size="8.1" text-anchor="end">ek (~10 cm)</text>
+        <!-- Pump A -->
+        <rect x="256" y="582" width="38" height="26" rx="4" fill="#334155" stroke="#0f172a"/>
+        <text x="275" y="599" class="bmo" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">P-A</text>
+        <!-- Float switch A (~2-3 cm, zip-tie) -->
+        <line x1="336" y1="432" x2="336" y2="574" stroke="#0f172a" stroke-width="2"/>
+        <rect x="328" y="574" width="16" height="24" rx="4" fill="#fff" stroke="#7c3aed" stroke-width="2"/>
+        <text x="336" y="590" class="bmo" font-size="8.5" font-weight="700" text-anchor="middle" fill="#7c3aed">Ş</text>
+        <text x="320" y="454" class="bmo" font-size="9.4" font-weight="700" text-anchor="middle">KOVA A (12 L)</text>
+        <text x="380" y="590" class="bm" font-size="8.2">~2–3 cm</text>
+
+        <!-- Hose A: pump -> check valve -> YF-S401 -> crate A center -->
+        <path d="M275,582 V418 H108 V100 H336 V210" fill="none" stroke="var(--water)" stroke-width="5.5" stroke-linejoin="round"/>
+        <path d="M275,582 V418 H108 V100 H336 V210" fill="none" stroke="var(--water-soft)" stroke-width="2.2" stroke-linejoin="round"/>
+        <!-- Check valve A -->
+        <rect x="86" y="254" width="44" height="24" rx="4" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.6"/>
+        <text x="108" y="270" class="bmo" font-size="8.4" font-weight="700" text-anchor="middle">ÇV ↑</text>
+        <text x="80" y="269" class="bm" font-size="8.4" text-anchor="end">teflon</text>
+        <!-- Flow sensor A -->
+        <rect x="80" y="160" width="56" height="26" rx="4" fill="var(--warn-bg)" stroke="var(--warn-s)" stroke-width="1.8"/>
+        <text x="108" y="177" class="bmo" font-size="8.3" font-weight="700" text-anchor="middle">YF-S401</text>
+
+        <!-- ===== BUCKET B (UNDER TABLE, ON FLOOR) ===== -->
+        <path d="M788,432 H924 L914,612 H798 Z" fill="var(--panel)" stroke="var(--muted)" stroke-width="2"/>
+        <path d="M795,558 H917 L914,612 H798 Z" fill="var(--water-soft)" opacity=".9"/>
+        <line x1="786" y1="558" x2="926" y2="558" stroke="var(--water)" stroke-width="1.6" stroke-dasharray="4 3"/>
+        <text x="780" y="562" class="bmo" font-size="8.5" text-anchor="end" fill="var(--water)">≈ 4 L · ek altı</text>
+        <circle cx="890" cy="534" r="5" fill="#16a34a" stroke="#14532d"/>
+        <text x="934" y="537" class="bmo" font-size="8.1">ek (~10 cm)</text>
+        <rect x="866" y="582" width="38" height="26" rx="4" fill="#334155" stroke="#0f172a"/>
+        <text x="885" y="599" class="bmo" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">P-B</text>
+        <line x1="824" y1="432" x2="824" y2="574" stroke="#0f172a" stroke-width="2"/>
+        <rect x="816" y="574" width="16" height="24" rx="4" fill="#fff" stroke="#7c3aed" stroke-width="2"/>
+        <text x="824" y="590" class="bmo" font-size="8.5" font-weight="700" text-anchor="middle" fill="#7c3aed">Ş</text>
+        <text x="840" y="454" class="bmo" font-size="9.4" font-weight="700" text-anchor="middle">KOVA B (12 L)</text>
+        <text x="780" y="590" class="bm" font-size="8.2" text-anchor="end">~2–3 cm</text>
+
+        <!-- Hose B -->
+        <path d="M885,582 V418 H1052 V100 H824 V210" fill="none" stroke="var(--water)" stroke-width="5.5" stroke-linejoin="round"/>
+        <path d="M885,582 V418 H1052 V100 H824 V210" fill="none" stroke="var(--water-soft)" stroke-width="2.2" stroke-linejoin="round"/>
+        <rect x="1030" y="254" width="44" height="24" rx="4" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.6"/>
+        <text x="1052" y="270" class="bmo" font-size="8.4" font-weight="700" text-anchor="middle">ÇV ↑</text>
+        <text x="1080" y="269" class="bm" font-size="8.4">teflon</text>
+        <rect x="1024" y="160" width="56" height="26" rx="4" fill="var(--warn-bg)" stroke="var(--warn-s)" stroke-width="1.8"/>
+        <text x="1052" y="177" class="bmo" font-size="8.3" font-weight="700" text-anchor="middle">YF-S401</text>
+
+        <!-- ===== CENTER: DHT22 (TAKILI), BUAT, RCD OUTLET ===== -->
+        <rect x="520" y="218" width="120" height="58" rx="6" fill="var(--ok-bg)" stroke="var(--ok-s)" stroke-width="1.8" stroke-dasharray="5 3"/>
+        <text x="580" y="238" class="bmo" font-size="10.2" font-weight="700" text-anchor="middle" fill="var(--ok)">DHT22 + Gölgelik</text>
+        <text x="580" y="253" class="bmo" font-size="8.2" text-anchor="middle" fill="var(--ok)">sera tavanında</text>
+        <text x="580" y="268" class="bmo" font-size="8.6" font-weight="700" text-anchor="middle" fill="var(--ok)">✓ D12 bağlı</text>
+        <line x1="580" y1="276" x2="580" y2="386" stroke="var(--ok-s)" stroke-width="1.8" stroke-dasharray="5 4"/>
+
+        <!-- Buat under/back shadow -->
+        <rect x="506" y="386" width="148" height="62" rx="7" fill="var(--box)" stroke="var(--ink)" stroke-width="2"/>
+        <text x="580" y="410" class="bmo" font-size="11.5" font-weight="700" text-anchor="middle">BUAT (gölgede)</text>
+        <text x="580" y="426" class="bm" font-size="8.6" text-anchor="middle">Ada 1 · MOSFET B/A</text>
+        <text x="580" y="439" class="bm" font-size="8.6" text-anchor="middle">UNO Q · Ada 2 (6–12–6)</text>
+
+        <!-- RCD outlet -->
+        <line x1="580" y1="448" x2="580" y2="520" stroke="var(--ink)" stroke-width="1.8"/>
+        <rect x="492" y="520" width="176" height="60" rx="6" fill="var(--ok-bg)" stroke="var(--ok-s)" stroke-width="1.8"/>
+        <text x="580" y="540" class="bmo" font-size="9.8" font-weight="700" text-anchor="middle" fill="var(--ok)">TOPR. PRİZ · 30 mA RCD</text>
+        <text x="580" y="555" class="bmo" font-size="8.4" text-anchor="middle">Schneider Easy9 EZ9R05440</text>
+        <text x="580" y="570" class="bm" font-size="8.2" text-anchor="middle">USB-C (UNO Q) + 5 V 2 A (pompa)</text>
+
+        <!-- Water path numbers -->
+        <g font-family="IBM Plex Mono,monospace" font-size="9.5" font-weight="700" text-anchor="middle">
+          <circle cx="298" cy="595" r="9.5" fill="var(--ink)"/><text x="298" y="598.5" fill="var(--paper)">1</text>
+          <circle cx="256" cy="492" r="9.5" fill="var(--ink)"/><text x="256" y="495.5" fill="var(--paper)">2</text>
+          <circle cx="136" cy="266" r="9.5" fill="var(--ink)"/><text x="136" y="269.5" fill="var(--paper)">3</text>
+          <circle cx="144" cy="173" r="9.5" fill="var(--ink)"/><text x="144" y="176.5" fill="var(--paper)">4</text>
+          <circle cx="336" cy="196" r="9.5" fill="var(--ink)"/><text x="336" y="199.5" fill="var(--paper)">5</text>
+          <circle cx="468" cy="212" r="9.5" fill="var(--ink)"/><text x="468" y="215.5" fill="var(--paper)">6</text>
+        </g>
+      </svg>
+    </div>
+
+    <ul class="leg">
+      <li><span class="num">1</span><span><b>Mini dalgıç pompa:</b> 12 L kovanın tabanında; ek yeri ~10 cm yükseklikte, yaklaşık 4 L su eklerin altında kaldı.</span></li>
+      <li><span class="num">2</span><span><b>4×6 mm silikon hortum:</b> Masanın altındaki kovadan yukarı çıkar (doğal sifon engeli).</span></li>
+      <li><span class="num">3</span><span><b>Çekvalf (teflon bantlı):</b> Oku yukarı/kasaya bakar; pompa durunca hortumdaki su geri kaçmaz.</span></li>
+      <li><span class="num">4</span><span><b>YF-S401 akış sensörü:</b> Oku kasaya doğru; UNO Q 3,3 V direkt besleme (dirençsiz, 2 ms ISR filtresi).</span></li>
+      <li><span class="num">5</span><span><b>Orta giriş:</b> İki kasada özdeş şekilde tam ortadan toprağın üstüne iner.</span></li>
+      <li><span class="num">6</span><span><b>Damlatma hortumu:</b> İki kasada delikler açıldı.  M2/E3'te akış ve dağılım test edilecek.</span></li>
+    </ul>
+  </div>
+  <div id="view-plan" class="view">
+    <div style="overflow:auto"><img id="plan-image" style="display:block;width:100%;min-width:820px;height:auto" alt="Masa üstü kova yerleşimi ve YF-S401 sinyal dönüşümü"></div>
+    <p class="sub">Bu plan uygulanmadı. W15 kırmızı uçlarını 3,3 V köprüsünden ayırıp ayrı 5 V dağıtımı kullan. Nem ve DHT22 3,3 V’ta kalır. D2/D3 için dahili çekme kapalı olmalı. İki besleme kesikken kablola. D2/D3 ayrıyken sensör beslemesini yükte ve iki çıkışın sabit LOW/HIGH seviyelerini ölç. 5 V sinyali doğrudan karta verme. Multimetre kısa parazitleri göstermez. Seviyeler doğrulanmadan girişleri bağlama. Ardından pompa çalışırken mezür ve pasif kanal sayımıyla doğrula.</p>
+  </div>
+</div>
+<div id="tip" role="tooltip"></div>
+<script>
+(function(){
+  document.getElementById("plan-image").src=location.pathname.endsWith("/buat-gercek-yerlesim.html")?"../../docs/sema/plan.svg":"plan.svg";
+  const html=document.documentElement, tip=document.getElementById("tip");
+  document.getElementById("themeBtn").addEventListener("click",()=>{
+    const dark=html.dataset.theme==="dark"||(!html.dataset.theme&&matchMedia("(prefers-color-scheme:dark)").matches);
+    html.dataset.theme=dark?"light":"dark";
+  });
+  document.querySelectorAll(".view-tab").forEach(btn=>{
+    btn.addEventListener("click",()=>{
+      const v=btn.dataset.view;
+      document.querySelectorAll(".view-tab").forEach(b=>b.setAttribute("aria-pressed",b===btn));
+      document.querySelectorAll(".view").forEach(p=>p.classList.toggle("active",p.id==="view-"+v));
+    });
+  });
+  let selectedId=null;
+  function applyFilter(f){
+    document.querySelectorAll(".wg").forEach(g=>{
+      const show=f==="all"||g.dataset.g===f||g.dataset.st===f;
+      g.classList.toggle("dim",!show);
+      g.classList.toggle("hi",selectedId&&g.dataset.id===selectedId);
+    });
+    document.querySelectorAll("#wireTable .wire-row").forEach(r=>{
+      const show=f==="all"||r.dataset.g===f||r.dataset.st===f;
+      r.classList.toggle("dim",!show);
+      r.classList.toggle("sel",selectedId&&r.dataset.id===selectedId);
+    });
+  }
+  document.querySelectorAll(".flt").forEach(btn=>{
+    btn.addEventListener("click",()=>{
+      selectedId=null;
+      document.querySelectorAll(".flt").forEach(b=>b.setAttribute("aria-pressed",b===btn));
+      applyFilter(btn.dataset.f);
+    });
+  });
+  document.querySelectorAll(".wg, #wireTable .wire-row").forEach(el=>{
+    el.addEventListener("click",()=>{
+      const id=el.dataset.id;
+      selectedId=(selectedId===id)?null:id;
+      const active=document.querySelector(".flt[aria-pressed='true']");
+      applyFilter(selectedId?"all":(active?active.dataset.f:"all"));
+    });
+  });
+  function showTip(e,text){
+    if(!text)return;
+    tip.textContent=text;tip.style.display="block";
+    tip.style.left=Math.min(innerWidth-tip.offsetWidth-12,e.clientX+14)+"px";
+    tip.style.top=Math.min(innerHeight-tip.offsetHeight-12,e.clientY+14)+"px";
+  }
+  document.querySelectorAll("[data-tip]").forEach(el=>{
+    el.addEventListener("mousemove",e=>showTip(e,el.dataset.tip));
+    el.addEventListener("mouseleave",()=>tip.style.display="none");
+  });
+})();
+</script>
+</body>
+</html>
