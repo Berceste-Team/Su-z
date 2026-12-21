@@ -212,6 +212,25 @@ def test_backup_dose_reuses_the_schedule_for_bed_b(logs):
     assert stored.decision.policy == "backup_dose"
 
 
+@pytest.mark.parametrize("bed, policy", [("A", "timer"), ("B", "backup_dose")])
+@pytest.mark.parametrize("flow, dose, fits", [
+    (0.408, 2.0, True), (0.204, 1.0, True), (0.4079, 2.0, False), (0.135, 1.0, False),
+])
+def test_a_dose_must_fit_fifty_seconds_of_flow(logs, bed, policy, flow, dose, fits):
+    commands, decisions = logs
+    values = dict(
+        bed=bed, policy=policy, schedule=TimerSchedule(dose_mm=dose),
+        hydraulics=BedHydraulics(area_m2=0.17, pulses_per_liter=1896, flow_l_per_min=flow),
+        sender=CommandSender(FakeBridge(), commands, is_synthetic=True),
+        decisions=decisions, is_synthetic=True,
+    )
+    if fits:
+        BedTimer(**values)
+    else:
+        with pytest.raises(ValueError, match="fit one dose part"):
+            BedTimer(**values)
+
+
 def test_slots_of_timer_and_backup_policies_do_not_mix(logs):
     timer_a, clock = make_timer(logs, FakeBridge("OK"), bed="A", policy="timer")
     tick(timer_a, clock, at(18, 8, 0))

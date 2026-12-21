@@ -355,6 +355,28 @@ def test_invalid_configuration_is_rejected(tmp_path, changes):
         Setup(tmp_path / "suiz.sqlite", config(**changes))
 
 
+@pytest.mark.parametrize("flow, dose, fits", [
+    (0.408, 2.0, True), (0.204, 1.0, True), (0.4079, 2.0, False),
+    (0.135, 1.0, False), (0.135, 2.0, False),
+])
+def test_the_rule_dose_must_fit_fifty_seconds_of_flow(tmp_path, flow, dose, fits):
+    setup = Setup(tmp_path / "suiz.sqlite")
+    sender = CommandSender(setup.bridge, setup.commands, is_synthetic=False)
+    backup = BedTimer(bed="B", schedule=TimerSchedule(), hydraulics=HYDRAULICS_B, sender=sender,
+                      decisions=setup.decisions, policy="backup_dose", is_synthetic=False)
+    values = dict(
+        config=config(dose_mm=dose),
+        hydraulics=BedHydraulics(area_m2=0.17, pulses_per_liter=1896, flow_l_per_min=flow),
+        store=setup.store, events=setup.events, commands=setup.commands,
+        decisions=setup.decisions, sender=sender, backup=backup, is_synthetic=False,
+    )
+    if fits:
+        BedBRule(**values)
+    else:
+        with pytest.raises(ValueError, match="fit one dose part"):
+            BedBRule(**values)
+
+
 def test_backup_timer_must_be_bed_b_backup_dose(tmp_path):
     setup = Setup(tmp_path / "suiz.sqlite")
     sender = CommandSender(setup.bridge, setup.commands, is_synthetic=False)
