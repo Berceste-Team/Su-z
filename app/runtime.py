@@ -32,6 +32,7 @@ from app.policy.loop import run_policies
 from app.policy.rules import BedBRule
 from app.policy.timer import BedTimer
 from app.settings import DEFAULT_SETTINGS, Settings, load_settings
+from app.storage.backup import run_daily_backup
 from app.storage.commands import SQLiteCommandLog
 from app.storage.decisions import SQLiteDecisionLog
 from app.storage.events import SQLiteEventLog
@@ -67,6 +68,7 @@ def run(
     settings: Settings | None = None,
     utcnow: Callable[[], datetime] = _utc_now,
     export_directory: Path | None = None,
+    backup_directory: Path | None = None,
 ) -> None:
     """Open the persistent stores, then receive, decide and beat until stopped."""
     if settings is None:
@@ -161,6 +163,15 @@ def run(
             name="daily-csv-export",
         )
         export_thread.start()
+    backup_thread = None
+    if backup_directory is not None:
+        backup_thread = Thread(
+            target=run_daily_backup,
+            args=(database, backup_directory),
+            kwargs={"stop": export_stop},
+            name="daily-database-backup",
+        )
+        backup_thread.start()
 
     logger.info("Recording real UNO Q data in %s", database.resolve())
     try:
@@ -196,8 +207,9 @@ def run(
             recorder.close()
         finally:
             export_stop.set()
-            if export_thread is not None:
-                export_thread.join()
+            for worker in (export_thread, backup_thread):
+                if worker is not None:
+                    worker.join()
         logger.info("UNO Q runtime stopped")
 
 
@@ -223,6 +235,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             stale_after_s=options.stale_after,
             settings=load_settings(options.settings),
             export_directory=options.database.parent / "export",
+            backup_directory=options.database.parent / "backup",
         )
     except (ImportError, OSError, sqlite3.Error, ValueError) as error:
         logger.error("Cannot run the UNO Q runtime: %s", error)

@@ -291,3 +291,15 @@ def test_an_error_while_sending_frees_the_lock(modes, monkeypatch):
             raise RuntimeError("bridge")
     with modes.sending():
         pass
+
+
+def test_a_change_waits_for_a_send_that_waited_for_the_database():
+    """A send holds the lock while it reads the mode and calls the Bridge (#72).
+
+    During a backup that read may wait the whole database timeout; a change must
+    still outlast it plus one Bridge call instead of failing.
+    """
+    from app.storage import mode
+    from app.storage.sqlite import BUSY_TIMEOUT_S
+
+    assert mode.LOCK_TIMEOUT_S >= BUSY_TIMEOUT_S + 30

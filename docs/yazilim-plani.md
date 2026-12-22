@@ -91,7 +91,7 @@ Tüm ekip üyeleri verinin tamamına aynı yollardan erişir.
 | --- | --- |
 | Son durumu görmek | Tarayıcıdan pano: `http://berceste:8000` (kısa ad çözülmezse §3.3 madde 5'teki tam ad ya da IP) |
 | Ham veriyi analiz için almak | WinSCP veya `scp` ile `~/ArduinoApps/suiz/data/export/` altındaki günlük CSV'leri indirmek |
-| Tüm veritabanını almak | Aynı yoldan `~/ArduinoApps/suiz/data/suiz.sqlite` dosyasını indirmek |
+| Tüm veritabanını almak | Aynı yoldan `~/ArduinoApps/suiz/data/backup/` altındaki en yeni `suiz-YYYY-MM-DD.sqlite` yedeğini indirmek. Program çalışırken `suiz.sqlite` dosyasının kendisi kopyalanmaz; kopya sırasında gelen bir yazma dosyayı bozabilir (§3.5) |
 | Canlı log izlemek | `ssh arduino@berceste` ile girip App loglarına bakmak |
 | Python kodunu güncellemek | Main'e merge → kartta `git pull` → `scripts/deploy.sh` kodu App klasörüne kopyalar ve App'i yeniden başlatır |
 | Bakımda otomatik sulamayı durdurmak (`#81`) | Kartta `cd ~/ArduinoApps/suiz/python`, sonra `python3 -m app.mode measurement-only --database ~/ArduinoApps/suiz/data/suiz.sqlite`. Ölçüm ve kayıt sürer. Bitince aynı komut `normal`, durumu görmek için `status` ile çalıştırılır. Çalışan pompayı durdurmaz; `data/suiz.sqlite.mode-lock` dosyası App çalışırken silinmez. Kartta henüz denenmedi |
@@ -99,7 +99,16 @@ Tüm ekip üyeleri verinin tamamına aynı yollardan erişir.
 
 ### 3.5 Yedekleme ve güvenlik
 
-- Python uygulaması her gece bir önceki günün ölçümlerini `data/export/YYYY-MM-DD.csv` olarak yazar. Ham veri git'e konmaz; yazılım ekibi haftalık olarak ortak bir klasöre (ör. Google Drive) kopyalar. Bu adım ileride otomatikleştirilebilir.
+- Python uygulaması her gece bir önceki günün ölçümlerini `data/export/YYYY-MM-DD.csv` olarak yazar. CSV dosyaları ve klasörü, programdan farklı bir kullanıcının da indirebileceği izinlerle yazılır (#72). Ham veri git'e konmaz; yazılım ekibi haftalık olarak ortak bir klasöre (ör. Google Drive) kopyalar. Bu adım ileride otomatikleştirilebilir.
+- **Tam veritabanı yedeği (#72, 22 Aralık 2026).** Python uygulaması açılışta ve her UTC gece yarısından sonra (Türkiye saatiyle 03:00) tüm veritabanının yedeğini `data/backup/suiz-YYYY-MM-DD.sqlite` olarak alır. Yedekte ölçüm, komut, karar, sulama sonucu, güvenlik olayı ve mod geçmişi tabloları vardır. SQLite'ın yedekleme işlevi program yazarken de tutarlı bir kopya çıkarır. Yedek önce geçici dosyaya yazılır, `integrity_check` ve tablo kontrolünden geçerse adını alır. Günde bir yedek alınır; aynı gün program yeniden açılırsa o günün yedeğine dokunulmaz, böylece sonradan ortaya çıkan bir sorun sağlam kopyanın üzerine yazılmaz. Son 14 günün yedeği tutulur: 13 günlük E5'in tamamı ve bir gün pay kartta kalır, bir hafta önceki duruma da dönülebilir. Yedekler giderek büyür; kaba tahminle veritabanı günde 2 MB büyürse 14 yedek toplam birkaç yüz MB eder (kartta ölçülmedi). Diskte yedek ve 256 MiB pay için yer yoksa yedek alınmaz, eski yedekler silinmez ve hata loga yazılır; yedek bir saat sonra yeniden denenir. Yedek kartın içindedir, kart bozulursa onunla gider: E5 boyunca yazılım ekibi en yeni yedeği en az haftada iki kez (ör. pazartesi ve perşembe) bilgisayara indirir; kart bozulursa en fazla son indirmeden sonraki günler kaybolur. Kartta henüz denenmedi.
+- **Neden WAL yok (#72 ölçümü, 21 Aralık 2026).** Bilgisayarda kartın yaklaşık 300 katı sık yazmada da kilit hatası görülmedi. Kayıp yalnızca başka bir program 5 saniyeden uzun kilit tutunca oluştu. WAL bu durumun yalnızca bir kısmını çözüyor; program kapalıyken başka kullanıcının dosyayı okumasını engelliyor ve tek dosya kopyasında son kayıtları dışarıda bırakıyor. Bu yüzden WAL açılmadı. Runtime'ın tüm kayıtları (ölçüm, MCU olayı, komut, karar, mod değişikliği) kilit için 5 yerine 20 saniye bekler; yedek alınırken yazmalar birkaç saniye bekleyebilir ve bir komut yanıtı ya da bakım için ölçüm modu komutu bu yüzden düşmemelidir.
+- **Yedekten geri yükleme.** Yedek, alındığı andan sonraki kayıtları ve dozları bilmez: program yeniden açıldığında aynı zaman diliminin dozunu tekrar isteyebilir ve `req_id` değerleri tekrar eder. Bu yüzden:
+  1. Programı durdurun: `arduino-app-cli app stop user:suiz`.
+  2. `~/ArduinoApps/suiz/data/` içinde `suiz.sqlite` dosyasını silmeyin, adını değiştirin (ör. `suiz.sqlite.eski-2026-12-22`). Yanında `suiz.sqlite-journal` varsa onu da aynı adla saklayın.
+  3. Yedeği kopyalayın: `cp backup/suiz-YYYY-MM-DD.sqlite suiz.sqlite`. Sahibi ve izinleri eski dosyayla aynı olmalı (`ls -l` ile karşılaştırın).
+  4. Program açılmadan ölçüm modunu açın (#81): `cd ~/ArduinoApps/suiz/python`, sonra `python3 -m app.mode measurement-only --database ~/ArduinoApps/suiz/data/suiz.sqlite`. Yedekteki mod, yedeğin alındığı andaki moddur; bu yüzden geri yüklemeden sonra açılır. `suiz.sqlite.mode-lock` dosyasına dokunmayın.
+  5. Programı başlatın, loglarda ölçümlerin kaydedildiğini görün. Bir sonraki sulama saatinin tolerans süresi (08:00–10:00 veya 18:00–20:00) geçince aynı komutu `normal` ile çalıştırıp normale dönün.
+  6. Eski dosyayı analiz için saklayın; yedekten sonraki kayıtlar yalnızca orada vardır.
 - Kart internete doğrudan açılmaz (port yönlendirme yok); erişim yalnızca Tailscale'deki ekip üyelerine açıktır.
 - **Yedek plan:** Tailscale kurulamazsa donanımcı günlük CSV'leri ortak klasöre elle yükler; pano yalnızca onun evinden görülür.
 
@@ -311,7 +320,7 @@ Tam MCU güvenlik sketch'i (`uno-q-app/sketch/sketch.ino`, PR #61) ve çekirdek 
 - **Akış EMI'si ve filtre (`#27`, yeni 20 Aralık bulgusu — henüz repoya işlenmedi):** `2 ms` ISR (`FLOW_MIN_GAP_US = 2000`) fırçalı pompa `3–6 µs` EMI iğnelerini `112 / 442 Hz` (pasif A'da `452 Hz`!) sahte akış olarak sayıyor; geçici `1 kHz / N=8` (`0..8`) doygun entegratör + `INPUT_PULLUP` ile testte çapraz darbe gözlenmedi (`97` darbe ≈ `51 mL`, mezür `~45 mL`, pasif `FILT_A=0`). **Test notu:** Standalone testte `30 sn`'lik `sendBedReading()` / `Bridge.notify()` çalışmıyordu; son `sketch.ino` entegrasyonunda `1 kHz` döngü gecikmesi canlı doğrulanmalıdır. Donanım (`YF-S401 A` ve `B` debisi) düzeltildikten sonra `uno-q-app/sketch/sketch.ino` ve ilgili belgelere onaylı PR ile işlenecek.
 - **`NO_FLOW_TIMEOUT_MS = 3000`, `suiz.sqlite` test verisi ve `18:00` penceresi (`#27`, `#71`):** Boş hortumda suyun YF-S401'e ulaşması `3 sn`'den uzun sürebiliyor (`88 cm`'de `>15 sn`, `~40 cm`'de `B` `< 2 sn`'de başladı). `suiz-main-1`, `grace_min=120` nedeniyle `20:00 TR`'ye kadar açılırsa kaçırılan `18:00` dozunu eski `2 ms` ISR'yle tetikler. Bugünkü **`~/ArduinoApps/suiz/data/suiz.sqlite`** arızalı jumper, sahte `A=995 / B=667` darbe, `TANK_LOW`, `HEARTBEAT_LOST` ve `2` başlangıç `decisions` satırı içerir — **E5 öncesi tam yedek alınıp geri yükleme doğrulanacak. Deneme kayıtları ayrılacak ve E5 boyunca günlük tam yedek alınacak**. B hattı `~0,135 L/dk` kalırsa `1,0 mm` bile `60 sn` sınırını aşar; fiziksel kontrol sonrası `app/settings.toml` (`flow_l_per_min`, `pulses_per_liter`, gerekirse `dose_mm`) güncellenecek. Kova A başlangıçta yaklaşık 4 L, son ölçümde 4 L çizgisinin biraz altındaydı. İlk 10 mL de kovaya geri döndü. Kova çizgilerinden Kasa A’ya giden test suyu hesaplanamıyor. Kasa B’ye su ulaşmadı.
 - Yatak B: 20 Aralık test suyunun 72 saatlik pencereye etkisi ve `dose_mm = 2.0` / `60 sn` marjı (`#71`)
-- SQLite eşzamanlılık güvenliği (WAL / `busy_timeout`) ve tüm tabloları kapsayan `suiz.sqlite` yedekleme planı (`#72`)
+- SQLite eşzamanlılık güvenliği ve tam yedek (`#72`): günlük yedek ve 20 sn kilit bekleme kodda (§3.5); kartta yedek alma ve geri yükleme denemesi bekliyor
 - `app/quality/checks.py` şu an yalnızca `st=1` ve `pump_on=1` eliyor; `spike`, `freeze`, çapraz tutarlılık ve 0–1 sağlık skoru E5 sonrasına bırakılsın mı (`#64`)
 
 **Henüz başlanmamış (Faz 3 / E5 sonrası)**
@@ -348,7 +357,8 @@ su-z/
 │   │   ├── commands.py         ✅ komut kaydı (req_id AUTOINCREMENT)
 │   │   ├── decisions.py        ✅ karar kaydı ve komut bağlantısı
 │   │   ├── events.py           ✅ sulama sonucu ve güvenlik olayı kayıtları
-│   │   └── export_csv.py       ✅ gece günlük measurements CSV dışa aktarım
+│   │   ├── export_csv.py       ✅ gece günlük measurements CSV dışa aktarım
+│   │   └── backup.py           ✅ günlük tam veritabanı yedeği (#72)
 │   ├── ingest/
 │   │   ├── mock_adapter.py     ✅ mock ve v1 mesajları → Measurement
 │   │   ├── contract.py         ✅ §4'teki mesaj adları, alan sıraları ve kodların Python karşılığı

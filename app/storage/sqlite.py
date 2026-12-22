@@ -8,6 +8,9 @@ import sqlite3
 
 from .measurement import Measurement
 
+# A record that waits longer than this for another connection's lock is lost (#72).
+BUSY_TIMEOUT_S = 20
+
 
 class SQLiteMeasurementStore:
     """Persist measurements in a local file using short-lived connections.
@@ -21,7 +24,7 @@ class SQLiteMeasurementStore:
         self._path = Path(path).resolve()
 
     def _connect(self) -> sqlite3.Connection:
-        return sqlite3.connect(self._path)
+        return sqlite3.connect(self._path, timeout=BUSY_TIMEOUT_S)
 
     def initialize(self) -> None:
         """Create the measurement table if it does not already exist."""

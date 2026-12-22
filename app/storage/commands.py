@@ -7,6 +7,7 @@ from pathlib import Path
 import sqlite3
 
 from app.ingest.contract import REQ_ID_MAX
+from app.storage.sqlite import BUSY_TIMEOUT_S
 
 
 @dataclass(frozen=True)
@@ -36,7 +37,7 @@ class SQLiteCommandLog:
         self._path = Path(path).resolve()
 
     def _connect(self) -> sqlite3.Connection:
-        return sqlite3.connect(self._path)
+        return sqlite3.connect(self._path, timeout=BUSY_TIMEOUT_S)
 
     def initialize(self) -> None:
         """Create the command table if it does not already exist."""
