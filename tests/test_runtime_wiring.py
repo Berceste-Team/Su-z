@@ -21,6 +21,7 @@ from app.settings import DEFAULT_SETTINGS, load_settings
 from app.storage.commands import SQLiteCommandLog
 from app.storage.decisions import SQLiteDecisionLog
 from app.storage.events import SQLiteEventLog
+from app.storage.mode import SQLiteModeLog
 from app.storage.sqlite import SQLiteMeasurementStore
 
 
@@ -209,6 +210,55 @@ def test_timer_slot_is_requested_from_the_mcu_and_its_result_is_stored(database)
     safety, = events.read_safety()
     assert safety.safety.code == "TANK_LOW"
     assert safety.received_at == AT_0805_TRT
+
+
+def set_mode(database, measurement_only, at):
+    database.parent.mkdir(parents=True, exist_ok=True)
+    modes = SQLiteModeLog(database)
+    modes.initialize()
+    modes.set_measurement_only(measurement_only, at=at)
+
+
+def wait_for(condition):
+    deadline = time.monotonic() + TIMEOUT_S
+    while not condition() and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert condition()
+
+
+def test_measurement_only_mode_records_everything_and_sends_no_request(database, caplog):
+    set_mode(database, True, AT_0805_TRT - timedelta(hours=1))
+    for run_number in (1, 2):  # the mode also holds after a restart
+        bridge = FakeBridge(bed_b_adc=2700)  # bed B is dry and bed A's slot is open
+        with caplog.at_level("INFO"):
+            stop, thread = run_in_background(database, bridge, AT_0805_TRT)
+            try:
+                wait_for(lambda: bridge.heartbeats and len(
+                    SQLiteDecisionLog(database).read(bed="B")) == run_number)
+                bridge.handlers[SUIZ_SAFETY](1, "B", "TANK_LOW", 60_000)
+            finally:
+                finish(stop, thread)
+        assert bridge.calls == []
+    assert "measurement-only" in caplog.text
+    assert SQLiteCommandLog(database).read() == []
+    assert SQLiteMeasurementStore(database).read(bed_id="A")
+    assert SQLiteMeasurementStore(database).read(bed_id="B")
+    assert len(SQLiteEventLog(database).read_safety()) == 2
+    skipped, = SQLiteDecisionLog(database).read(bed="A")
+    assert skipped.decision.action == "wait"
+
+
+def test_return_to_normal_mode_does_not_send_the_skipped_slot(database):
+    set_mode(database, True, AT_0805_TRT - timedelta(hours=1))
+    set_mode(database, False, AT_0805_TRT - timedelta(minutes=1))
+    bridge = FakeBridge()
+    stop, thread = run_in_background(database, bridge, AT_0805_TRT)
+    try:
+        wait_for(lambda: bridge.heartbeats and SQLiteDecisionLog(database).read(bed="A"))
+        assert not bridge.called.wait(0.3)
+    finally:
+        finish(stop, thread)
+    assert bridge.calls == []
 
 
 def test_restart_in_the_same_slot_does_not_water_again(database):

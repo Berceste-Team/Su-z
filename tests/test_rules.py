@@ -13,6 +13,7 @@ from app.policy.timer import TURKEY, BedTimer, TimerSchedule
 from app.storage.commands import SQLiteCommandLog
 from app.storage.decisions import SQLiteDecisionLog
 from app.storage.events import SQLiteEventLog
+from app.storage.mode import SQLiteModeLog
 from app.storage.sqlite import SQLiteMeasurementStore
 
 
@@ -63,18 +64,20 @@ class Setup:
         self.commands.initialize()
         self.decisions = SQLiteDecisionLog(path)
         self.decisions.initialize()
+        self.modes = SQLiteModeLog(path)
+        self.modes.initialize()
         self.bridge = FakeBridge()
         self.clock = NOW
         sender = CommandSender(self.bridge, self.commands, is_synthetic=False,
                                clock=lambda: self.clock)
         backup = BedTimer(
             bed="B", schedule=TimerSchedule(), hydraulics=HYDRAULICS_B, sender=sender,
-            decisions=self.decisions, policy="backup_dose", is_synthetic=False,
+            decisions=self.decisions, modes=self.modes, policy="backup_dose", is_synthetic=False,
         )
         self.rule = BedBRule(
             config=rule_config or config(), hydraulics=HYDRAULICS_B, store=self.store,
             events=self.events, commands=self.commands, decisions=self.decisions,
-            sender=sender, backup=backup, is_synthetic=False,
+            modes=self.modes, sender=sender, backup=backup, is_synthetic=False,
         )
         self.seq = 0
 
@@ -189,6 +192,87 @@ def test_no_healthy_probe_is_safe_standby_without_water(setup):
     decision = setup.last().decision
     assert (decision.action, decision.state) == ("wait", "guvenli_bekleme")
     assert "no irrigation" in decision.reason
+
+
+# --- measurement-only mode (#81) ---
+
+def test_measurement_only_mode_stops_the_rule_until_normal_mode(setup):
+    setup.modes.set_measurement_only(True, at=NOW - timedelta(minutes=5))
+    setup.readings(NOW, DRY, DRY)
+    assert setup.tick() is None
+    assert setup.bridge.calls == []
+    assert setup.commands.read() == []
+    decision = setup.last().decision
+    assert (decision.policy, decision.action, decision.state) == ("rules", "wait", None)
+    assert "measurement-only mode" in decision.reason
+
+    later = NOW + timedelta(minutes=10)
+    setup.modes.set_measurement_only(False, at=later)
+    setup.readings(later, DRY, DRY, span=timedelta(minutes=9))
+    setup.tick(later)  # a new decision from fresh readings
+    assert [call[3:5] for call in setup.bridge.calls] == [("B", DOSE_PULSES)]
+
+
+def test_a_mode_set_while_the_request_is_prepared_stops_the_rule(setup, monkeypatch):
+    link = setup.decisions.attach_command
+
+    def link_and_switch(decision_id, req_id):
+        link(decision_id, req_id)
+        setup.modes.set_measurement_only(True, at=NOW)
+
+    monkeypatch.setattr(setup.decisions, "attach_command", link_and_switch)
+    setup.readings(NOW, DRY, DRY)
+    assert setup.tick() is None
+    assert setup.bridge.calls == []
+    command, = setup.commands.read()
+    assert command.error.startswith("not sent") and "measurement-only" in command.error
+    assert setup.last().decision.action == "wait"
+    assert "measurement-only mode" in setup.last().decision.reason
+
+    monkeypatch.undo()
+    later = NOW + timedelta(minutes=10)
+    setup.modes.set_measurement_only(False, at=later)
+    setup.readings(later, DRY, DRY, span=timedelta(minutes=9))
+    setup.tick(later)  # the unsent request counts neither as water nor for settle
+    assert len(setup.bridge.calls) == 1
+    assert setup.last().decision.inputs["window_mm"] == 0.0
+
+
+def test_a_short_maintenance_while_the_request_is_prepared_stops_the_rule(setup, monkeypatch):
+    link = setup.decisions.attach_command
+
+    def link_and_switch_twice(decision_id, req_id):
+        link(decision_id, req_id)
+        setup.modes.set_measurement_only(True, at=NOW + timedelta(seconds=1))
+        setup.modes.set_measurement_only(False, at=NOW + timedelta(seconds=2))
+
+    monkeypatch.setattr(setup.decisions, "attach_command", link_and_switch_twice)
+    setup.readings(NOW, DRY, DRY)
+    setup.tick()
+    monkeypatch.undo()
+    assert setup.bridge.calls == []
+    assert setup.last().decision.action == "wait"
+
+    later = NOW + timedelta(minutes=10)
+    setup.readings(later, DRY, DRY, span=timedelta(minutes=9))
+    setup.tick(later)  # decided again from fresh readings
+    assert len(setup.bridge.calls) == 1
+
+
+def test_measurement_only_mode_stops_the_backup_dose_and_never_makes_it_up(setup):
+    setup.modes.set_measurement_only(True, at=AT_0805 - timedelta(hours=1))
+    setup.readings(AT_0805 + timedelta(minutes=30), DRY, DRY, st5=1, st10=1,
+                   span=timedelta(hours=25), step=timedelta(minutes=10))
+    setup.tick(AT_0805)
+    setup.modes.set_measurement_only(False, at=AT_0805 + timedelta(minutes=5))
+    setup.tick(AT_0805 + timedelta(minutes=10))
+    assert setup.bridge.calls == []
+
+    evening = AT_0805.replace(hour=18)
+    setup.readings(evening, DRY, DRY, st5=1, st10=1, span=timedelta(hours=9),
+                   step=timedelta(minutes=10))
+    setup.tick(evening)
+    assert [call[3:5] for call in setup.bridge.calls] == [("B", BACKUP_PULSES)]
 
 
 def test_stale_readings_count_as_suspect(setup):
@@ -432,12 +516,14 @@ def test_the_rule_dose_must_fit_fifty_seconds_of_flow(tmp_path, flow, dose, fits
     setup = Setup(tmp_path / "suiz.sqlite")
     sender = CommandSender(setup.bridge, setup.commands, is_synthetic=False)
     backup = BedTimer(bed="B", schedule=TimerSchedule(), hydraulics=HYDRAULICS_B, sender=sender,
-                      decisions=setup.decisions, policy="backup_dose", is_synthetic=False)
+                      decisions=setup.decisions, modes=setup.modes, policy="backup_dose",
+                      is_synthetic=False)
     values = dict(
         config=config(dose_mm=dose),
         hydraulics=BedHydraulics(area_m2=0.17, pulses_per_liter=1896, flow_l_per_min=flow),
         store=setup.store, events=setup.events, commands=setup.commands,
-        decisions=setup.decisions, sender=sender, backup=backup, is_synthetic=False,
+        decisions=setup.decisions, modes=setup.modes, sender=sender, backup=backup,
+        is_synthetic=False,
     )
     if fits:
         BedBRule(**values)
@@ -451,12 +537,12 @@ def test_backup_timer_must_be_bed_b_backup_dose(tmp_path):
     sender = CommandSender(setup.bridge, setup.commands, is_synthetic=False)
     for bed, policy in (("A", "backup_dose"), ("B", "timer")):
         backup = BedTimer(bed=bed, schedule=TimerSchedule(), hydraulics=HYDRAULICS_B,
-                          sender=sender, decisions=setup.decisions, policy=policy,
+                          sender=sender, decisions=setup.decisions, modes=setup.modes, policy=policy,
                           is_synthetic=False)
         with pytest.raises(ValueError):
             BedBRule(config=config(), hydraulics=HYDRAULICS_B, store=setup.store,
                      events=setup.events, commands=setup.commands, decisions=setup.decisions,
-                     sender=sender, backup=backup, is_synthetic=False)
+                     modes=setup.modes, sender=sender, backup=backup, is_synthetic=False)
 
 
 
