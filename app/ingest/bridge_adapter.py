@@ -29,7 +29,9 @@ from .mock_adapter import v1_to_measurement
 
 
 logger = logging.getLogger(__name__)
-DEFAULT_STALE_AFTER_S = 90.0
+DEFAULT_STALE_AFTER_S = 90
+# DHT can be deferred for a full 60 s pump run in addition to its 60 s period.
+DEFAULT_AMBIENT_STALE_AFTER_S = 150
 
 
 class BridgeTransport(NotifyBridge, Protocol):
@@ -65,14 +67,18 @@ class BridgeRecorder:
         save: Callable[[Measurement], bool],
         *,
         stale_after_s: float = DEFAULT_STALE_AFTER_S,
+        ambient_stale_after_s: float = DEFAULT_AMBIENT_STALE_AFTER_S,
         utcnow: Callable[[], datetime] = _utc_now,
         monotonic: Callable[[], float] = time.monotonic,
     ) -> None:
-        if not isfinite(stale_after_s) or stale_after_s <= 0:
-            raise ValueError("stale_after_s must be a positive finite duration")
+        for name, value in (("stale_after_s", stale_after_s),
+                            ("ambient_stale_after_s", ambient_stale_after_s)):
+            if type(value) not in (int, float) or not isfinite(value) or value <= 0:
+                raise ValueError(f"{name} must be a positive finite duration")
         self._bridge = bridge
         self._save = save
-        self._stale_after_s = stale_after_s
+        self._max_age_by_bed = dict.fromkeys(BEDS, stale_after_s)
+        self._max_age_by_bed["ENV"] = ambient_stale_after_s
         self._utcnow = utcnow
         self._monotonic = monotonic
         self._write_lock = Lock()
@@ -158,13 +164,17 @@ class BridgeRecorder:
             logger.info("Stored real measurement: bed=%s seq=%s", bed, sensors["seq"])
 
     def healthy(self) -> bool:
-        """Require a fresh successful write from every stream before heartbeat."""
+        """Require a recent successful write from each bed and the ambient stream.
+
+        Ambient telemetry has its own allowance for MCU DHT deferral during
+        irrigation. All streams still require an initial successful write.
+        """
         # Checking freshness must not wait for SQLite to finish writing.
         with self._health_lock:
             now = self._monotonic()
             return self._active and all(
-                bed in self._saved_at and now - self._saved_at[bed] < self._stale_after_s
-                for bed in (*BEDS, "ENV")
+                bed in self._saved_at and now - self._saved_at[bed] < max_age
+                for bed, max_age in self._max_age_by_bed.items()
             )
 
     def notify(self, name: str, *args: object) -> None:

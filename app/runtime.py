@@ -22,7 +22,6 @@ from app.control.heartbeat import HeartbeatSender, StopSignal
 from app.ingest.calibration import calibrated_soil, pulses_to_liters
 from app.ingest.contract import HEARTBEAT_PERIOD_S
 from app.ingest.bridge_adapter import (
-    DEFAULT_STALE_AFTER_S,
     BridgeEventRecorder,
     BridgeRecorder,
     BridgeTransport,
@@ -63,7 +62,8 @@ def run(
     *,
     bridge: BridgeTransport,
     stop: StopSignal,
-    stale_after_s: float = DEFAULT_STALE_AFTER_S,
+    stale_after_s: float | None = None,
+    ambient_stale_after_s: float | None = None,
     settings: Settings | None = None,
     utcnow: Callable[[], datetime] = _utc_now,
     export_directory: Path | None = None,
@@ -101,7 +101,16 @@ def run(
             measurement = replace(measurement, sensors=sensors)
         return store.save(measurement)
 
-    recorder = BridgeRecorder(bridge, save_measurement, stale_after_s=stale_after_s)
+    if stale_after_s is None:
+        stale_after_s = settings.bed_stale_after_s
+    if ambient_stale_after_s is None:
+        ambient_stale_after_s = settings.ambient_stale_after_s
+    recorder = BridgeRecorder(
+        bridge, save_measurement, stale_after_s=stale_after_s,
+        ambient_stale_after_s=ambient_stale_after_s,
+    )
+    logger.info("Measurement freshness limits: A/B=%s s, ENV=%s s",
+                stale_after_s, ambient_stale_after_s)
     event_recorder = BridgeEventRecorder(bridge, events, utcnow=utcnow)
     heartbeat = HeartbeatSender(recorder, healthy=recorder.healthy)
     sender = CommandSender(bridge, commands, is_synthetic=False, clock=utcnow)
@@ -205,8 +214,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--database", type=Path, default=DEFAULT_DATABASE)
     parser.add_argument("--settings", type=Path, default=DEFAULT_SETTINGS)
-    parser.add_argument("--stale-after", type=float, default=DEFAULT_STALE_AFTER_S,
-                        help="maximum age of a successful write per stream, in seconds")
+    parser.add_argument("--stale-after", type=float,
+                        help="override A/B maximum successful write age (seconds)")
+    parser.add_argument("--ambient-stale-after", type=float,
+                        help="override ENV maximum successful write age (seconds)")
     options = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     stop = Event()
@@ -221,6 +232,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         run(
             options.database, bridge=board_bridge(), stop=stop,
             stale_after_s=options.stale_after,
+            ambient_stale_after_s=options.ambient_stale_after,
             settings=load_settings(options.settings),
             export_directory=options.database.parent / "export",
         )

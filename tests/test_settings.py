@@ -221,3 +221,31 @@ def test_unknown_keys_are_rejected_so_typos_do_not_pass_silently(tmp_path):
 def test_malformed_toml_is_a_value_error(tmp_path):
     with pytest.raises(ValueError):
         load_settings(write(tmp_path, "decision_period_s = "))
+
+
+def test_packaged_and_legacy_settings_use_separate_freshness_limits(tmp_path):
+    for settings in (load_settings(), load_settings(write(tmp_path, VALID))):
+        assert settings.bed_stale_after_s == 90
+        assert settings.ambient_stale_after_s == 150
+
+
+def test_custom_freshness_limits_are_loaded(tmp_path):
+    settings = load_settings(write(tmp_path, VALID + """
+[telemetry]
+bed_stale_after_s = 80
+ambient_stale_after_s = 140
+"""))
+    assert settings.bed_stale_after_s == 80
+    assert settings.ambient_stale_after_s == 140
+
+
+@pytest.mark.parametrize("values", [
+    "bed_stale_after_s = 90\nambient_stale_after_s = 0",
+    "bed_stale_after_s = 0\nambient_stale_after_s = 150",
+    "bed_stale_after_s = 90\nambient_stale_after_s = true",
+    "bed_stale_after_s = 90\nambient_stale_after_s = -1",
+    "bed_stale_after_s = 90",
+])
+def test_invalid_freshness_settings_are_rejected(tmp_path, values):
+    with pytest.raises(ValueError):
+        load_settings(write(tmp_path, VALID + "\n[telemetry]\n" + values + "\n"))
