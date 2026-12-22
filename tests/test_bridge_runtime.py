@@ -411,15 +411,17 @@ def test_runtime_records_calibrated_real_measurements_and_keeps_raw_diagnostics(
         a = Reading(1, "A", 1, 1000, 2310, 2290, 0, 0, 1971, 1, 0)
         bridge.emit(SUIZ_READING, a)
         bridge.emit(SUIZ_READING, a)  # a retransmission stays one calibrated row
+        bridge.emit(SUIZ_READING, Reading(1, "A", 2, 2000, 2800, 1315, 0, 0, 1971, 1, 0))
         bridge.emit(SUIZ_READING, Reading(1, "B", 1, 1000, 2390, 2390, 0, 0, 1896, 1, 0))
-        bridge.emit(SUIZ_READING, Reading(1, "B", 2, 2000, 4095, -1, 1, 1, 1896, 1, 1))
+        bridge.emit(SUIZ_READING, Reading(1, "B", 2, 2000, 1733, 1850, 0, 0, 1896, 1, 0))
+        bridge.emit(SUIZ_READING, Reading(1, "B", 3, 3000, 4095, -1, 1, 1, 1896, 1, 1))
         bridge.emit(SUIZ_AMBIENT, AMBIENT)
 
     stop = RuntimeStop(on_wait)
     run(database, bridge=bridge, stop=stop, utcnow=lambda: OUTSIDE_TIMER_SLOTS)
     store = SQLiteMeasurementStore(database)
-    a, = store.read(bed_id="A")
-    b, fault = store.read(bed_id="B")
+    a, a_clipped = store.read(bed_id="A")
+    b, b_clipped, fault = store.read(bed_id="B")
     env, = store.read(bed_id="ENV")
     for row, adc5, adc10, pct, pulses in [
         (a, 2310, 2290, 50, 1971),
@@ -432,6 +434,15 @@ def test_runtime_records_calibrated_real_measurements_and_keeps_raw_diagnostics(
         assert row.sensors["soil_10cm_pct"] == pytest.approx(pct)
         assert row.sensors["flow_pulses_total"] == pulses
         assert row.sensors["flow_liters_total"] == pytest.approx(1)
+    assert a_clipped.sensors["soil_5cm_e1_clip"] == -1
+    assert a_clipped.sensors["soil_10cm_e1_clip"] == 1
+    assert a_clipped.sensors["soil_10cm_raw_adc"] == 1315
+    assert a_clipped.sensors["soil_10cm_pct"] == 100
+    assert b_clipped.sensors["soil_5cm_e1_clip"] == 1
+    assert b_clipped.sensors["soil_5cm_raw_adc"] == 1733
+    assert b_clipped.sensors["soil_5cm_pct"] == 100
+    assert b_clipped.sensors["soil_10cm_e1_clip"] == 0  # exactly saturated
+    assert fault.sensors["soil_5cm_e1_clip"] is None
     assert fault.sensors["soil_5cm_raw_adc"] == 4095
     assert fault.sensors["soil_5cm_pct"] is None
     assert fault.sensors["soil_10cm_pct"] is None
@@ -440,6 +451,7 @@ def test_runtime_records_calibrated_real_measurements_and_keeps_raw_diagnostics(
     assert fault.sensors["soil_10cm_st"] == 1
     assert env.sensors["dht_st"] == 0
     assert "soil_5cm_pct" not in env.sensors
+    assert "soil_5cm_e1_clip" not in env.sensors
     assert "flow_liters_total" not in env.sensors
     assert store.read(is_synthetic=True) == []
 

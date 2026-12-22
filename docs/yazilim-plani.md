@@ -226,6 +226,17 @@ Süre ve hacim sınırları README §8'deki değerlerdir; MCU'da sabit olarak tu
 
 `bridge_adapter.py` gelen mesajları ortak `Measurement` modeline çevirir: `soil5_adc` → `soil_5cm_adc`, `soil10_adc` → `soil_10cm_adc`, kalibrasyondan sonra `soil_5cm_pct` ve `soil_10cm_pct`; `flow_pulses` → `flow_pulses_total`; `air_temp_c` → `air_temperature_c`; `air_rh_pct` → `relative_humidity_pct`. Ortam ölçümü `bed_id="ENV"` olarak saklanır. Mock üretici de aynı alanları üretecek şekilde güncellenir; böylece mock ve gerçek veri aynı yoldan geçer.
 
+**E1 kalibrasyon aralığı teşhisi (#79, PR #87).** Python, kalibrasyonu tanımlı her prob için `soil_5cm_e1_clip` ve `soil_10cm_e1_clip` alanlarını üretir. Bu alanlar `Measurement` sensör verilerinde, SQLite kaydında ve CSV'de (`sensor.` ön ekiyle) yer alır. MCU mesajının alanları ve sıraları değişmez.
+
+| Değer | Anlamı |
+| :--- | :--- |
+| `-1` | Ölçülen kuru uçtan daha kuru; bağıl nem %0'a kırpılır. |
+| `0` | E1 aralığında, kuru ve doygun uçlar dahil. |
+| `1` | Ölçülen doygun uçtan daha ıslak; bağıl nem %100'e kırpılır. |
+| `null` | Geçerli ölçüm yok (eksik değer veya hatalı sensör durumu). |
+
+CSV'de `null` ve üretilmeyen alanlar boş hücre olarak görünür. Kalibrasyonu tanımlı olmayan prob için bu alan üretilmez. Ham ADC ve `*_st` korunur. Buradaki `-1` yalnızca E1 kuru sınırının aşılmasıdır; §4.1'deki okunamayan MCU ölçümü için kullanılan `-1` kodundan ayrıdır ve tek başına sensör hatası anlamına gelmez. Aralık aşımıyla E1 uçları veya sulama eşiği otomatik değiştirilmez. `pump_on = 1` satırları da teşhis amacıyla işaretlenebilir; aralık aşımı sayımlarında bu satırlar ayrı değerlendirilir.
+
 Arıza etiketleri: MCU yalnızca donanım düzeyindeki aralık dışı durumunu (`*_st = 1`) bildirir. `spike` ve `freeze` gibi etiketleri Python kalite katmanı üretir; ad `freeze` olarak kalır.
 
 **Bridge PoC: ilk ortak deneme.** PoC (proof of concept), "iki taraf gerçekten konuşabiliyor mu?" sorusunu gerçek sensör beklemeden cevaplayan küçük bir denemedir. Başarılı olursa sözleşmedeki adların ve alan sıralarının iki tarafta da aynı olduğu kanıtlanır.
