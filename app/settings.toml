@@ -24,19 +24,20 @@ times = ["08:00", "18:00"]
 dose_mm = 1.0
 grace_min = 120
 
-# Bed B rule (#34, README §7.5). One dose part per request: 2.0 mm ≈ 340 mL ≈ 50 s at
-# 0.41 L/min (#11). After an accepted request, wait settle_min for the soil to respond.
+# Bed B rule (#34, README §7.5). One dose part per request: 1.0 mm ≈ 170 mL, which
+# fits 50 s down to 0.204 L/min; 2.0 mm would need 0.408 (#71). After an accepted request, wait settle_min for the soil to respond.
 # Moisture is the mean over the last window_min. Both probes suspect for backup_after_h:
 # backup dose at the timer slots (#14; Süleyman, 7 Dec 2026).
-# Budget: Normal scenario, 34 mm for 21 Dec – 5 Jan (README §4.3, 14 Dec 2026). Before
-# 21 Dec the same rate (34 mm / 16 days) limits the 72-hour window.
+# Budget: Normal scenario at the same daily rate, 34 mm x 13 / 16 days = 27.6 mm for
+# 24 Dec – 5 Jan (#90). Water given before the start does not use up the total, but it
+# counts in the 72-hour window.
 [bed_b]
-dose_mm = 2.0
+dose_mm = 1.0
 settle_min = 60
 window_min = 10
 backup_after_h = 24
-budget_mm = 34.0
-budget_start = 2026-12-21T00:00:00+03:00
+budget_mm = 27.6
+budget_start = 2026-12-24T00:00:00+03:00
 budget_end = 2027-01-06T00:00:00+03:00
 
 # E1 (measurements supplied by Süleyman): 12-bit ADC, 3.3 V, median of 9 samples.

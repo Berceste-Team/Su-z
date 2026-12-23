@@ -895,3 +895,14 @@ def test_a_bed_a_run_is_not_bed_b_water(setup):
     setup.tick()
     assert len(setup.bridge.calls) == 1  # no settle wait after bed A's run
     assert setup.last().decision.inputs["window_mm"] == 0.0
+
+
+def test_a_saturated_shallow_probe_hides_a_dry_deep_one(tmp_path):
+    """Known limit of the mean rule (#64): S7 clipped at 100 % keeps the mean at 50 % or more."""
+    e1 = ProbeCalibration(dry_adc=2750, wet_adc=1850)
+    setup = Setup(tmp_path / "suiz.sqlite", config(calibration={"soil_5cm": e1, "soil_10cm": e1}))
+    setup.readings(NOW, 1734, 2800)  # wetter than wet_adc, drier than dry_adc
+    setup.tick()
+    decision = setup.last().decision
+    assert (decision.inputs["soil_5cm_pct"], decision.inputs["soil_10cm_pct"]) == (100.0, 0.0)
+    assert decision.action == "wait" and setup.bridge.calls == []

@@ -344,7 +344,7 @@ def test_bed_b_rule_uses_measured_e1_threshold(database, adc, irrigates):
     finally:
         finish(stop, thread)
     if irrigates:
-        assert bridge.calls == [(SUIZ_IRRIGATE, 1, 1, "B", 645, 60)]
+        assert bridge.calls == [(SUIZ_IRRIGATE, 1, 1, "B", 322, 38)]
         assert (stored.decision.policy, stored.decision.state) == ("rules", "sulama")
     else:
         assert bridge.calls == []

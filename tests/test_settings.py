@@ -68,13 +68,13 @@ def test_packaged_settings_hold_the_measured_and_decided_values():
     assert settings.timer.tz is TURKEY
     assert settings.decision_period_s == 600
     bed_b = settings.bed_b
-    assert bed_b.dose_mm == 2.0
+    assert bed_b.dose_mm == 1.0
     assert bed_b.settle == timedelta(minutes=60)
     assert bed_b.window == timedelta(minutes=10)
     assert bed_b.backup_after == timedelta(hours=24)
     assert bed_b.budget == WaterBudget(
-        bed="B", total_mm=34.0,
-        start=datetime(2026, 12, 21, tzinfo=TURKEY), end=datetime(2027, 1, 6, tzinfo=TURKEY),
+        bed="B", total_mm=27.6,
+        start=datetime(2026, 12, 24, tzinfo=TURKEY), end=datetime(2027, 1, 6, tzinfo=TURKEY),
     )
 
 
