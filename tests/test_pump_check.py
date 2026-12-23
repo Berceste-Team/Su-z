@@ -160,3 +160,13 @@ def test_a_storage_error_after_sending_warns_that_the_pump_may_run(path, capsys,
     monkeypatch.setattr(SQLiteEventLog, "result_for", broken)
     assert run(path, FakeBridge(path), "--bed", "A", "--ml", "170") == 1
     assert "may be running" in capsys.readouterr().err
+
+
+def test_a_busy_mode_lock_is_not_reported_as_a_running_pump(path, capsys, monkeypatch):
+    monkeypatch.setattr("app.storage.mode.LOCK_TIMEOUT_S", 0)
+    bridge = FakeBridge(path)
+    with closing(sqlite3.connect(f"{path}.mode-lock", isolation_level=None)) as other:
+        other.execute("BEGIN EXCLUSIVE")
+        assert run(path, bridge, "--bed", "A", "--ml", "170") == 1
+    err = capsys.readouterr().err
+    assert bridge.calls == [] and "locked" in err and "may be running" not in err
