@@ -131,7 +131,7 @@ def test_dry_soil_asks_for_one_dose_part_and_records_why(setup):
     assert command.answer == "OK"
 
 
-def test_a_lock_the_mcu_forgot_in_a_restart_still_holds_the_rule(setup):  # #76
+def test_a_lock_the_mcu_forgot_in_a_restart_still_holds_the_rule(setup, caplog):  # #76
     for hours in (6, 3):
         setup.clock = NOW - timedelta(hours=hours)
         setup.readings(setup.clock, DRY, DRY)
@@ -144,6 +144,7 @@ def test_a_lock_the_mcu_forgot_in_a_restart_still_holds_the_rule(setup):  # #76
     assert len(setup.bridge.calls) == 2  # the fake MCU would have said OK
     decision = setup.last().decision
     assert decision.action == "wait" and "locked" in decision.reason
+    assert "Bed B dose held back" in caplog.text
 
 
 def test_wet_soil_waits(setup):

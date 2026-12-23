@@ -11,24 +11,26 @@ is logged like any other. It is sent once and never repeated.
 """
 
 import argparse
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 import sqlite3
 import sys
 import time
 
-from app.control.commands import Bridge, CommandSender, IrrigationRequest
+from app.control.commands import Bridge, CommandOutcome, CommandSender, IrrigationRequest
 from app.ingest.bridge_adapter import board_bridge
 from app.ingest.contract import BEDS
 from app.settings import load_settings
 from app.storage.commands import SQLiteCommandLog
 from app.storage.events import SQLiteEventLog
-from app.storage.mode import SQLiteModeLog
+from app.storage.mode import NormalModeActive, SQLiteModeLog
 
 DEFAULT_DATABASE = Path("/app/data/suiz.sqlite")
 MAX_ML = 500
 MCU_MAX_RUN_S = 60
 RESULT_MARGIN_S = 10
+WRONG_MODE = "Not sent: switch to measurement-only mode first (python -m app.mode)."
 
 
 def _milliliters(text: str) -> float:
@@ -69,14 +71,41 @@ def _run(
 ) -> int:
     if not options.database.is_file():
         raise FileNotFoundError(f"{options.database} does not exist")
-    if not SQLiteModeLog(options.database).measurement_only():
-        print("Not sent: switch to measurement-only mode first (python -m app.mode).",
-              file=sys.stderr)
+    modes = SQLiteModeLog(options.database)
+    if not modes.measurement_only():
+        print(WRONG_MODE, file=sys.stderr)
         return 1
     factor = load_settings().hydraulics[options.bed].pulses_per_liter
     target = max(1, round(options.ml / 1000 * factor))
     sender = CommandSender(bridge(), SQLiteCommandLog(options.database), is_synthetic=False)
-    outcome = sender.irrigate(IrrigationRequest(options.bed, target, options.max_run_s))
+    sent = False
+
+    @contextmanager
+    def gate() -> Iterator[None]:
+        nonlocal sent
+        with modes.supervised():
+            sent = True
+            yield
+
+    try:
+        outcome = sender.irrigate(
+            IrrigationRequest(options.bed, target, options.max_run_s), gate=gate)
+        return _report(options, outcome, target, factor, sleep)
+    except NormalModeActive:  # changed since the check above
+        print(WRONG_MODE, file=sys.stderr)
+        return 1
+    except (OSError, sqlite3.Error) as error:
+        if not sent:
+            raise
+        print(f"The pump may be running, but its result cannot be read: "
+              f"{type(error).__name__}: {error}", file=sys.stderr)
+        return 1
+
+
+def _report(
+    options: argparse.Namespace, outcome: CommandOutcome, target: int, factor: float,
+    sleep: Callable[[float], None],
+) -> int:
     if outcome.error is not None:
         print(f"No clear answer, the pump may be running: {outcome.error}", file=sys.stderr)
         return 1

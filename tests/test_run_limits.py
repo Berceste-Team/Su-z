@@ -180,3 +180,40 @@ def test_unlock_does_not_create_a_database_at_a_wrong_path(tmp_path, board):
     calls = len(board.calls)
     assert unlock.main(["--bed", "A", "--database", str(path)], bridge=lambda: board) == 1
     assert not path.exists() and len(board.calls) == calls
+
+
+def test_a_clock_behind_the_last_run_holds_the_bed(board):
+    board.run(T0)  # then the board restarts with a clock that is behind
+    assert "clock" in board.reason(T0 - 2 * MINUTE)
+    assert "clock" in board.reason(T0 - timedelta(hours=23))
+    assert board.reason(T0 - 2 * MINUTE, bed="B") is None
+
+
+def test_one_record_far_in_the_future_does_not_stop_watering_for_good(board):
+    board.run(T0 + timedelta(days=400))
+    assert board.reason(T0) is None
+
+
+def test_a_result_stamped_far_in_the_future_does_not_hold_the_bed(board):
+    board.run(T0, run_ms=400 * 86_400_000)  # the clock jumped while the pump ran
+    assert "20 minutes" in board.reason(T0 + 5 * MINUTE)
+    assert board.reason(T0 + 30 * MINUTE) is None
+
+
+def test_a_lock_does_not_depend_on_the_clock(board):
+    board.run(T0, "NO_FLOW", 0)
+    board.run(T0 + 30 * MINUTE, "NO_FLOW", 0)
+    assert "locked" in board.reason(T0 - 5 * MINUTE)
+    assert "locked" in board.reason(T0 - timedelta(days=30))
+
+
+def test_an_old_wrong_stamp_does_not_hold_the_bed_after_normal_runs(board):
+    board.run(T0 + timedelta(days=5))  # stamped wrongly, then the clock was corrected
+    board.run(T0 + timedelta(days=4))
+    assert board.reason(T0 + timedelta(days=4, hours=10)) is None
+
+
+def test_a_step_back_past_one_run_still_sees_the_run_before_it(board):
+    board.run(T0)
+    board.run(T0 + timedelta(hours=14))
+    assert "clock" in board.reason(T0 - timedelta(hours=11))  # the later one is 25 h ahead

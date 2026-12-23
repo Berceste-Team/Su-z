@@ -1,6 +1,8 @@
 """One supervised pump run for the M2/E3 checks (#88): python -m app.pump_check."""
 
+from contextlib import closing
 from datetime import datetime, timezone
+import sqlite3
 
 import pytest
 
@@ -119,3 +121,52 @@ def test_without_the_board_libraries_nothing_is_logged(path, capsys):
     assert pump_check.main(
         ["--database", str(path), "--bed", "A", "--ml", "170"], bridge=no_bridge) == 1
     assert SQLiteCommandLog(path).read() == []
+
+
+def test_the_mode_cannot_change_while_the_request_is_sent(path):
+    held = []
+
+    class Watching(FakeBridge):
+        def call(self, name, *args):
+            try:
+                with closing(sqlite3.connect(f"{path}.mode-lock", timeout=0)) as other:
+                    other.execute("BEGIN EXCLUSIVE")
+            except sqlite3.OperationalError:
+                held.append(True)
+            return super().call(name, *args)
+
+    assert run(path, Watching(path), "--bed", "A", "--ml", "170") == 0
+    assert held == [True]
+
+
+def test_nothing_is_sent_if_normal_mode_returns_just_before(path, capsys, monkeypatch):
+    reserve = SQLiteCommandLog.reserve
+
+    def switch_then_reserve(self, *args, **kwargs):
+        SQLiteModeLog(path).set_measurement_only(False)
+        return reserve(self, *args, **kwargs)
+
+    monkeypatch.setattr(SQLiteCommandLog, "reserve", switch_then_reserve)
+    bridge = FakeBridge(path)
+    assert run(path, bridge, "--bed", "A", "--ml", "170") == 1
+    assert bridge.calls == []
+    assert "measurement-only" in capsys.readouterr().err
+
+
+def test_a_storage_error_after_sending_warns_that_the_pump_may_run(path, capsys, monkeypatch):
+    def broken(self, req_id):
+        raise sqlite3.OperationalError("disk I/O error")
+
+    monkeypatch.setattr(SQLiteEventLog, "result_for", broken)
+    assert run(path, FakeBridge(path), "--bed", "A", "--ml", "170") == 1
+    assert "may be running" in capsys.readouterr().err
+
+
+def test_a_busy_mode_lock_is_not_reported_as_a_running_pump(path, capsys, monkeypatch):
+    monkeypatch.setattr("app.storage.mode.LOCK_TIMEOUT_S", 0)
+    bridge = FakeBridge(path)
+    with closing(sqlite3.connect(f"{path}.mode-lock", isolation_level=None)) as other:
+        other.execute("BEGIN EXCLUSIVE")
+        assert run(path, bridge, "--bed", "A", "--ml", "170") == 1
+    err = capsys.readouterr().err
+    assert bridge.calls == [] and "locked" in err and "may be running" not in err
