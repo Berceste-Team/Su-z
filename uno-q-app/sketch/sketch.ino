@@ -17,6 +17,8 @@
  *   - Soil moisture (4x v1.2): A0/A1 (Bed A 5/10 cm), A2/A3 (Bed B 5/10 cm),
  *     12-bit ADC, 9-sample median, out-of-range <50 or >4000 -> st=1 + raw ADC.
  *   - Ambient (DHT22): D12, deferred while any pump is running.
+ *   - The control thread alone decides when a pump stops. loop() only samples,
+ *     answers requests and sends messages, so a stuck Bridge cannot delay a stop.
  *   - Calibrated DAILY_LIMIT: 3000 pulses/24h per bed (~1.5 L; A=1971, B=1896 p/L).
  */
 
@@ -64,10 +66,20 @@ static constexpr uint32_t DAILY_WINDOW_MS      = 86400000UL;  // 24 h rolling wi
 static constexpr uint32_t DAILY_LIMIT_PULSES   = 3000UL;      // ~1.5 L (10 Dec cal)
 static constexpr uint32_t HEARTBEAT_TIMEOUT_MS = 60000UL;     // 60 s safe standby
 
-static constexpr uint32_t GUARD_MARGIN_MS      = 1000UL;      // guard cuts this long after the run limit
-static constexpr int      GUARD_CHECK_MS       = 20;
-static constexpr size_t   GUARD_STACK_SIZE     = 2048;
-static constexpr int      GUARD_PRIORITY       = 1;           // above loop() and the Bridge thread
+static constexpr int      CONTROL_PERIOD_MS    = 5;           // how often every stop condition is checked
+static constexpr uint32_t CONTROL_STALE_MS     = 1000UL;      // no new run if the thread is silent this long
+static constexpr size_t   CONTROL_STACK_SIZE   = 2048;
+static constexpr int      CONTROL_PRIORITY     = 1;           // above loop() and the Bridge thread
+
+// Hardware watchdog (IWDG): resets the MCU, which turns the pumps off, if the
+// control thread stops, e.g. after a crash. The board's loader then waits: the
+// sketch runs again only after "arduino-app-cli app start". Uploads are safe,
+// they begin with a reset.
+static constexpr uintptr_t WATCHDOG_BASE       = 0x40003000UL;
+static constexpr uint32_t WATCHDOG_DIVIDER     = 4;           // 32 kHz / 64
+static constexpr uint32_t WATCHDOG_RELOAD      = 0xFFF;       // 4096 steps = about 8 s
+
+static constexpr uint8_t  EVENT_CAPACITY       = 32;          // messages waiting for loop()
 
 static constexpr uint8_t  DAILY_LOG_CAPACITY   = 80;          // >72 max runs in 24 h
 
@@ -75,6 +87,18 @@ static constexpr uint8_t  DAILY_LOG_CAPACITY   = 80;          // >72 max runs in
 // Hardware objects & ISR state
 // ---------------------------------------------------------------------------
 DHT dht(PIN_DHT, DHT22);
+
+// Messages from the control thread, sent later by loop() in the same order.
+struct Event {
+  bool        isResult;
+  const char* bed;
+  const char* code;    // safety code, or the reason of a result
+  const char* result;  // results only, like the fields below
+  int32_t     reqId;
+  uint32_t    runMs;
+  uint32_t    pulses;
+  uint32_t    upMs;    // safety only
+};
 
 // A flow line: how long each level lasts decides whether it is real (#88).
 struct FlowChannel {
@@ -109,47 +133,18 @@ static uint32_t readFlowPulses(uint8_t bedIdx) {
 }
 
 // ---------------------------------------------------------------------------
-// Pump guard: a separate thread that cuts the pumps at the run limit
+// Shared state lock
 // ---------------------------------------------------------------------------
-// A Bridge message can block loop() for as long as Linux does not read it. The
-// guard does not use loop() or the Bridge, so a run still ends in that case.
-static volatile bool     g_guardReady   = false;
-static volatile bool     g_guardArmed   = false;
-static volatile uint32_t g_guardStartMs = 0;
-static volatile uint32_t g_guardLimitMs = 0;
-static volatile bool     g_guardCut     = false;  // the guard ended this run
-static volatile uint32_t g_guardCutMs   = 0;
-static struct k_thread   g_guardThread;
+// The control thread and loop() share the state below. Hold the lock only for
+// short work and never during a Bridge call, ADC or DHT read: those can block.
+static struct k_mutex g_stateMutex;
 
-static void pumpGuardThread(void*, void*, void*) {
-  g_guardReady = true;
-  while (true) {
-    if (g_guardArmed && (uint32_t)(millis() - g_guardStartMs) >= g_guardLimitMs) {
-      digitalWrite(PIN_PUMP_A, LOW);
-      digitalWrite(PIN_PUMP_B, LOW);
-      if (!g_guardCut) {
-        g_guardCutMs = millis();
-        g_guardCut   = true;
-      }
-    }
-    k_msleep(GUARD_CHECK_MS);
-  }
-}
-
-static void startPumpGuard() {
-  k_thread_stack_t* stack = k_thread_stack_alloc(GUARD_STACK_SIZE, 0);
-  if (stack == nullptr) return;  // g_guardReady stays false: every request is refused
-  k_thread_create(&g_guardThread, stack, GUARD_STACK_SIZE, pumpGuardThread,
-                  nullptr, nullptr, nullptr, GUARD_PRIORITY, 0, K_NO_WAIT);
-}
-
-static void armPumpGuard(uint32_t startMs, uint32_t maxRunMs) {
-  g_guardArmed   = false;
-  g_guardCut     = false;
-  g_guardStartMs = startMs;
-  g_guardLimitMs = maxRunMs + GUARD_MARGIN_MS;
-  g_guardArmed   = true;
-}
+struct StateLock {
+  StateLock()  { k_mutex_lock(&g_stateMutex, K_FOREVER); }
+  ~StateLock() { k_mutex_unlock(&g_stateMutex); }
+  StateLock(const StateLock&) = delete;
+  StateLock& operator=(const StateLock&) = delete;
+};
 
 // ---------------------------------------------------------------------------
 // Per-bed state & rolling 24h pulse log
@@ -173,9 +168,7 @@ struct BedState {
 
   // Float switch 2 s debounce
   bool        tankOk;
-  bool        floatPending;
-  bool        floatCandidate;
-  uint32_t    floatChangeStartMs;
+  uint32_t    floatOtherMs;  // how long the pin has disagreed with tankOk
 
   // Safety state
   bool        locked;
@@ -190,8 +183,8 @@ struct BedState {
 };
 
 static BedState g_beds[2] = {
-  {"A", PIN_SOIL_A5, PIN_SOIL_A10, PIN_FLOAT_A, PIN_PUMP_A, 0, 0, 0, false, false, false, false, 0, false, 0, false, 0, {}, 0, 0},
-  {"B", PIN_SOIL_B5, PIN_SOIL_B10, PIN_FLOAT_B, PIN_PUMP_B, 0, 0, 0, false, false, false, false, 0, false, 0, false, 0, {}, 0, 0}
+  {"A", PIN_SOIL_A5, PIN_SOIL_A10, PIN_FLOAT_A, PIN_PUMP_A, 0, 0, 0, false, false, 0, false, 0, false, 0, {}, 0, 0},
+  {"B", PIN_SOIL_B5, PIN_SOIL_B10, PIN_FLOAT_B, PIN_PUMP_B, 0, 0, 0, false, false, 0, false, 0, false, 0, {}, 0, 0}
 };
 
 // Active single-pump irrigation state (only 1 pump can run at a time)
@@ -212,10 +205,16 @@ static ActiveRun g_run = {false, 0, 0, 0, 0, 0, 0, 0, 0};
 // Ambient & heartbeat state
 static uint32_t g_ambientSeq        = 0;
 static uint32_t g_lastAmbientMs     = 0;
-static bool     g_ambientDeferred   = false;
+static bool     g_ambientDue        = false;
 static uint32_t g_lastHeartbeatMs   = 0;
 static bool     g_heartbeatLost     = false;
 static bool     g_heartbeatSeen     = false;  // no pump before the first one (#75)
+
+// Control thread state
+static bool     g_setupDone         = false;  // the 60 s heartbeat limit starts here
+static bool     g_controlRunning    = false;
+static uint32_t g_controlTickMs     = 0;
+static struct k_thread g_controlThread;
 
 // ---------------------------------------------------------------------------
 // Helpers: 24h rolling pulse budget, median ADC, safety emitters
@@ -262,6 +261,7 @@ static int readSoilMedian(uint8_t pin) {
   int samples[ADC_MEDIAN_SAMPLES];
   for (uint8_t i = 0; i < ADC_MEDIAN_SAMPLES; i++) {
     samples[i] = analogRead(pin);
+    if (samples[i] < 0) return -1;  // driver error: "not readable" in the contract
   }
   // Simple insertion sort for 9 elements
   for (uint8_t i = 1; i < ADC_MEDIAN_SAMPLES; i++) {
@@ -276,21 +276,43 @@ static int readSoilMedian(uint8_t pin) {
   return samples[ADC_MEDIAN_SAMPLES / 2];
 }
 
-static void emitSafety(const char* bed, const char* code, uint32_t nowMs) {
-  Bridge.notify("suiz_safety", CONTRACT_VERSION, bed, code, nowMs);
+// Event queue
+static Event   g_events[EVENT_CAPACITY];
+static uint8_t g_eventHead  = 0;
+static uint8_t g_eventCount = 0;
+
+// Call with the lock. If loop() is stuck for so long that the queue fills, extra
+// safety events are dropped; the last places are kept for irrigation results.
+static void queueEvent(const Event& event) {
+  const uint8_t limit = event.isResult ? EVENT_CAPACITY : (uint8_t)(EVENT_CAPACITY - 4);
+  if (g_eventCount >= limit) return;
+  g_events[(g_eventHead + g_eventCount) % EVENT_CAPACITY] = event;
+  g_eventCount++;
 }
 
-static void emitIrrigationResult(int32_t reqId, const char* bed,
-                                 const char* result, const char* reason,
-                                 uint32_t runMs, uint32_t pulses) {
-  Bridge.notify("suiz_irrigation_result",
-                CONTRACT_VERSION, reqId, bed, result, reason, runMs, pulses);
+static void queueSafety(const char* bed, const char* code, uint32_t nowMs) {
+  queueEvent({false, bed, code, "", 0, 0, 0, nowMs});
 }
 
-// Pump off. Always called before any Bridge message, which can block (#74).
-static void cutActivePump() {
-  digitalWrite(g_beds[g_run.bedIdx].pinPump, LOW);
-  g_guardArmed = false;
+static bool takeEvent(Event& event) {
+  StateLock lock;
+  if (g_eventCount == 0) return false;
+  event = g_events[g_eventHead];
+  g_eventHead = (uint8_t)((g_eventHead + 1) % EVENT_CAPACITY);
+  g_eventCount--;
+  return true;
+}
+
+static void sendEvents() {
+  Event e;
+  while (takeEvent(e)) {
+    if (e.isResult) {
+      Bridge.notify("suiz_irrigation_result",
+                    CONTRACT_VERSION, e.reqId, e.bed, e.result, e.code, e.runMs, e.pulses);
+    } else {
+      Bridge.notify("suiz_safety", CONTRACT_VERSION, e.bed, e.code, e.upMs);
+    }
+  }
 }
 
 static void stopActiveRun(const char* result, const char* reason,
@@ -298,10 +320,9 @@ static void stopActiveRun(const char* result, const char* reason,
   if (!g_run.running) return;
 
   BedState& b = g_beds[g_run.bedIdx];
-  cutActivePump();
+  digitalWrite(b.pinPump, LOW);
 
-  // After a stuck loop() nowMs is late: the pump stopped when the guard cut it
-  uint32_t runMs  = (uint32_t)((g_guardCut ? g_guardCutMs : nowMs) - g_run.startMs);
+  uint32_t runMs  = (uint32_t)(nowMs - g_run.startMs);
   uint32_t pulses = (uint32_t)(readFlowPulses(g_run.bedIdx) - g_run.startPulses);
   int32_t  reqId  = g_run.reqId;
 
@@ -318,38 +339,52 @@ static void stopActiveRun(const char* result, const char* reason,
     recordDailyPulses(g_run.bedIdx, nowMs, pulses);
   }
 
-  emitIrrigationResult(reqId, b.name, result, reason, runMs, pulses);
+  queueEvent({true, b.name, reason, result, reqId, runMs, pulses, nowMs});
 }
 
 // ---------------------------------------------------------------------------
 // Telemetry emitters: suiz_reading & suiz_ambient
 // ---------------------------------------------------------------------------
-static void sendBedReading(uint8_t bedIdx, uint32_t nowMs) {
+static void sendBedReading(uint8_t bedIdx) {
   BedState& b = g_beds[bedIdx];
+  bool pumpOn;
+  {
+    StateLock lock;
+    pumpOn = g_run.running && g_run.bedIdx == bedIdx;
+  }
   int s5  = readSoilMedian(b.pinSoil5);
   int s10 = readSoilMedian(b.pinSoil10);
   int st5  = (s5  < ADC_NORMAL_MIN || s5  > ADC_NORMAL_MAX) ? 1 : 0;
   int st10 = (s10 < ADC_NORMAL_MIN || s10 > ADC_NORMAL_MAX) ? 1 : 0;
-  uint32_t pulses = readFlowPulses(bedIdx);
-  int tankOk = b.tankOk ? 1 : 0;
-  int pumpOn = (g_run.running && g_run.bedIdx == bedIdx) ? 1 : 0;
+
+  // pump_on is 1 if the pump ran at the start or the end of the ADC reads. The
+  // Bridge thread can also handle a request, so a run can start meanwhile.
+  uint32_t pulses, upMs;
+  int tankOk;
+  {
+    StateLock lock;
+    pumpOn = pumpOn || (g_run.running && g_run.bedIdx == bedIdx);
+    pulses = readFlowPulses(bedIdx);
+    tankOk = b.tankOk ? 1 : 0;
+    upMs   = millis();
+  }
 
   Bridge.notify("suiz_reading",
                 CONTRACT_VERSION,
                 b.name,
                 b.readingSeq,
-                nowMs,
+                upMs,
                 s5,
                 s10,
                 st5,
                 st10,
                 pulses,
                 tankOk,
-                pumpOn);
+                pumpOn ? 1 : 0);
   b.readingSeq++;
 }
 
-static void sendAmbient(uint32_t nowMs) {
+static void sendAmbient() {
   float tempC = dht.readTemperature();
   float rhPct = dht.readHumidity();
   int dhtSt = 0;
@@ -363,7 +398,7 @@ static void sendAmbient(uint32_t nowMs) {
   Bridge.notify("suiz_ambient",
                 CONTRACT_VERSION,
                 g_ambientSeq,
-                nowMs,
+                (uint32_t)millis(),
                 tempC,
                 rhPct,
                 dhtSt);
@@ -387,12 +422,14 @@ String onIrrigate(int v, int32_t reqId, String bedStr,
     return "BAD_ARGS";
   }
 
-  uint32_t nowMs = millis();
+  StateLock lock;
+  const uint32_t nowMs = millis();
   BedState& b = g_beds[bedIdx];
 
   // Safe standby: no pump before the first heartbeat, while it is lost, or
-  // without the pump guard
-  if (!g_heartbeatSeen || g_heartbeatLost || !g_guardReady) {
+  // without a working control thread
+  if (!g_heartbeatSeen || g_heartbeatLost || !g_controlRunning ||
+      (uint32_t)(nowMs - g_controlTickMs) >= CONTROL_STALE_MS) {
     return "BUSY";
   }
   if (b.locked) {
@@ -428,7 +465,6 @@ String onIrrigate(int v, int32_t reqId, String bedStr,
   g_run.lastPulses   = 0;
   g_run.lastPulseMs  = nowMs;
 
-  armPumpGuard(nowMs, g_run.maxRunMs);
   digitalWrite(b.pinPump, HIGH);
   return "OK";
 }
@@ -436,9 +472,12 @@ String onIrrigate(int v, int32_t reqId, String bedStr,
 void onHeartbeat(int v, int32_t seq) {
   (void)seq;
   if (v != CONTRACT_VERSION) return;
-  g_lastHeartbeatMs = millis();
-  g_heartbeatLost = false;
-  g_heartbeatSeen = true;
+  {
+    StateLock lock;
+    g_lastHeartbeatMs = millis();
+    g_heartbeatLost = false;
+    g_heartbeatSeen = true;
+  }
   digitalWrite(LED_BUILTIN, !digitalRead(LED_BUILTIN));
 }
 
@@ -447,64 +486,53 @@ String onResetLock(int v, String bedStr) {
   if (v != CONTRACT_VERSION || bedIdx < 0) {
     return "BAD_ARGS";
   }
+  StateLock lock;
   g_beds[bedIdx].locked = false;
   g_beds[bedIdx].consecNoFlow = 0;
   return "OK";
 }
 
 // ---------------------------------------------------------------------------
-// Continuous safety monitors (non-blocking)
+// Control thread: every stop condition, independent of loop() and the Bridge
 // ---------------------------------------------------------------------------
+// The pin must disagree for 2 s. A sample that agrees takes back four steps, not
+// the whole time, so a pump noise spike cannot keep an empty tank hidden.
 static void updateFloatSwitches(uint32_t nowMs) {
-  // Check both beds and cut the pump before the first message, which can block
-  bool wentLow[2] = {false, false};
+  uint32_t stepMs = (uint32_t)(nowMs - g_controlTickMs);
+  if (stepMs > 10 * CONTROL_PERIOD_MS) stepMs = 10 * CONTROL_PERIOD_MS;
   for (uint8_t i = 0; i < 2; i++) {
     BedState& b = g_beds[i];
     bool rawOk = (digitalRead(b.pinFloat) == LOW);
 
     if (rawOk == b.tankOk) {
-      b.floatPending = false;
-    } else if (!b.floatPending || b.floatCandidate != rawOk) {
-      b.floatPending = true;
-      b.floatCandidate = rawOk;
-      b.floatChangeStartMs = nowMs;
-    } else if ((uint32_t)(nowMs - b.floatChangeStartMs) >= FLOAT_DEBOUNCE_MS) {
-      b.tankOk = rawOk;
-      b.floatPending = false;
-      wentLow[i] = !b.tankOk;
-      if (wentLow[i] && g_run.running && g_run.bedIdx == i) cutActivePump();
+      b.floatOtherMs = (b.floatOtherMs > 4 * stepMs) ? b.floatOtherMs - 4 * stepMs : 0;
+      continue;
     }
-  }
-  for (uint8_t i = 0; i < 2; i++) {
-    if (!wentLow[i]) continue;
-    emitSafety(g_beds[i].name, "TANK_LOW", nowMs);
-    if (g_run.running && g_run.bedIdx == i) {
-      stopActiveRun("aborted", "TANK_LOW", nowMs, true);
+    b.floatOtherMs += stepMs;
+    if (b.floatOtherMs >= FLOAT_DEBOUNCE_MS) {
+      b.tankOk = rawOk;
+      b.floatOtherMs = 0;
+      if (!b.tankOk) {
+        queueSafety(b.name, "TANK_LOW", nowMs);
+        if (g_run.running && g_run.bedIdx == i) {
+          stopActiveRun("aborted", "TANK_LOW", nowMs, true);
+        }
+      }
     }
   }
 }
 
 static void updateHeartbeat(uint32_t nowMs) {
-  if (!g_heartbeatLost &&
+  if (g_setupDone && !g_heartbeatLost &&
       (uint32_t)(nowMs - g_lastHeartbeatMs) >= HEARTBEAT_TIMEOUT_MS) {
     g_heartbeatLost = true;
-    if (g_run.running) cutActivePump();
-    // The check uses the time of this pass, because beats that arrived during a
-    // blocked message are handled only after it. The pump stopped just now.
-    const uint32_t cutMs = millis();
-    emitSafety("-", "HEARTBEAT_LOST", cutMs);
-    if (g_run.running) {
-      stopActiveRun("aborted", "HEARTBEAT_LOST", cutMs, true);
-    }
+    queueSafety("-", "HEARTBEAT_LOST", nowMs);
+    stopActiveRun("aborted", "HEARTBEAT_LOST", nowMs, true);
   }
 }
 
-static void updateActiveRun() {
+static void updateActiveRun(uint32_t nowMs) {
   if (!g_run.running) return;
-
-  // Own clock reading: an earlier message in this pass can have blocked for
-  // seconds, and an old time here would look like missing flow
-  const uint32_t nowMs = millis();
 
   BedState& b = g_beds[g_run.bedIdx];
   uint32_t elapsedMs = (uint32_t)(nowMs - g_run.startMs);
@@ -524,12 +552,11 @@ static void updateActiveRun() {
 
   // 2. No flow detected for 3 s (at start or mid-run) -> abort (+ LOCKED on 2nd)
   if ((uint32_t)(nowMs - g_run.lastPulseMs) >= NO_FLOW_TIMEOUT_MS) {
-    cutActivePump();
     b.consecNoFlow++;
-    emitSafety(b.name, "NO_FLOW", nowMs);
+    queueSafety(b.name, "NO_FLOW", nowMs);
     if (b.consecNoFlow >= NO_FLOW_LOCK_COUNT) {
       b.locked = true;
-      emitSafety(b.name, "LOCKED", nowMs);
+      queueSafety(b.name, "LOCKED", nowMs);
     }
     stopActiveRun("aborted", "NO_FLOW", nowMs, false);
     return;
@@ -537,11 +564,48 @@ static void updateActiveRun() {
 
   // 3. Max runtime reached before target pulses -> abort
   if (elapsedMs >= g_run.maxRunMs) {
-    cutActivePump();
-    emitSafety(b.name, "MAX_RUNTIME", nowMs);
+    queueSafety(b.name, "MAX_RUNTIME", nowMs);
     stopActiveRun("aborted", "MAX_RUNTIME", nowMs, true);
-    return;
   }
+}
+
+// Started after setup. A lost heartbeat is no reason to reset: it recovers by itself.
+static void feedWatchdog() {
+  static bool started = false;
+  if (!g_setupDone) return;
+  if (!started) {
+    started = true;
+    sys_write32(0xCCCC, WATCHDOG_BASE);                 // KR: start
+    sys_write32(0x5555, WATCHDOG_BASE);                 // KR: unlock PR and RLR
+    sys_write32(WATCHDOG_DIVIDER, WATCHDOG_BASE + 0x04);
+    sys_write32(WATCHDOG_RELOAD, WATCHDOG_BASE + 0x08);
+  }
+  sys_write32(0xAAAA, WATCHDOG_BASE);                   // KR: feed
+}
+
+static void controlStep() {
+  StateLock lock;
+  const uint32_t nowMs = millis();  // read under the lock: never older than stored times
+  updateFloatSwitches(nowMs);
+  updateHeartbeat(nowMs);
+  updateActiveRun(nowMs);
+  g_controlTickMs  = nowMs;
+  g_controlRunning = true;
+  feedWatchdog();
+}
+
+static void controlThread(void*, void*, void*) {
+  while (true) {
+    controlStep();
+    k_msleep(CONTROL_PERIOD_MS);
+  }
+}
+
+static void startControlThread() {
+  k_thread_stack_t* stack = k_thread_stack_alloc(CONTROL_STACK_SIZE, 0);
+  if (stack == nullptr) return;  // g_controlRunning stays false: every request is refused
+  k_thread_create(&g_controlThread, stack, CONTROL_STACK_SIZE, controlThread,
+                  nullptr, nullptr, nullptr, CONTROL_PRIORITY, 0, K_NO_WAIT);
 }
 
 // ---------------------------------------------------------------------------
@@ -580,52 +644,61 @@ void setup() {
     g_beds[i].lastSampleMs = nowMs;
   }
   g_lastAmbientMs   = nowMs;
-  g_lastHeartbeatMs = nowMs;
 
-  startPumpGuard();
+  k_mutex_init(&g_stateMutex);
+  startControlThread();
 
   Bridge.begin();
   Bridge.provide_safe("suiz_irrigate", onIrrigate);
   Bridge.provide_safe("suiz_heartbeat", onHeartbeat);
   Bridge.provide_safe("suiz_reset_lock", onResetLock);
 
-  emitSafety("-", "BOOT", millis());
+  Bridge.notify("suiz_safety", CONTRACT_VERSION, "-", "BOOT", (uint32_t)millis());
+
+  StateLock lock;
+  g_lastHeartbeatMs = millis();
+  g_setupDone = true;
 }
 
 void loop() {
-  uint32_t nowMs = millis();
-
-  // 1. Continuous safety checks
-  updateFloatSwitches(nowMs);
-  updateHeartbeat(nowMs);
-  updateActiveRun();
+  // 1. Results and safety events from the control thread
+  sendEvents();
 
   // 2. Per-bed telemetry (60 s normal, 30 s for 15 min after irrigation, 10 s
   // until the first heartbeat, which Python sends only after fresh readings)
+  const uint32_t nowMs = millis();
   const uint32_t normalMs = g_heartbeatSeen ? SAMPLE_PERIOD_MS : STARTUP_PERIOD_MS;
   for (uint8_t i = 0; i < 2; i++) {
     BedState& b = g_beds[i];
-    if (b.postIrrigActive && (int32_t)(nowMs - b.postIrrigUntilMs) >= 0) {
-      b.postIrrigActive = false;
+    bool fast;
+    {
+      StateLock lock;
+      if (b.postIrrigActive && (int32_t)(millis() - b.postIrrigUntilMs) >= 0) {
+        b.postIrrigActive = false;
+      }
+      fast = b.postIrrigActive;
     }
-    uint32_t periodMs = b.postIrrigActive ? POST_IRRIG_PERIOD_MS : normalMs;
-    if ((uint32_t)(nowMs - b.lastSampleMs) >= periodMs) {
+    if ((uint32_t)(nowMs - b.lastSampleMs) >= (fast ? POST_IRRIG_PERIOD_MS : normalMs)) {
       b.lastSampleMs = nowMs;
-      sendBedReading(i, nowMs);
+      sendBedReading(i);
     }
   }
 
-  // 3. Ambient DHT22 (deferred while any pump is running to protect flow ISRs)
+  // 3. Ambient DHT22 (deferred while any pump is running to protect flow ISRs).
+  // A pump that starts during the read can lose a few ms of pulses at most.
   if ((uint32_t)(nowMs - g_lastAmbientMs) >= normalMs) {
     g_lastAmbientMs = nowMs;
-    if (g_run.running) {
-      g_ambientDeferred = true;
-    } else {
-      sendAmbient(nowMs);
-    }
+    g_ambientDue = true;
   }
-  if (g_ambientDeferred && !g_run.running) {
-    g_ambientDeferred = false;
-    sendAmbient(nowMs);
+  if (g_ambientDue) {
+    bool running;
+    {
+      StateLock lock;
+      running = g_run.running;
+    }
+    if (!running) {
+      g_ambientDue = false;
+      sendAmbient();
+    }
   }
 }

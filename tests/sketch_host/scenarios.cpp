@@ -14,11 +14,12 @@ static void (*handlers[20])();
 static int handlerModes[20];
 static std::vector<Message> messages;
 static uint32_t blockNextNotifyMs = 0;  // the next notify hangs for this long
-static k_thread_entry_t guardEntry = nullptr;
+static k_thread_entry_t controlEntry = nullptr;
 static bool stackAvailable = true;
-static bool insideGuard = false;
-static uint64_t nextGuardUs = 0;
+static bool insideControl = false;
+static uint64_t nextControlUs = 0;
 BridgeStub Bridge;
+static uint32_t slowBeginMs = 0;  // Linux needs this long to start
 
 struct Edge { uint64_t us; int pin; int level; };
 static std::vector<Edge> edges;  // future edges on the flow pins, in time order
@@ -37,7 +38,19 @@ unsigned long micros() { return (uint32_t)simUs; }
 void pinMode(int pin, int mode) { pinModes[pin] = mode; }
 void digitalWrite(int pin, int level) { pins[pin] = level; }
 int digitalRead(int pin) { return pins[pin]; }
-int analogRead(int) { return 2100; }
+static int adcValue = 2100;
+void (*duringAdc)() = nullptr;  // the Bridge thread can handle a request here
+int analogRead(int) {
+  if (duringAdc) { auto f = duringAdc; duringAdc = nullptr; f(); }
+  return adcValue;
+}
+static bool watchdogOn = false;
+static uint64_t watchdogFedUs = 0;
+void sys_write32(uint32_t value, uintptr_t address) {
+  if (address != 0x40003000) return;
+  if (value == 0xCCCC) watchdogOn = true;
+  if (value == 0xAAAA) watchdogFedUs = simUs;
+}
 void analogReadResolution(int) {}
 int digitalPinToInterrupt(int pin) { return pin; }
 void attachInterrupt(int pin, void (*handler)(), int mode) {
@@ -47,33 +60,42 @@ void attachInterrupt(int pin, void (*handler)(), int mode) {
 void noInterrupts() {}
 void interrupts() {}
 
-struct GuardSlept {};
+struct ControlSlept {};
 k_thread_stack_t* k_thread_stack_alloc(size_t size, int) {
   return stackAvailable ? static_cast<char*>(std::malloc(size)) : nullptr;
 }
 k_tid_t k_thread_create(k_thread* thread, k_thread_stack_t*, size_t, k_thread_entry_t entry, void*,
                         void*, void*, int, int, int) {
-  guardEntry = entry;
-  nextGuardUs = simUs;
+  controlEntry = entry;
+  nextControlUs = simUs;
   return thread;
 }
+static int locksHeld = 0;
+int k_mutex_init(k_mutex* mutex) { mutex->locked = 0; return 0; }
+int k_mutex_lock(k_mutex* mutex, int) {
+  if (mutex->locked++) { std::printf("deadlock\n"); std::exit(1); }
+  locksHeld++;
+  return 0;
+}
+int k_mutex_unlock(k_mutex* mutex) { mutex->locked--; locksHeld--; return 0; }
 int k_msleep(int ms) {
-  nextGuardUs = simUs + (uint64_t)ms * 1000;
-  if (insideGuard) throw GuardSlept();  // one pass of the thread's endless loop
+  CHECK(locksHeld == 0);  // sleeping with the lock would stop the loop
+  nextControlUs = simUs + (uint64_t)ms * 1000;
+  if (insideControl) throw ControlSlept();  // one pass of the thread's endless loop
   return 0;
 }
 
-// Interrupts and the guard thread keep running while the loop is stuck, as on the board.
+// Interrupts and the control thread keep running while the loop is stuck, as on the board.
 static void advanceTo(uint64_t target) {
   while (true) {
     uint64_t next = target;
     if (nextEdge < edges.size()) next = std::min(next, edges[nextEdge].us);
-    if (guardEntry) next = std::min(next, std::max(nextGuardUs, simUs));
+    if (controlEntry) next = std::min(next, std::max(nextControlUs, simUs));
     simUs = std::max(simUs, next);
-    if (guardEntry && nextGuardUs <= simUs) {
-      insideGuard = true;
-      try { guardEntry(nullptr, nullptr, nullptr); } catch (const GuardSlept&) {}
-      insideGuard = false;
+    if (controlEntry && nextControlUs <= simUs) {
+      insideControl = true;
+      try { controlEntry(nullptr, nullptr, nullptr); } catch (const ControlSlept&) {}
+      insideControl = false;
     }
     while (nextEdge < edges.size() && edges[nextEdge].us <= simUs) {
       const Edge edge = edges[nextEdge++];
@@ -89,9 +111,12 @@ static void advanceTo(uint64_t target) {
   }
 }
 
+bool BridgeStub::begin() { advanceTo(simUs + (uint64_t)slowBeginMs * 1000); return true; }
+
 static bool pumpOn(char bed) { return pins[bed == 'A' ? PIN_PUMP_A : PIN_PUMP_B] == HIGH; }
 
 void deliver(const Message& message) {
+  CHECK(locksHeld == 0);  // a blocked message must not stop the pump control
   messages.push_back(message);
   if (blockNextNotifyMs > 0) {
     const uint32_t blocked = blockNextNotifyMs;
@@ -332,7 +357,7 @@ static void aStuckBridgeCannotKeepThePumpOn() {
     advanceTo(simUs + 100000);
     if (!pumpOn('A')) { offAt = simUs; break; }
   }
-  CHECK(offAt != 0 && offAt - started <= 32000000ULL && offAt - started >= 30000000ULL);
+  CHECK(offAt != 0 && offAt - started <= 30200000ULL && offAt - started >= 30000000ULL);
   advanceTo(simUs + 300000000ULL);
   CHECK(!pumpOn('A'));
   runFor(1);  // the loop comes back: one result, then normal rules
@@ -429,21 +454,103 @@ static void heartbeatLossAfterASlowMessageReportsTheRealRunTime() {
   blockNextNotifyMs = 10000;
   runFor(11);
   CHECK(!pumpOn('B') && results("HEARTBEAT_LOST") == 1);
-  CHECK(resultMs() >= 49900 && resultMs() <= 50100);
+  CHECK(resultMs() >= 39900 && resultMs() <= 40100);
 }
 
 static void aLongHangIsNotAHeartbeatLoss() {
-  // Beats that waited during the hang are handled between passes, before the next check.
+  // Worst case: the beats are handled only after the hang.
   bootWithHeartbeat();
   runFor(14.5);
   pins[PIN_FLOAT_A] = HIGH;
   runFor(1.9);
-  blockNextNotifyMs = 70000;
-  runFor(75);
+  blockNextNotifyMs = 40000;
+  runFor(45);
   CHECK(safety("TANK_LOW") == 1 && safety("HEARTBEAT_LOST") == 0);
+  runFor(20);
+  pins[PIN_FLOAT_A] = LOW;
+  runFor(3);
+  pins[PIN_FLOAT_A] = HIGH;
+  runFor(1.9);
+  blockNextNotifyMs = 70000;  // 60 s without a handled beat is a loss, and it ends by itself
+  runFor(75);
+  CHECK(safety("HEARTBEAT_LOST") == 1);
+  CHECK(ask("B", 1, 300, 60) == "OK");
 }
 
-static void aGuardCutReportsWhenThePumpStopped() {
+// Every stop condition of a running dose must work while the loop is stuck in a message.
+static double secondsUntilOff(char bed, double atMost) {
+  const uint64_t from = simUs;
+  while (pumpOn(bed) && simUs - from < (uint64_t)(atMost * 1e6)) advanceTo(simUs + 10000);
+  return (double)(simUs - from) / 1e6;
+}
+
+static void aStuckLoopStillStopsAtTheTarget() {
+  bootWithHeartbeat();
+  addSignal(PIN_FLOW_A, 10, 0.5, 0, 100, 1);
+  CHECK(ask("A", 1, 100, 60) == "OK");
+  CHECK(std::abs(secondsUntilOff('A', 50) - 10) < 0.3);
+  advanceTo(simUs + 30000000ULL);
+  runFor(1);
+  CHECK(results("OK") == 1 && resultMs() > 9700 && resultMs() < 10300);
+}
+
+static void aStuckLoopStillStopsWithoutFlow() {
+  bootWithHeartbeat();
+  CHECK(ask("A", 1, 100, 60) == "OK");
+  CHECK(std::abs(secondsUntilOff('A', 50) - 3) < 0.1);
+  runFor(1);
+  CHECK(results("NO_FLOW") == 1 && safety("NO_FLOW") == 1);
+}
+
+static void aStuckLoopStillStopsOnAnEmptyTank() {
+  bootWithHeartbeat();
+  addSignal(PIN_FLOW_A, 10, 0.5, 0, 100, 1);
+  CHECK(ask("A", 1, 500, 60) == "OK");
+  advanceTo(simUs + 5000000ULL);
+  pins[PIN_FLOAT_A] = HIGH;
+  CHECK(std::abs(secondsUntilOff('A', 50) - 2) < 0.1);
+  runFor(1);
+  CHECK(results("TANK_LOW") == 1 && safety("TANK_LOW") == 1);
+}
+
+static void aStuckLoopStillStopsWithoutAHeartbeat() {
+  bootWithHeartbeat();
+  runFor(14.5);  // the last beat was just sent
+  beating = false;
+  runFor(20);
+  addSignal(PIN_FLOW_A, 10, 0.5, 0, 100, 1);
+  CHECK(ask("A", 1, 2900, 60) == "OK");
+  CHECK(std::abs(secondsUntilOff('A', 58) - 39.5) < 1);
+  runFor(1);
+  CHECK(results("HEARTBEAT_LOST") == 1 && safety("HEARTBEAT_LOST") == 1);
+}
+
+static void aFlappingFloatDuringALongHangLosesNoResult() {
+  bootWithHeartbeat();
+  addSignal(PIN_FLOW_A, 10, 0.5, 0, 100, 1);
+  CHECK(ask("A", 7, 100, 60) == "OK");
+  for (int i = 0; i < 200; i++) {  // far more events than the queue can hold
+    advanceTo(simUs + 2500000ULL);
+    pins[PIN_FLOAT_B] = pins[PIN_FLOAT_B] == LOW ? HIGH : LOW;
+  }
+  runFor(1);
+  CHECK(countOf("suiz_irrigation_result") == 1 && results("OK") == 1);
+  CHECK(last("suiz_irrigation_result").args[1] == "7");
+  CHECK(safety("TANK_LOW") > 5);
+}
+
+static void aSlowStartIsNotAHeartbeatLoss() {
+  // Bridge.begin() waits for Linux; the 60 s start when setup is done.
+  slowBeginMs = 90000;
+  boot();
+  CHECK(messages[0].args[2] == "BOOT");
+  runFor(20);
+  beating = true;
+  runFor(5);
+  CHECK(safety("HEARTBEAT_LOST") == 0 && ask("A", 1, 300, 60) == "OK");
+}
+
+static void aStuckLoopReportsWhenThePumpStopped() {
   bootWithHeartbeat();
   addSignal(PIN_FLOW_A, 13, 0.5, 0, 31, 1);  // the water stops with the pump
   CHECK(ask("A", 1, 2900, 30) == "OK");
@@ -451,7 +558,7 @@ static void aGuardCutReportsWhenThePumpStopped() {
   advanceTo(simUs + 600000000ULL);  // the loop is stuck for 10 minutes
   runFor(1);
   CHECK(results("MAX_RUNTIME") == 1 && safety("NO_FLOW") == 0);
-  CHECK(resultMs() >= 31000 && resultMs() <= 31100);
+  CHECK(resultMs() >= 30000 && resultMs() <= 30050);
   runFor(1201);
   cutSignals();
   addSignal(PIN_FLOW_A, 13, 0.5, 0, 100, 2);
@@ -460,7 +567,7 @@ static void aGuardCutReportsWhenThePumpStopped() {
   CHECK(results("OK") == 1 && resultMs() > 9000 && resultMs() < 11000);
 }
 
-static void theGuardLeavesNormalRunsAlone() {
+static void aNormalRunReachesItsTarget() {
   bootWithHeartbeat();
   for (int run = 1; run <= 3; run++) {
     cutSignals();
@@ -474,9 +581,78 @@ static void theGuardLeavesNormalRunsAlone() {
   }
 }
 
-static void withoutTheGuardNothingRuns() {
+static void withoutTheControlThreadNothingRuns() {
   stackAvailable = false;
   bootWithHeartbeat();
+  CHECK(ask("A", 1, 300, 60) == "BUSY" && !pumpOn('A'));
+}
+
+static void pumpNoiseOnTheFloatPinsIsFiltered() {  // 20 Dec: spikes on D4/D5 as well
+  bootWithHeartbeat();
+  addSignal(PIN_FLOW_A, 10, 0.5, 0, 200, 1);
+  addSignal(PIN_FLOAT_A, 0, 0, 4700, 30, 2);
+  CHECK(ask("A", 1, 2900, 60) == "OK");
+  runFor(20);
+  CHECK(pumpOn('A') && safety("TANK_LOW") == 0);  // water present: noise is no empty tank
+  edges.clear();
+  nextEdge = 0;
+  pins[PIN_FLOAT_A] = HIGH;
+  addSignal(PIN_FLOW_A, 10, 0.5, 0, 200, 3);
+  addSignal(PIN_FLOAT_A, 0, 0, 4700, 30, 4);
+  const double off = secondsUntilOff('A', 30);
+  CHECK(off >= 1.9 && off < 3.5);
+}
+
+static void aReadingShowsAPumpThatStartedMeanwhile() {
+  bootWithHeartbeat();
+  runFor(50);
+  duringAdc = [] { CHECK(ask("A", 1, 300, 60) == "OK"); };
+  const int before = countOf("suiz_reading", 1, "A");
+  while (countOf("suiz_reading", 1, "A") == before) runFor(0.01);
+  for (auto it = messages.rbegin(); it != messages.rend(); ++it) {
+    if (it->name == "suiz_reading" && it->args[1] == "A") { CHECK(it->args[10] == "1"); break; }
+  }
+}
+
+static void anAdcErrorIsSentAsUnreadable() {
+  bootWithHeartbeat();
+  adcValue = -22;
+  runFor(61);
+  const Message& m = last("suiz_reading");
+  CHECK(m.args[4] == "-1" && m.args[5] == "-1" && m.args[6] == "1" && m.args[7] == "1");
+}
+
+static void theWatchdogNeedsTheControlThread() {
+  boot();
+  runFor(1);
+  CHECK(watchdogOn && simUs - watchdogFedUs < 10000);
+  beating = true;
+  runFor(5);
+  advanceTo(simUs + 100000000ULL);  // a stuck loop is no reason to restart
+  CHECK(simUs - watchdogFedUs < 10000);
+  controlEntry = nullptr;
+  runFor(1);
+  CHECK(simUs - watchdogFedUs > 900000);
+}
+
+static void aLongHeartbeatLossRecoversWithoutAReset() {
+  // A reset would leave the MCU in the loader until someone starts the app.
+  bootWithHeartbeat();
+  beating = false;
+  for (int minute = 0; minute < 30; minute++) {
+    runFor(60);
+    CHECK(simUs - watchdogFedUs < 10000);
+  }
+  CHECK(safety("HEARTBEAT_LOST") == 1 && ask("A", 1, 300, 60) == "BUSY");
+  beating = true;
+  runFor(1);
+  CHECK(ask("A", 2, 300, 60) == "OK");
+}
+
+static void aSilentControlThreadStopsNewRuns() {
+  bootWithHeartbeat();
+  controlEntry = nullptr;  // the thread no longer runs
+  runFor(2);
   CHECK(ask("A", 1, 300, 60) == "BUSY" && !pumpOn('A'));
 }
 
@@ -553,9 +729,21 @@ int main(int argc, char** argv) {
       {"a_float_bounce_after_a_slow_message_is_filtered", aFloatBounceAfterASlowMessageIsFiltered},
       {"heartbeat_loss_after_a_slow_message_reports_the_real_run_time", heartbeatLossAfterASlowMessageReportsTheRealRunTime},
       {"a_long_hang_is_not_a_heartbeat_loss", aLongHangIsNotAHeartbeatLoss},
-      {"a_guard_cut_reports_when_the_pump_stopped", aGuardCutReportsWhenThePumpStopped},
-      {"the_guard_leaves_normal_runs_alone", theGuardLeavesNormalRunsAlone},
-      {"without_the_guard_nothing_runs", withoutTheGuardNothingRuns},
+      {"a_stuck_loop_still_stops_at_the_target", aStuckLoopStillStopsAtTheTarget},
+      {"a_stuck_loop_still_stops_without_flow", aStuckLoopStillStopsWithoutFlow},
+      {"a_stuck_loop_still_stops_on_an_empty_tank", aStuckLoopStillStopsOnAnEmptyTank},
+      {"a_stuck_loop_still_stops_without_a_heartbeat", aStuckLoopStillStopsWithoutAHeartbeat},
+      {"a_flapping_float_during_a_long_hang_loses_no_result", aFlappingFloatDuringALongHangLosesNoResult},
+      {"a_slow_start_is_not_a_heartbeat_loss", aSlowStartIsNotAHeartbeatLoss},
+      {"a_stuck_loop_reports_when_the_pump_stopped", aStuckLoopReportsWhenThePumpStopped},
+      {"a_normal_run_reaches_its_target", aNormalRunReachesItsTarget},
+      {"without_the_control_thread_nothing_runs", withoutTheControlThreadNothingRuns},
+      {"pump_noise_on_the_float_pins_is_filtered", pumpNoiseOnTheFloatPinsIsFiltered},
+      {"a_reading_shows_a_pump_that_started_meanwhile", aReadingShowsAPumpThatStartedMeanwhile},
+      {"an_adc_error_is_sent_as_unreadable", anAdcErrorIsSentAsUnreadable},
+      {"the_watchdog_needs_the_control_thread", theWatchdogNeedsTheControlThread},
+      {"a_long_heartbeat_loss_recovers_without_a_reset", aLongHeartbeatLossRecoversWithoutAReset},
+      {"a_silent_control_thread_stops_new_runs", aSilentControlThreadStopsNewRuns},
       {"flow_is_counted_through_pump_noise", flowIsCountedThroughPumpNoise},
       {"a_constant_level_is_not_flow", aConstantLevelIsNotFlow},
       {"a_noisy_dose_runs_to_its_real_target", aNoisyDoseRunsToItsRealTarget},

@@ -17,7 +17,7 @@ void deliver(const Message& message);  // scenarios.cpp: records it and models a
 
 class BridgeStub {
  public:
-  bool begin() { return true; }
+  bool begin();
   template <typename... Args>
   void notify(const char* name, Args... args) {
     Message message{name, {}, (uint32_t)millis(), digitalRead(10) == HIGH, digitalRead(11) == HIGH};
