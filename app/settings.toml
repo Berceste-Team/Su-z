@@ -4,6 +4,12 @@
 # How often the decision loop runs (README §7: policy every 10 minutes).
 decision_period_s = 600
 
+# Successful write freshness for the heartbeat gate (#89). DHT may be
+# deferred for up to a 60 s pump run, so ENV allows 120 s plus 30 s margin.
+[telemetry]
+bed_stale_after_s = 90
+ambient_stale_after_s = 150
+
 # Bed area 0.17 m² (28 Nov 2026). YF-S401 calibration and pump flow (10 Dec 2026,
 # docs/donanim-plani.md §6.2).
 [beds.A]

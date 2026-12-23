@@ -17,7 +17,9 @@ from app.ingest.contract import (
     SUIZ_SAFETY,
     Reading,
 )
+from app import runtime
 from app.runtime import run
+from app.settings import load_settings
 from app.storage.sqlite import SQLiteMeasurementStore
 
 
@@ -77,11 +79,22 @@ def recorder(tmp_path):
     service.close()
 
 
-def sample_round(bridge, seq):
-    sample = READING._replace(seq=seq, up_ms=seq * 60_000)
-    bridge.emit(SUIZ_READING, sample)
-    bridge.emit(SUIZ_READING, sample._replace(bed="B"))
+def bed_sample(bridge, bed, seq):
+    bridge.emit(SUIZ_READING, READING._replace(bed=bed, seq=seq, up_ms=seq * 60_000))
+
+
+def ambient_sample(bridge, seq):
     bridge.emit(SUIZ_AMBIENT, (1, seq, seq * 60_000, *AMBIENT[3:]))
+
+
+def bed_samples(bridge, seq):
+    for bed in ("A", "B"):
+        bed_sample(bridge, bed, seq)
+
+
+def sample_round(bridge, seq):
+    bed_samples(bridge, seq)
+    ambient_sample(bridge, seq)
 
 
 def test_bridge_records_real_readings_with_raw_diagnostics(recorder):
@@ -319,6 +332,150 @@ def test_heartbeat_requires_fresh_writes_and_replays_do_not_refresh_health(recor
     sample_round(bridge, 5)
     assert heartbeat.beat()
     assert bridge.notifications == [(SUIZ_HEARTBEAT, 1, 0), (SUIZ_HEARTBEAT, 1, 1)]
+
+
+# --- Separate ENV freshness during DHT deferral (#89) ---
+
+
+@pytest.mark.parametrize("env_delay", [105, 120])
+def test_expected_dht_deferral_preserves_every_heartbeat(recorder, beat_times, env_delay):
+    service, bridge, store, clock = recorder
+    heartbeat = HeartbeatSender(service, healthy=service.healthy, monotonic=clock.monotonic)
+    sample_round(bridge, 4)
+    # Soil telemetry continues; MCU defers ambient readings while a pump runs.
+    timeline = Timeline(clock, actions=[
+        (60, lambda: bed_samples(bridge, 5)),
+        (env_delay, lambda: ambient_sample(bridge, 5)),
+        (120, lambda: bed_samples(bridge, 6)),
+    ], until=136)
+    heartbeat.run(timeline)
+
+    assert beat_times == list(range(0, 136, 15))
+    assert [row.sensors["seq"] for row in store.read(bed_id="ENV")] == [4, 5]
+
+
+@pytest.mark.parametrize("failure", ["missing", "write_error", "replay", "invalid"])
+def test_real_env_loss_expires_at_150_and_only_fresh_write_recovers(
+    recorder, monkeypatch, failure
+):
+    service, bridge, store, clock = recorder
+    heartbeat = HeartbeatSender(service, healthy=service.healthy, monotonic=clock.monotonic)
+    sample_round(bridge, 4)
+    save_measurement = store.save
+
+    def save(record):
+        if record.bed_id == "ENV" and record.sensors["seq"] in (5, 6):
+            raise sqlite3.OperationalError("database is locked")
+        return save_measurement(record)
+
+    if failure == "write_error":
+        monkeypatch.setattr(store, "save", save)
+    for second, seq in [(60, 5), (120, 6)]:
+        clock.seconds = second
+        bed_samples(bridge, seq)
+        if failure == "write_error":
+            ambient_sample(bridge, seq)
+        elif failure == "replay":
+            ambient_sample(bridge, 4)
+        elif failure == "invalid":
+            bridge.emit(SUIZ_AMBIENT, (1, seq, seq * 60_000, 21.0, 50.0, 1))
+
+    clock.seconds = 149.999
+    assert heartbeat.beat()
+    clock.seconds = 150
+    assert not service.healthy()
+    assert not heartbeat.beat()
+    assert [row.sensors["seq"] for row in store.read(bed_id="ENV")] == [4]
+
+    clock.seconds = 165
+    ambient_sample(bridge, 7)
+    assert service.healthy()
+    assert heartbeat.beat()
+    assert [row.sensors["seq"] for row in store.read(bed_id="ENV")] == [4, 7]
+
+
+@pytest.mark.parametrize("missing_bed", ["A", "B"])
+def test_bed_streams_still_expire_at_90_seconds(recorder, missing_bed):
+    service, bridge, _, clock = recorder
+    heartbeat = HeartbeatSender(service, healthy=service.healthy, monotonic=clock.monotonic)
+    sample_round(bridge, 4)
+    clock.seconds = 60
+    bed_sample(bridge, "B" if missing_bed == "A" else "A", 5)
+    ambient_sample(bridge, 5)
+    clock.seconds = 89.999
+    assert heartbeat.beat()
+    clock.seconds = 90
+    assert not heartbeat.beat()
+    bed_sample(bridge, missing_bed, 6)
+    assert heartbeat.beat()
+
+
+def test_first_env_write_remains_required_for_heartbeat(recorder):
+    service, bridge, _, clock = recorder
+    heartbeat = HeartbeatSender(service, healthy=service.healthy)
+    bed_samples(bridge, 4)
+    clock.seconds = 105
+    bed_samples(bridge, 5)
+    assert not heartbeat.beat()
+    ambient_sample(bridge, 5)
+    assert heartbeat.beat()
+
+
+def test_env_tolerance_can_be_configured_independently(tmp_path):
+    bridge = FakeBridge()
+    store = SQLiteMeasurementStore(tmp_path / "custom.sqlite")
+    store.initialize()
+    clock = Clock()
+    service = BridgeRecorder(bridge, store.save, stale_after_s=90, ambient_stale_after_s=120,
+                             utcnow=clock.utcnow, monotonic=clock.monotonic)
+    service.start()
+    try:
+        sample_round(bridge, 4)
+        clock.seconds = 60
+        bed_samples(bridge, 5)
+        clock.seconds = 119.999
+        assert service.healthy()
+        clock.seconds = 120
+        assert not service.healthy()
+    finally:
+        service.close()
+
+
+@pytest.mark.parametrize("invalid", [0, -1, float("inf"), float("nan"), True])
+def test_invalid_env_tolerance_is_rejected(invalid):
+    with pytest.raises(ValueError, match="ambient_stale_after_s"):
+        BridgeRecorder(FakeBridge(), lambda record: True, ambient_stale_after_s=invalid)
+
+
+def test_runtime_reads_freshness_settings_and_respects_overrides(tmp_path, monkeypatch):
+    seen = []
+
+    def make_recorder(*args, **kwargs):
+        seen.append((kwargs["stale_after_s"], kwargs["ambient_stale_after_s"]))
+        return BridgeRecorder(*args, **kwargs)
+
+    monkeypatch.setattr(runtime, "BridgeRecorder", make_recorder)
+    settings = replace(load_settings(), bed_stale_after_s=80, ambient_stale_after_s=140)
+    stop = Event()
+    stop.set()
+    run(tmp_path / "default.sqlite", bridge=FakeBridge(), stop=stop, settings=settings)
+    run(tmp_path / "override.sqlite", bridge=FakeBridge(), stop=stop, settings=settings,
+        stale_after_s=85, ambient_stale_after_s=145)
+    assert seen == [(80, 140), (85, 145)]
+
+
+def test_runtime_cli_exposes_independent_freshness_overrides(tmp_path, monkeypatch):
+    seen = []
+
+    def capture(database, **kwargs):
+        seen.append((kwargs["stale_after_s"], kwargs["ambient_stale_after_s"]))
+
+    monkeypatch.setattr(runtime, "board_bridge", FakeBridge)
+    monkeypatch.setattr(runtime, "run", capture)
+    options = ["--database", str(tmp_path / "cli.sqlite")]
+    assert runtime.main(options) == 0
+    assert runtime.main(options + ["--stale-after", "85", "--ambient-stale-after", "140"]) == 0
+    assert seen == [(None, None), (85, 140)]
 
 
 def test_bridge_send_error_invalidates_health_until_measurements_resume(recorder, caplog):

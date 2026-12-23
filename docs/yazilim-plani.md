@@ -224,6 +224,10 @@ Süre ve hacim sınırları README §8'deki değerlerdir; MCU'da sabit olarak tu
 
 ### 4.6 Python tarafında karşılıklar ve Bridge PoC
 
+**Heartbeat için veri tazeliği (#89, 21 Aralık 2026).** MCU, pompa çalışırken DHT22 ölçümünü erteler. Son ENV kaydından 55 sn sonra başlayan 50 sn sulama, 105 sn kayıt aralığı oluşturabilir. Normal 60 sn örnekleme ve en çok 60 sn pompa süresi birlikte yaklaşık 120 sn aralık oluşturabileceği için Python, ENV akışına 30 sn ek payla **150 sn** tanır. A ve B için mevcut **90 sn** sınırı korunur. Heartbeat gönderim periyodu 15 sn ve MCU'nun 60 sn heartbeat kaybı güvenliği değişmez. Açılışta üç akışın da en az bir başarılı SQLite kaydı gerekir. Kaydın yaşı kendi sınırına ulaştığında heartbeat gönderilmez ve otomatik kararlar bekler. Geçersiz mesaj, yinelenen kayıt veya başarısız SQLite yazımı tazeliği yenilemez. Başarılı yeni kayıtlarla sağlık geri döner.
+
+Toleranslar `app/settings.toml` dosyasında `[telemetry]` tablosunda `bed_stale_after_s = 90` ve `ambient_stale_after_s = 150` olarak tutulur. Tabloyu içermeyen eski ayar dosyaları aynı varsayılanları kullanır. Runtime CLI'daki `--stale-after` A/B, `--ambient-stale-after` ENV için ayrı geçersiz kılma seçeneğidir. Kartta DHT ertelemesi ve heartbeat davranışı doğrulanmayı bekliyor.
+
 **Pompa çalışırken nem:** pompa açılışında ortak GND hattında gerilim oynar. Python, `pump_on = 1` olan `suiz_reading` satırlarını kaydeder ama bu satırlardaki nem değerlerini karara almaz.
 
 **Sensör arızasında Yatak B (28 Kasım 2026 kararı, #14):** MCU hiçbir zaman kendi başına sulama yapmaz; bu kural yalnızca Python'dadır. Yatak B'de iki nem sensöründen yalnızca biri şüpheliyse karar diğer sensöre göre verilir. İkisi birden şüpheliyse sulama yapılmaz ve uyarı verilir. Bu durum **24 saatten uzun** sürerse Python, Yatak A'nın zamanlayıcı dozunu Yatak B'ye uygular; olay kayda "yedek doz" olarak girer ve sonuç raporunda o günler işaretlenir. Gerekçe: bitki susuz kalmaz; yedek dozlar raporda açıkça görünür (README'deki dürüst raporlama ilkesi); donanıma ek iş çıkmaz.

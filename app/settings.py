@@ -12,6 +12,7 @@ from pathlib import Path
 from types import MappingProxyType
 import tomllib
 
+from app.ingest.bridge_adapter import DEFAULT_AMBIENT_STALE_AFTER_S, DEFAULT_STALE_AFTER_S
 from app.ingest.calibration import ProbeCalibration
 from app.ingest.contract import BEDS
 from app.policy.budget import BedHydraulics, WaterBudget
@@ -26,6 +27,7 @@ _BED_B_KEYS = {"dose_mm", "settle_min", "window_min", "backup_after_h",
                "budget_mm", "budget_start", "budget_end"}
 _E1_KEYS = {"threshold_pct", "calibration"}  # optional until E1 is measured
 _CALIBRATION_KEYS = {"dry_adc", "wet_adc"}
+_TELEMETRY_KEYS = {"bed_stale_after_s", "ambient_stale_after_s"}
 
 
 @dataclass(frozen=True)
@@ -36,6 +38,8 @@ class Settings:
     decision_period_s: int
     bed_b: BedBConfig
     bed_a_calibration: Mapping[str, ProbeCalibration] | None = None
+    bed_stale_after_s: float = DEFAULT_STALE_AFTER_S
+    ambient_stale_after_s: float = DEFAULT_AMBIENT_STALE_AFTER_S
 
     @property
     def probe_calibrations(self) -> Mapping[tuple[str, int], ProbeCalibration]:
@@ -106,7 +110,7 @@ def _bed_b(value: object) -> BedBConfig:
 def load_settings(path: Path = DEFAULT_SETTINGS) -> Settings:
     with open(path, "rb") as file:
         data = tomllib.load(file)  # TOMLDecodeError is a ValueError
-    data = _table(data, _TOP_KEYS, "settings", optional={"bed_a_calibration"})
+    data = _table(data, _TOP_KEYS, "settings", optional={"bed_a_calibration", "telemetry"})
 
     beds = _table(data["beds"], set(BEDS), "[beds]")
     hydraulics = {
@@ -138,6 +142,11 @@ def load_settings(path: Path = DEFAULT_SETTINGS) -> Settings:
     if "bed_a_calibration" in data:
         bed_a_calibration = _calibration(data["bed_a_calibration"], "bed_a_calibration")
 
+    telemetry = _table(data.get("telemetry", {
+        "bed_stale_after_s": DEFAULT_STALE_AFTER_S,
+        "ambient_stale_after_s": DEFAULT_AMBIENT_STALE_AFTER_S,
+    }), _TELEMETRY_KEYS, "[telemetry]")
+
     return Settings(
         hydraulics=MappingProxyType(hydraulics),
         timer_bed=timer["bed"],
@@ -145,4 +154,7 @@ def load_settings(path: Path = DEFAULT_SETTINGS) -> Settings:
         decision_period_s=period,
         bed_b=bed_b,
         bed_a_calibration=bed_a_calibration,
+        bed_stale_after_s=_whole(telemetry["bed_stale_after_s"], "[telemetry] bed_stale_after_s"),
+        ambient_stale_after_s=_whole(telemetry["ambient_stale_after_s"],
+                                     "[telemetry] ambient_stale_after_s"),
     )
