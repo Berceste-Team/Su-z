@@ -131,6 +131,21 @@ def test_dry_soil_asks_for_one_dose_part_and_records_why(setup):
     assert command.answer == "OK"
 
 
+def test_a_lock_the_mcu_forgot_in_a_restart_still_holds_the_rule(setup):  # #76
+    for hours in (6, 3):
+        setup.clock = NOW - timedelta(hours=hours)
+        setup.readings(setup.clock, DRY, DRY)
+        req_id = setup.tick(setup.clock).req_id
+        setup.events.save_result(
+            IrrigationResult(1, req_id, "B", "aborted", "NO_FLOW", 3000, 0),
+            received_at=setup.clock + timedelta(seconds=3), is_synthetic=False)
+    setup.readings(NOW, DRY, DRY)
+    setup.tick()
+    assert len(setup.bridge.calls) == 2  # the fake MCU would have said OK
+    decision = setup.last().decision
+    assert decision.action == "wait" and "locked" in decision.reason
+
+
 def test_wet_soil_waits(setup):
     setup.readings(NOW, WET, WET)
     setup.tick()
