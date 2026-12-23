@@ -30,6 +30,13 @@ class MeasurementOnlyActive(Exception):
         super().__init__("measurement-only mode")
 
 
+class NormalModeActive(Exception):
+    """A supervised request was refused because automatic irrigation is on."""
+
+    def __init__(self) -> None:
+        super().__init__("not in measurement-only mode")
+
+
 def _utc(name: str, value: object) -> datetime:
     if not isinstance(value, datetime) or value.utcoffset() is None:
         raise ValueError(f"{name} must be a timezone-aware datetime")
@@ -95,6 +102,17 @@ class SQLiteModeLog:
                 since is not None and self.measurement_only_during(since)
             ):
                 raise MeasurementOnlyActive()
+            yield
+
+    @contextmanager
+    def supervised(self) -> Iterator[None]:
+        """Send one supervised request inside this block, only in measurement-only mode.
+
+        Raises NormalModeActive before the block runs. The mode cannot change meanwhile.
+        """
+        with self._locked():
+            if not self.measurement_only():
+                raise NormalModeActive()
             yield
 
     def set_measurement_only(self, value: bool, *, at: datetime | None = None) -> bool:

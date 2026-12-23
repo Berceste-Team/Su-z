@@ -37,6 +37,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from functools import partial
+import logging
 from math import isfinite
 from types import MappingProxyType
 
@@ -57,6 +58,8 @@ from app.storage.events import SQLiteEventLog
 from app.storage.measurement import Measurement
 from app.storage.mode import MeasurementOnlyActive, SQLiteModeLog
 from app.storage.sqlite import SQLiteMeasurementStore
+
+logger = logging.getLogger(__name__)
 
 BED = "B"
 PROBES = ("soil_5cm", "soil_10cm")
@@ -196,6 +199,7 @@ class BedBRule:
 
         limited = self._limits.reason(now, self._pulses)
         if limited is not None:
+            logger.warning("Bed %s dose held back: %s", BED, limited)
             return self._wait(now, None, inputs, f"{level}: {limited}")
 
         decision_id = self._open_decision()
