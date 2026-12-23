@@ -83,7 +83,7 @@ class RunLimits:
                 elif pulses > 0:
                     failures = 0
             if record.sent_at > now:
-                clock_behind = record.sent_at - now <= DAY
+                clock_behind = clock_behind or record.sent_at - now <= DAY
                 continue
             clock_behind = False  # a later run has a normal stamp, so the earlier one was wrong
             if stop > now:  # still running, or stamped by a clock that has jumped

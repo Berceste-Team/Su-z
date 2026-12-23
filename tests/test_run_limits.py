@@ -211,3 +211,9 @@ def test_an_old_wrong_stamp_does_not_hold_the_bed_after_normal_runs(board):
     board.run(T0 + timedelta(days=5))  # stamped wrongly, then the clock was corrected
     board.run(T0 + timedelta(days=4))
     assert board.reason(T0 + timedelta(days=4, hours=10)) is None
+
+
+def test_a_step_back_past_one_run_still_sees_the_run_before_it(board):
+    board.run(T0)
+    board.run(T0 + timedelta(hours=14))
+    assert "clock" in board.reason(T0 - timedelta(hours=11))  # the later one is 25 h ahead
