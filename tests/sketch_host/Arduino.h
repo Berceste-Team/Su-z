@@ -5,6 +5,8 @@
 #include <cstdint>
 #include <string>
 
+using std::isnan;  // global in the Arduino core; GCC on Linux needs this
+
 enum { LOW = 0, HIGH = 1 };
 enum { INPUT = 0, OUTPUT = 1, INPUT_PULLUP = 2 };
 enum { CHANGE = 2, FALLING = 3, RISING = 4 };
