@@ -203,3 +203,17 @@ def test_invalid_store_time_bounds(store, bounds):
 def test_export_rejects_datetime_instead_of_date(store, tmp_path):
     with pytest.raises(ValueError, match="date"):
         export_day(store, tmp_path, START)
+
+
+@pytest.mark.skipif(__import__("os").name == "nt", reason="POSIX permissions")
+def test_export_is_readable_by_the_board_user_under_a_strict_umask(store, tmp_path):
+    """The runtime and the person who downloads the CSV may be different users (#72)."""
+    import os
+    store.save(sample())
+    previous = os.umask(0o077)
+    try:
+        path = export_day(store, tmp_path / "export", DAY)
+    finally:
+        os.umask(previous)
+    assert path.stat().st_mode & 0o777 == 0o644
+    assert path.parent.stat().st_mode & 0o777 == 0o755

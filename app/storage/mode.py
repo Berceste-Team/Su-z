@@ -20,7 +20,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 import sqlite3
 
-LOCK_TIMEOUT_S = 30  # longer than one Bridge call
+from app.storage.sqlite import BUSY_TIMEOUT_S
+
+# A send holds the lock while it reads the mode, which may wait BUSY_TIMEOUT_S
+# during a backup (#72), and while it calls the Bridge.
+LOCK_TIMEOUT_S = BUSY_TIMEOUT_S + 30
 
 
 class MeasurementOnlyActive(Exception):
@@ -57,7 +61,7 @@ class SQLiteModeLog:
         self._lock_path = self._path.with_name(self._path.name + ".mode-lock")
 
     def _connect(self) -> sqlite3.Connection:
-        return sqlite3.connect(self._path)
+        return sqlite3.connect(self._path, timeout=BUSY_TIMEOUT_S)
 
     def initialize(self) -> None:
         with closing(self._connect()) as connection, connection:

@@ -17,6 +17,7 @@ import sqlite3
 from types import MappingProxyType
 
 from app.ingest.contract import BEDS, REQ_ID_MAX
+from app.storage.sqlite import BUSY_TIMEOUT_S
 
 # Who decided: bed A's timer, bed B's rule, the sensor-fault backup dose (#14, #34),
 # or the forecast model, which runs in shadow mode until the team decides otherwise.
@@ -105,7 +106,7 @@ class SQLiteDecisionLog:
         self._path = Path(path).resolve()
 
     def _connect(self) -> sqlite3.Connection:
-        return sqlite3.connect(self._path)
+        return sqlite3.connect(self._path, timeout=BUSY_TIMEOUT_S)
 
     def initialize(self) -> None:
         with closing(self._connect()) as connection, connection:

@@ -25,7 +25,9 @@ def export_day(store: SQLiteMeasurementStore, directory: Path, day: date) -> Pat
     start = datetime.combine(day, time.min, tzinfo=timezone.utc)
     records = store.read(start=start, end=start + timedelta(days=1))
     channels = sorted({channel for record in records for channel in record.sensors})
-    directory.mkdir(parents=True, exist_ok=True)
+    if not directory.is_dir():
+        directory.mkdir(parents=True)
+        os.chmod(directory, 0o755)  # the runtime and the downloading user may differ (#72)
     path = directory / f"{day.isoformat()}.csv"
 
     temporary = None
@@ -33,6 +35,7 @@ def export_day(store: SQLiteMeasurementStore, directory: Path, day: date) -> Pat
         with NamedTemporaryFile(mode="w", encoding="utf-8", newline="",
                                 dir=directory, suffix=".tmp", delete=False) as file:
             temporary = Path(file.name)
+            os.chmod(temporary, 0o644)  # a temporary file starts readable by its owner only
             writer = csv.writer(file)
             writer.writerow([*METADATA, *(f"sensor.{channel}" for channel in channels)])
             for record in records:

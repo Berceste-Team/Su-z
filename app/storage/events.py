@@ -13,6 +13,7 @@ from app.ingest.contract import (
     Safety,
     validate_event,
 )
+from app.storage.sqlite import BUSY_TIMEOUT_S
 
 
 @dataclass(frozen=True)
@@ -62,7 +63,7 @@ class SQLiteEventLog:
         self._path = Path(path).resolve()
 
     def _connect(self) -> sqlite3.Connection:
-        return sqlite3.connect(self._path)
+        return sqlite3.connect(self._path, timeout=BUSY_TIMEOUT_S)
 
     def initialize(self) -> None:
         with closing(self._connect()) as connection, connection:

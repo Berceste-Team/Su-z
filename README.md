@@ -702,7 +702,7 @@ suiz/
 │   └── python/          #   ince giriş: main.py (app.runtime'ı başlatır)
 ├── app/                 # MPU (Linux, Python)
 │   ├── ingest/          #   contract.py, mock_adapter.py, bridge_adapter.py, calibration.py
-│   ├── storage/         #   measurement.py, sqlite.py, commands.py, decisions.py, events.py, export_csv.py
+│   ├── storage/         #   measurement.py, sqlite.py, commands.py, decisions.py, events.py, export_csv.py, backup.py
 │   ├── control/         #   commands.py, heartbeat.py
 │   ├── quality/         #   checks.py (st=1 ve pump_on=1; ek kontroller #64)
 │   ├── policy/          #   budget.py, timer.py, rules.py, loop.py
