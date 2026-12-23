@@ -95,8 +95,8 @@ Tüm ekip üyeleri verinin tamamına aynı yollardan erişir.
 | Canlı log izlemek | `ssh arduino@berceste` ile girip App loglarına bakmak |
 | Python kodunu güncellemek | Main'e merge → kartta `git pull` → `scripts/deploy.sh` kodu App klasörüne kopyalar ve App'i yeniden başlatır |
 | Bakımda otomatik sulamayı durdurmak (`#81`) | Kartta `cd ~/ArduinoApps/suiz/python`, sonra `python3 -m app.mode measurement-only --database ~/ArduinoApps/suiz/data/suiz.sqlite`. Ölçüm ve kayıt sürer. Bitince aynı komut `normal`, durumu görmek için `status` ile çalıştırılır. Çalışan pompayı durdurmaz; `data/suiz.sqlite.mode-lock` dosyası App çalışırken silinmez. Kartta henüz denenmedi |
-| Yatak kilidini açmak (`#76`) | Arıza giderildikten sonra: `docker exec -w /app/python suiz-main-1 python -m app.unlock --bed A`. Hem MCU'daki hem Python'daki kilidi açar, pompa çalıştırmaz. Kartta henüz denenmedi |
 | Sketch'i güncellemek | App Lab ile, kartın bulunduğu yerel ağdan |
+| Yatak kilidini açmak (`#76`) | Arıza giderildikten sonra: `docker exec -w /app/python suiz-main-1 python -m app.unlock --bed A`. Hem MCU'daki hem Python'daki kilidi açar, pompa çalıştırmaz. Kartta henüz denenmedi |
 
 ### 3.5 Yedekleme ve güvenlik
 
