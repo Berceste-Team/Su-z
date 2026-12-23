@@ -95,6 +95,7 @@ Tüm ekip üyeleri verinin tamamına aynı yollardan erişir.
 | Canlı log izlemek | `ssh arduino@berceste` ile girip App loglarına bakmak |
 | Python kodunu güncellemek | Main'e merge → kartta `git pull` → `scripts/deploy.sh` kodu App klasörüne kopyalar ve App'i yeniden başlatır |
 | Bakımda otomatik sulamayı durdurmak (`#81`) | Kartta `cd ~/ArduinoApps/suiz/python`, sonra `python3 -m app.mode measurement-only --database ~/ArduinoApps/suiz/data/suiz.sqlite`. Ölçüm ve kayıt sürer. Bitince aynı komut `normal`, durumu görmek için `status` ile çalıştırılır. Çalışan pompayı durdurmaz; `data/suiz.sqlite.mode-lock` dosyası App çalışırken silinmez. Kartta henüz denenmedi |
+| Gözetimli tek doz (M2/E3) | Yalnızca ölçüm modu açıkken: `docker exec -w /app/python suiz-main-1 python -m app.pump_check --bed A --ml 170`. Süre sınırını denemek için `--max-run-s 10`. MCU güvenlik kuralları geçerlidir, istek ve sonuç kaydedilir. Kartta henüz denenmedi |
 | Sketch'i güncellemek | App Lab ile, kartın bulunduğu yerel ağdan |
 
 ### 3.5 Yedekleme ve güvenlik
@@ -121,9 +122,11 @@ Bu bölüm donanımcı ile yazılım ekibinin ortak referansıdır. **Sketch ve 
 4. **MCU ham değer gönderir** (ADC sayısı, akış darbesi). Yüzde nem ve litre Python'da kalibrasyon dosyasıyla hesaplanır; kalibrasyon değişince sketch yeniden yüklenmez.
 5. **Zaman damgasını Python atar** (UTC). MCU yalnızca `up_ms` (açılıştan beri milisaniye) gönderir; sıra ve kayıp mesaj tespiti `seq` ve `up_ms` ile yapılır.
 6. Okunamayan sayısal değer `-1` olarak gönderilir ve ilgili durum alanı `1` olur. Python bunu `None` olarak kaydeder. Değer okunabildiği hâlde aralık dışındaysa (nem sensörleri, §4.2) durum alanı yine `1` olur ama `-1` yerine **ham değer** gönderilir.
-7. Örnekleme süresi sketch'te tek bir sabittir: `SAMPLE_PERIOD_S = 60`. Sulamadan sonraki 15 dakika `30` saniyeye iner. Değiştirmek sözleşme değişikliği sayılmaz.
-8. **Açılış:** sketch `setup()`'ın ilk satırlarında pompa pinlerini (D10, D11) `OUTPUT` ve `LOW` yapar; pompalar kapalı başlar.
+7. Örnekleme süresi sketch'te tek bir sabittir: `SAMPLE_PERIOD_S = 60`. Sulamadan sonraki 15 dakika `30` saniyeye iner. Açılıştan ilk heartbeat'e kadar `10` saniyedir; Python heartbeat'i ancak A, B ve ENV ölçümlerini alınca başlattığı için bu, açılıştaki gereksiz `HEARTBEAT_LOST` olayını önler (#75). Değiştirmek sözleşme değişikliği sayılmaz.
+8. **Açılış:** sketch `setup()`'ın ilk satırlarında pompa pinlerini (D10, D11) `OUTPUT` ve `LOW` yapar; pompalar kapalı başlar. İlk heartbeat gelene kadar her sulama isteği `BUSY` ile reddedilir (#75).
 9. **Döngü beklemez:** sketch'in ana döngüsünde uzun bekleten kod (`delay()` gibi) bulunmaz; süreler `millis()` ile ölçülür. Akış darbeleri kesmeyle sayılamazsa yedek yöntem döngüde yaklaşık 1 ms'de bir yoklamadır (§4.7 madde 4) ve bu yalnızca döngü beklemezse çalışır.
+10. **Önce pompa kapanır, sonra mesaj gider (#74).** Linux tarafı okumazsa Bridge mesajı döngüyü bekletebilir. Bu yüzden her güvenlik duruşunda pompa, `suiz_safety` gönderilmeden kapatılır. Ayrıca döngüden ve Bridge'den bağımsız bir iş parçacığı (pompa bekçisi), süre sınırından 1 saniye sonra iki pompayı da kapatır. Bekçi başlatılamazsa istekler `BUSY` ile reddedilir.
+11. **Akış darbesi süzgeci (#88).** Akış pini her kenarda kesme üretir ve bir önceki seviyenin ne kadar sürdüğü ölçülür. Yalnızca en az 200 µs süren seviye geçerlidir; geçerli LOW'dan geçerli HIGH'a geçiş bir darbedir. 20 Aralık'ta ölçülen pompa parazitleri 3–6 µs, beklenen en kısa gerçek seviye yaklaşık 4 ms'dir. 1 kHz örnekleme (N=4) yerine bu yöntem seçildi: ek zamanlayıcı gerektirmez ve seviyenin süresini doğrudan ölçer. Kartta pompa ve mezürle henüz doğrulanmadı.
 
 **Ölçüm sıklıkları doğru mu?** Evet. Toprak nemi saatler içinde değiştiği için 60 saniye gereğinden sıktır ama zararı yoktur: sulamanın toprağa inişini dakika dakika gösterir ve veri hacmi küçüktür (2 yatak × 1440 = 2880 satır/gün). **15 saniye bir ölçüm değildir;** Python'un MCU'ya gönderdiği "çalışıyorum" sinyalidir (heartbeat).
 
@@ -205,7 +208,7 @@ Bu bölüm donanımcı ile yazılım ekibinin ortak referansıdır. **Sketch ve 
 | --- | --- | --- |
 | `OK` | dönüş | İstek kabul edildi |
 | `TANK_LOW` | ret, aborted, safety | Şamandıra su yok diyor |
-| `BUSY` | ret | Pompalardan biri çalışıyor; aynı anda yalnızca bir pompa çalışır (§4.7 madde 1) |
+| `BUSY` | ret | Pompalardan biri çalışıyor; aynı anda yalnızca bir pompa çalışır (§4.7 madde 1). Güvenli beklemede (ilk heartbeat'ten önce ya da heartbeat kaybında) ve pompa bekçisi başlamadıysa da döner |
 | `MIN_INTERVAL` | ret | O yatakta pompa durduğundan bu yana 20 dakika geçmedi |
 | `DAILY_LIMIT` | ret | Bu istekle yatağın son 24 saatteki darbe toplamı 3000 darbelik tavanı (≈ 1,5 L) aşar (§4.7 madde 2) |
 | `LOCKED` | ret, safety | Ret: yatak kilitli, `suiz_reset_lock` gerekir. Safety: yatak şimdi kilitlendi (art arda 2 `NO_FLOW`) |

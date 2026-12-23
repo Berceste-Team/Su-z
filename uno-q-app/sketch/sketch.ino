@@ -8,7 +8,8 @@
  * Verified hardware configuration (7–10 Dec 2026):
  *   - Core: arduino:zephyr 1.1.0, DHT sensor library 1.4.7
  *   - Flow sensors (YF-S401 A/B): D2/D3, direct UNO Q 3.3 V supply,
- *     RISING interrupt with 2 ms (2000 us) debounce filter.
+ *     CHANGE interrupt; a level counts only after 200 us without an edge, so
+ *     the 3-6 us pump noise spikes seen on 20 Dec are ignored (#88).
  *   - Pumps (LR7843 opto-isolated MOSFETs + 1N4007): D10 (A), D11 (B),
  *     galvanically isolated from 5 V pump adapter (no shared GND).
  *   - Float switches (reversed): D4 (A), D5 (B), INPUT_PULLUP;
@@ -21,6 +22,7 @@
 
 #include <Arduino_RouterBridge.h>
 #include <DHT.h>
+#include <zephyr/kernel.h>
 
 // ---------------------------------------------------------------------------
 // Pin definitions (docs/donanim-plani.md §6)
@@ -46,11 +48,13 @@ static constexpr uint32_t SAMPLE_PERIOD_MS     = 60000UL;     // 60 s normal
 static constexpr uint32_t POST_IRRIG_PERIOD_MS = 30000UL;     // 30 s after irrigation
 static constexpr uint32_t POST_IRRIG_WINDOW_MS = 900000UL;    // 15 min fast sampling
 
+static constexpr uint32_t STARTUP_PERIOD_MS    = 10000UL;     // until the first heartbeat (#75)
+
 static constexpr int      ADC_NORMAL_MIN       = 50;
 static constexpr int      ADC_NORMAL_MAX       = 4000;
 static constexpr uint8_t  ADC_MEDIAN_SAMPLES   = 9;
 
-static constexpr uint32_t FLOW_MIN_GAP_US      = 2000UL;      // 2 ms ISR debounce
+static constexpr uint32_t FLOW_STABLE_US       = 200UL;       // spikes 3-6 us, real levels > 4 ms
 static constexpr uint32_t FLOAT_DEBOUNCE_MS    = 2000UL;      // 2 s tank_ok filter
 static constexpr uint32_t NO_FLOW_TIMEOUT_MS   = 3000UL;      // 3 s no-flow abort
 static constexpr uint8_t  NO_FLOW_LOCK_COUNT   = 2;           // 2 consecutive -> LOCKED
@@ -60,6 +64,11 @@ static constexpr uint32_t DAILY_WINDOW_MS      = 86400000UL;  // 24 h rolling wi
 static constexpr uint32_t DAILY_LIMIT_PULSES   = 3000UL;      // ~1.5 L (10 Dec cal)
 static constexpr uint32_t HEARTBEAT_TIMEOUT_MS = 60000UL;     // 60 s safe standby
 
+static constexpr uint32_t GUARD_MARGIN_MS      = 1000UL;      // guard cuts this long after the run limit
+static constexpr int      GUARD_CHECK_MS       = 20;
+static constexpr size_t   GUARD_STACK_SIZE     = 2048;
+static constexpr int      GUARD_PRIORITY       = 1;           // above loop() and the Bridge thread
+
 static constexpr uint8_t  DAILY_LOG_CAPACITY   = 80;          // >72 max runs in 24 h
 
 // ---------------------------------------------------------------------------
@@ -67,32 +76,72 @@ static constexpr uint8_t  DAILY_LOG_CAPACITY   = 80;          // >72 max runs in
 // ---------------------------------------------------------------------------
 DHT dht(PIN_DHT, DHT22);
 
-volatile uint32_t g_flowPulsesA = 0;
-volatile uint32_t g_flowPulsesB = 0;
-volatile uint32_t g_lastFlowUsA = 0;
-volatile uint32_t g_lastFlowUsB = 0;
+// A flow line: how long each level lasts decides whether it is real (#88).
+struct FlowChannel {
+  uint8_t           pin;
+  volatile uint32_t pulses;
+  uint32_t          edgeUs;  // time of the last edge
+  bool              level;   // level since that edge
+  bool              stable;  // last level that lasted FLOW_STABLE_US
+};
 
-void isrFlowA() {
+static FlowChannel g_flow[2] = {
+  {PIN_FLOW_A, 0, 0, false, false},
+  {PIN_FLOW_B, 0, 0, false, false}
+};
+
+// On every edge, judge the level that just ended. Nothing waits in the ISR.
+static void onFlowEdge(FlowChannel& f) {
   uint32_t now = micros();
-  if ((uint32_t)(now - g_lastFlowUsA) >= FLOW_MIN_GAP_US) {
-    g_lastFlowUsA = now;
-    g_flowPulsesA++;
+  if (f.level != f.stable && (uint32_t)(now - f.edgeUs) >= FLOW_STABLE_US) {
+    f.stable = f.level;
+    if (f.stable) f.pulses = f.pulses + 1;
   }
+  f.level  = (digitalRead(f.pin) == HIGH);
+  f.edgeUs = now;
 }
 
-void isrFlowB() {
-  uint32_t now = micros();
-  if ((uint32_t)(now - g_lastFlowUsB) >= FLOW_MIN_GAP_US) {
-    g_lastFlowUsB = now;
-    g_flowPulsesB++;
-  }
-}
+void isrFlowA() { onFlowEdge(g_flow[0]); }
+void isrFlowB() { onFlowEdge(g_flow[1]); }
 
 static uint32_t readFlowPulses(uint8_t bedIdx) {
-  noInterrupts();
-  uint32_t val = (bedIdx == 0) ? g_flowPulsesA : g_flowPulsesB;
-  interrupts();
-  return val;
+  return g_flow[bedIdx].pulses;  // aligned 32-bit read, atomic on Cortex-M
+}
+
+// ---------------------------------------------------------------------------
+// Pump guard: a separate thread that cuts the pumps at the run limit
+// ---------------------------------------------------------------------------
+// A Bridge message can block loop() for as long as Linux does not read it. The
+// guard does not use loop() or the Bridge, so a run still ends in that case.
+static volatile bool     g_guardReady   = false;
+static volatile bool     g_guardArmed   = false;
+static volatile uint32_t g_guardStartMs = 0;
+static volatile uint32_t g_guardLimitMs = 0;
+static struct k_thread   g_guardThread;
+
+static void pumpGuardThread(void*, void*, void*) {
+  g_guardReady = true;
+  while (true) {
+    if (g_guardArmed && (uint32_t)(millis() - g_guardStartMs) >= g_guardLimitMs) {
+      digitalWrite(PIN_PUMP_A, LOW);
+      digitalWrite(PIN_PUMP_B, LOW);
+    }
+    k_msleep(GUARD_CHECK_MS);
+  }
+}
+
+static void startPumpGuard() {
+  k_thread_stack_t* stack = k_thread_stack_alloc(GUARD_STACK_SIZE, 0);
+  if (stack == nullptr) return;  // g_guardReady stays false: every request is refused
+  k_thread_create(&g_guardThread, stack, GUARD_STACK_SIZE, pumpGuardThread,
+                  nullptr, nullptr, nullptr, GUARD_PRIORITY, 0, K_NO_WAIT);
+}
+
+static void armPumpGuard(uint32_t startMs, uint32_t maxRunMs) {
+  g_guardArmed   = false;
+  g_guardStartMs = startMs;
+  g_guardLimitMs = maxRunMs + GUARD_MARGIN_MS;
+  g_guardArmed   = true;
 }
 
 // ---------------------------------------------------------------------------
@@ -159,6 +208,7 @@ static uint32_t g_lastAmbientMs     = 0;
 static bool     g_ambientDeferred   = false;
 static uint32_t g_lastHeartbeatMs   = 0;
 static bool     g_heartbeatLost     = false;
+static bool     g_heartbeatSeen     = false;  // no pump before the first one (#75)
 
 // ---------------------------------------------------------------------------
 // Helpers: 24h rolling pulse budget, median ADC, safety emitters
@@ -230,12 +280,18 @@ static void emitIrrigationResult(int32_t reqId, const char* bed,
                 CONTRACT_VERSION, reqId, bed, result, reason, runMs, pulses);
 }
 
+// Pump off. Always called before any Bridge message, which can block (#74).
+static void cutActivePump() {
+  digitalWrite(g_beds[g_run.bedIdx].pinPump, LOW);
+  g_guardArmed = false;
+}
+
 static void stopActiveRun(const char* result, const char* reason,
                           uint32_t nowMs, bool resetNoFlowOnPulses) {
   if (!g_run.running) return;
 
   BedState& b = g_beds[g_run.bedIdx];
-  digitalWrite(b.pinPump, LOW);
+  cutActivePump();
 
   uint32_t runMs  = (uint32_t)(nowMs - g_run.startMs);
   uint32_t pulses = (uint32_t)(readFlowPulses(g_run.bedIdx) - g_run.startPulses);
@@ -326,8 +382,9 @@ String onIrrigate(int v, int32_t reqId, String bedStr,
   uint32_t nowMs = millis();
   BedState& b = g_beds[bedIdx];
 
-  // Safe standby: no pump runs while heartbeat is lost
-  if (g_heartbeatLost) {
+  // Safe standby: no pump before the first heartbeat, while it is lost, or
+  // without the pump guard
+  if (!g_heartbeatSeen || g_heartbeatLost || !g_guardReady) {
     return "BUSY";
   }
   if (b.locked) {
@@ -363,6 +420,7 @@ String onIrrigate(int v, int32_t reqId, String bedStr,
   g_run.lastPulses   = 0;
   g_run.lastPulseMs  = nowMs;
 
+  armPumpGuard(nowMs, g_run.maxRunMs);
   digitalWrite(b.pinPump, HIGH);
   return "OK";
 }
@@ -372,6 +430,7 @@ void onHeartbeat(int v, int32_t seq) {
   if (v != CONTRACT_VERSION) return;
   g_lastHeartbeatMs = millis();
   g_heartbeatLost = false;
+  g_heartbeatSeen = true;
   digitalWrite(LED_BUILTIN, !digitalRead(LED_BUILTIN));
 }
 
@@ -403,8 +462,10 @@ static void updateFloatSwitches(uint32_t nowMs) {
       b.tankOk = rawOk;
       b.floatPending = false;
       if (!b.tankOk) {
+        const bool ownRun = g_run.running && g_run.bedIdx == i;
+        if (ownRun) cutActivePump();
         emitSafety(b.name, "TANK_LOW", nowMs);
-        if (g_run.running && g_run.bedIdx == i) {
+        if (ownRun) {
           stopActiveRun("aborted", "TANK_LOW", nowMs, true);
         }
       }
@@ -416,6 +477,7 @@ static void updateHeartbeat(uint32_t nowMs) {
   if (!g_heartbeatLost &&
       (uint32_t)(nowMs - g_lastHeartbeatMs) >= HEARTBEAT_TIMEOUT_MS) {
     g_heartbeatLost = true;
+    if (g_run.running) cutActivePump();
     emitSafety("-", "HEARTBEAT_LOST", nowMs);
     if (g_run.running) {
       stopActiveRun("aborted", "HEARTBEAT_LOST", nowMs, true);
@@ -444,6 +506,7 @@ static void updateActiveRun(uint32_t nowMs) {
 
   // 2. No flow detected for 3 s (at start or mid-run) -> abort (+ LOCKED on 2nd)
   if ((uint32_t)(nowMs - g_run.lastPulseMs) >= NO_FLOW_TIMEOUT_MS) {
+    cutActivePump();
     b.consecNoFlow++;
     emitSafety(b.name, "NO_FLOW", nowMs);
     if (b.consecNoFlow >= NO_FLOW_LOCK_COUNT) {
@@ -456,6 +519,7 @@ static void updateActiveRun(uint32_t nowMs) {
 
   // 3. Max runtime reached before target pulses -> abort
   if (elapsedMs >= g_run.maxRunMs) {
+    cutActivePump();
     emitSafety(b.name, "MAX_RUNTIME", nowMs);
     stopActiveRun("aborted", "MAX_RUNTIME", nowMs, true);
     return;
@@ -480,10 +544,14 @@ void setup() {
   pinMode(PIN_FLOAT_A, INPUT_PULLUP);
   pinMode(PIN_FLOAT_B, INPUT_PULLUP);
 
-  pinMode(PIN_FLOW_A, INPUT);
-  pinMode(PIN_FLOW_B, INPUT);
-  attachInterrupt(digitalPinToInterrupt(PIN_FLOW_A), isrFlowA, RISING);
-  attachInterrupt(digitalPinToInterrupt(PIN_FLOW_B), isrFlowB, RISING);
+  // Pull-ups fit the 3.3 V sensor supply. A 5 V supply with a divider needs INPUT.
+  for (FlowChannel& f : g_flow) {
+    pinMode(f.pin, INPUT_PULLUP);
+    f.level = f.stable = (digitalRead(f.pin) == HIGH);
+    f.edgeUs = micros();
+  }
+  attachInterrupt(digitalPinToInterrupt(PIN_FLOW_A), isrFlowA, CHANGE);
+  attachInterrupt(digitalPinToInterrupt(PIN_FLOW_B), isrFlowB, CHANGE);
 
   dht.begin();
 
@@ -495,6 +563,8 @@ void setup() {
   }
   g_lastAmbientMs   = nowMs;
   g_lastHeartbeatMs = nowMs;
+
+  startPumpGuard();
 
   Bridge.begin();
   Bridge.provide_safe("suiz_irrigate", onIrrigate);
@@ -512,13 +582,15 @@ void loop() {
   updateHeartbeat(nowMs);
   updateActiveRun(nowMs);
 
-  // 2. Per-bed telemetry (60 s normal, 30 s for 15 min after irrigation)
+  // 2. Per-bed telemetry (60 s normal, 30 s for 15 min after irrigation, 10 s
+  // until the first heartbeat, which Python sends only after fresh readings)
+  const uint32_t normalMs = g_heartbeatSeen ? SAMPLE_PERIOD_MS : STARTUP_PERIOD_MS;
   for (uint8_t i = 0; i < 2; i++) {
     BedState& b = g_beds[i];
     if (b.postIrrigActive && (int32_t)(nowMs - b.postIrrigUntilMs) >= 0) {
       b.postIrrigActive = false;
     }
-    uint32_t periodMs = b.postIrrigActive ? POST_IRRIG_PERIOD_MS : SAMPLE_PERIOD_MS;
+    uint32_t periodMs = b.postIrrigActive ? POST_IRRIG_PERIOD_MS : normalMs;
     if ((uint32_t)(nowMs - b.lastSampleMs) >= periodMs) {
       b.lastSampleMs = nowMs;
       sendBedReading(i, nowMs);
@@ -526,7 +598,7 @@ void loop() {
   }
 
   // 3. Ambient DHT22 (deferred while any pump is running to protect flow ISRs)
-  if ((uint32_t)(nowMs - g_lastAmbientMs) >= SAMPLE_PERIOD_MS) {
+  if ((uint32_t)(nowMs - g_lastAmbientMs) >= normalMs) {
     g_lastAmbientMs = nowMs;
     if (g_run.running) {
       g_ambientDeferred = true;
