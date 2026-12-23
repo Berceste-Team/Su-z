@@ -456,6 +456,8 @@ String onResetLock(int v, String bedStr) {
 // Continuous safety monitors (non-blocking)
 // ---------------------------------------------------------------------------
 static void updateFloatSwitches(uint32_t nowMs) {
+  // Check both beds and cut the pump before the first message, which can block
+  bool wentLow[2] = {false, false};
   for (uint8_t i = 0; i < 2; i++) {
     BedState& b = g_beds[i];
     bool rawOk = (digitalRead(b.pinFloat) == LOW);
@@ -469,14 +471,15 @@ static void updateFloatSwitches(uint32_t nowMs) {
     } else if ((uint32_t)(nowMs - b.floatChangeStartMs) >= FLOAT_DEBOUNCE_MS) {
       b.tankOk = rawOk;
       b.floatPending = false;
-      if (!b.tankOk) {
-        const bool ownRun = g_run.running && g_run.bedIdx == i;
-        if (ownRun) cutActivePump();
-        emitSafety(b.name, "TANK_LOW", nowMs);
-        if (ownRun) {
-          stopActiveRun("aborted", "TANK_LOW", nowMs, true);
-        }
-      }
+      wentLow[i] = !b.tankOk;
+      if (wentLow[i] && g_run.running && g_run.bedIdx == i) cutActivePump();
+    }
+  }
+  for (uint8_t i = 0; i < 2; i++) {
+    if (!wentLow[i]) continue;
+    emitSafety(g_beds[i].name, "TANK_LOW", nowMs);
+    if (g_run.running && g_run.bedIdx == i) {
+      stopActiveRun("aborted", "TANK_LOW", nowMs, true);
     }
   }
 }
@@ -486,9 +489,12 @@ static void updateHeartbeat(uint32_t nowMs) {
       (uint32_t)(nowMs - g_lastHeartbeatMs) >= HEARTBEAT_TIMEOUT_MS) {
     g_heartbeatLost = true;
     if (g_run.running) cutActivePump();
-    emitSafety("-", "HEARTBEAT_LOST", nowMs);
+    // The check uses the time of this pass, because beats that arrived during a
+    // blocked message are handled only after it. The pump stopped just now.
+    const uint32_t cutMs = millis();
+    emitSafety("-", "HEARTBEAT_LOST", cutMs);
     if (g_run.running) {
-      stopActiveRun("aborted", "HEARTBEAT_LOST", nowMs, true);
+      stopActiveRun("aborted", "HEARTBEAT_LOST", cutMs, true);
     }
   }
 }

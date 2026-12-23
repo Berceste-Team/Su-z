@@ -382,6 +382,67 @@ static void missingFlowIsStillCaughtAfterASlowMessage() {
   CHECK(!pumpOn('A') && results("NO_FLOW") == 1);
 }
 
+static void bothTanksEmptyStopThePumpBeforeAnyMessage() {
+  bootWithHeartbeat();
+  addSignal(PIN_FLOW_B, 13, 0.5, 0, 100, 1);
+  CHECK(ask("B", 1, 1000, 60) == "OK");
+  runFor(5);
+  pins[PIN_FLOAT_A] = pins[PIN_FLOAT_B] = HIGH;
+  runFor(1.9);
+  blockNextNotifyMs = 20000;  // A's message hangs; B's pump must already be off
+  runFor(0.5);
+  CHECK(!pumpOn('B') && safety("TANK_LOW") == 2 && results("TANK_LOW") == 1);
+  for (const Message& m : messages) {
+    if (m.name == "suiz_safety" && m.args[2] == "TANK_LOW") CHECK(!m.pumpB);
+  }
+  CHECK(resultMs() >= 6900 && resultMs() <= 7100);
+}
+
+static void aFloatBounceAfterASlowMessageIsFiltered() {
+  bootWithHeartbeat();
+  addSignal(PIN_FLOW_B, 13, 0.5, 0, 100, 1);
+  CHECK(ask("B", 1, 1000, 60) == "OK");
+  runFor(5);
+  pins[PIN_FLOAT_A] = HIGH;
+  runFor(1.9);
+  const uint64_t about = simUs + 100000 + 5000000;  // when A's message returns
+  edges.push_back({about - 30000, PIN_FLOAT_B, HIGH});
+  edges.push_back({about + 30000, PIN_FLOAT_B, LOW});
+  std::stable_sort(edges.begin() + (long)nextEdge, edges.end(),
+                   [](const Edge& a, const Edge& b) { return a.us < b.us; });
+  blockNextNotifyMs = 5000;
+  runFor(6);
+  CHECK(pumpOn('B') && safety("TANK_LOW") == 1);
+}
+
+static void heartbeatLossAfterASlowMessageReportsTheRealRunTime() {
+  bootWithHeartbeat();
+  beating = false;
+  Bridge.heartbeat(1, 99);
+  addSignal(PIN_FLOW_B, 13, 0.5, 0, 200, 1);
+  runFor(20);
+  CHECK(ask("B", 1, 2900, 60) == "OK");
+  runFor(38);
+  pins[PIN_FLOAT_A] = HIGH;  // its 2 s filter ends in the pass that sees 60 s without a beat
+  blockNextNotifyMs = 0;
+  runFor(1.9);
+  blockNextNotifyMs = 10000;
+  runFor(11);
+  CHECK(!pumpOn('B') && results("HEARTBEAT_LOST") == 1);
+  CHECK(resultMs() >= 49900 && resultMs() <= 50100);
+}
+
+static void aLongHangIsNotAHeartbeatLoss() {
+  // Beats that waited during the hang are handled between passes, before the next check.
+  bootWithHeartbeat();
+  runFor(14.5);
+  pins[PIN_FLOAT_A] = HIGH;
+  runFor(1.9);
+  blockNextNotifyMs = 70000;
+  runFor(75);
+  CHECK(safety("TANK_LOW") == 1 && safety("HEARTBEAT_LOST") == 0);
+}
+
 static void aGuardCutReportsWhenThePumpStopped() {
   bootWithHeartbeat();
   addSignal(PIN_FLOW_A, 13, 0.5, 0, 31, 1);  // the water stops with the pump
@@ -488,6 +549,10 @@ int main(int argc, char** argv) {
       {"a_slow_bridge_does_not_delay_a_safety_stop", aSlowBridgeDoesNotDelayASafetyStop},
       {"a_slow_message_for_one_bed_does_not_fail_the_other", aSlowMessageForOneBedDoesNotFailTheOther},
       {"missing_flow_is_still_caught_after_a_slow_message", missingFlowIsStillCaughtAfterASlowMessage},
+      {"both_tanks_empty_stop_the_pump_before_any_message", bothTanksEmptyStopThePumpBeforeAnyMessage},
+      {"a_float_bounce_after_a_slow_message_is_filtered", aFloatBounceAfterASlowMessageIsFiltered},
+      {"heartbeat_loss_after_a_slow_message_reports_the_real_run_time", heartbeatLossAfterASlowMessageReportsTheRealRunTime},
+      {"a_long_hang_is_not_a_heartbeat_loss", aLongHangIsNotAHeartbeatLoss},
       {"a_guard_cut_reports_when_the_pump_stopped", aGuardCutReportsWhenThePumpStopped},
       {"the_guard_leaves_normal_runs_alone", theGuardLeavesNormalRunsAlone},
       {"without_the_guard_nothing_runs", withoutTheGuardNothingRuns},
