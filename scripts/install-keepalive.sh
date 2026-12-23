@@ -3,6 +3,7 @@
 # Starts the App at boot and runs app.keepalive every 2 minutes. Can be run again.
 #   Look:   journalctl --user -u suiz-keepalive.service
 #   Remove: systemctl --user disable --now suiz-keepalive.timer
+#           arduino-app-cli properties set default none
 set -euo pipefail
 
 app_dir="$HOME/ArduinoApps/suiz"
@@ -43,10 +44,16 @@ UNIT
 systemctl --user daemon-reload
 systemctl --user enable --now suiz-keepalive.timer
 
-# Without lingering, user timers run only while someone is logged in.
-loginctl enable-linger "$user" || true
-if [[ "$(loginctl show-user "$user" --property=Linger --value)" != yes ]]; then
+# Without lingering, user timers run only while someone is logged in. Needed even
+# if it is already on: "app start" turns it on and "app stop" off again, unless
+# someone else enabled it since.
+if ! loginctl enable-linger "$user" || [[ "$(loginctl show-user "$user" --property=Linger --value)" != yes ]]; then
     echo "The timer stops at logout. Run once: sudo loginctl enable-linger $user" >&2
+    exit 1
+fi
+# One check now, so that a missing database or permission shows here.
+if ! systemctl --user start suiz-keepalive.service; then
+    echo "The check failed: journalctl --user -u suiz-keepalive.service" >&2
     exit 1
 fi
 echo "Keepalive installed: the App starts at boot and is checked every 2 minutes."

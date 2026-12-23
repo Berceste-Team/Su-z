@@ -117,6 +117,10 @@ def _check(
     print(f"keepalive: no new measurement for {(now - state['since']) / 60:.0f} minutes, "
           f"restarting the App (attempt {attempts + 1})", file=sys.stderr, flush=True)
     _app(cli, "stop", STOP_TIMEOUT_S, execute)  # the start below matters, not this result
+    if SQLiteModeLog(database).measurement_only():
+        print("keepalive: measurement-only mode was set meanwhile, the App stays stopped",
+              file=sys.stderr)
+        return 0
     return 0 if _app(cli, "start", START_TIMEOUT_S, execute) else 1
 
 

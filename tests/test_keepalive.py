@@ -100,6 +100,20 @@ def test_nothing_happens_in_measurement_only_mode(board):
     assert board.starts == 1
 
 
+def test_a_switch_to_measurement_only_during_the_stop_cancels_the_start(board):
+    board.reading()
+    board.check(5)
+    execute = board.execute
+
+    def switch(command, timeout):
+        board.modes.set_measurement_only(True)
+        return execute(command, timeout)
+
+    board.execute = switch
+    assert board.check(15) == 0
+    assert board.calls == [["app", "stop", "user:suiz"]]
+
+
 def test_after_a_power_cut_the_app_gets_ten_minutes(board):
     board.reading()
     board.check(500)
@@ -170,8 +184,9 @@ def test_a_broken_state_file_starts_a_new_ten_minutes(board):
 
 
 @pytest.mark.skipif(os.name == "nt", reason="the installer runs in Bash on the board")
-@pytest.mark.parametrize("linger", ["yes", "no"])
-def test_the_installer_writes_and_starts_the_timer(tmp_path, linger):
+@pytest.mark.parametrize("linger, enable_code, run_code, ok", [
+    ("yes", 0, 0, True), ("no", 0, 0, False), ("yes", 1, 0, False), ("yes", 0, 1, False)])
+def test_the_installer_writes_and_starts_the_timer(tmp_path, linger, enable_code, run_code, ok):
     app = tmp_path / "ArduinoApps" / "suiz"
     (app / "python" / "app").mkdir(parents=True)
     (app / "python" / "app" / "keepalive.py").write_text("")
@@ -181,7 +196,9 @@ def test_the_installer_writes_and_starts_the_timer(tmp_path, linger):
     for name in ("systemctl", "arduino-app-cli", "loginctl"):
         (binary / name).write_text(
             f'#!/bin/sh\necho "{name} $*" >> "$LOG"\n'
-            f'case "{name} $1" in "loginctl show-user") echo "{linger}";; esac\n')
+            f'case "{name} $1" in "loginctl show-user") echo "{linger}";;\n'
+            f'"loginctl enable-linger") exit {enable_code};; esac\n'
+            f'case "$*" in "--user start suiz-keepalive.service") exit {run_code};; esac\n')
         (binary / name).chmod(0o755)
     env = {**os.environ, "HOME": str(tmp_path), "LOG": str(log), "USER": "arduino",
            "PATH": str(binary) + os.pathsep + os.environ["PATH"]}
@@ -193,5 +210,6 @@ def test_the_installer_writes_and_starts_the_timer(tmp_path, linger):
     calls = log.read_text()
     assert "enable --now suiz-keepalive.timer" in calls
     assert "arduino-app-cli properties set default user:suiz" in calls
-    assert result.returncode == (0 if linger == "yes" else 1)
-    assert ("sudo loginctl enable-linger" in result.stderr) == (linger == "no")
+    assert (result.returncode == 0) == ok
+    assert ("Keepalive installed" in result.stdout) == ok
+    assert ("sudo loginctl enable-linger" in result.stderr) == (linger == "no" or enable_code == 1)
