@@ -98,6 +98,7 @@ Tüm ekip üyeleri verinin tamamına aynı yollardan erişir.
 | Gözetimli tek doz (M2/E3) | Yalnızca ölçüm modu açıkken: `docker exec -w /app/python suiz-main-1 python -m app.pump_check --bed A --ml 170`. Süre sınırını denemek için `--max-run-s 10`. MCU güvenlik kuralları geçerlidir, istek ve sonuç kaydedilir. Kartta henüz denenmedi |
 | Sketch'i güncellemek | App Lab ile, kartın bulunduğu yerel ağdan |
 | Yatak kilidini açmak (`#76`) | Arıza giderildikten sonra: `docker exec -w /app/python suiz-main-1 python -m app.unlock --bed A`. Hem MCU'daki hem Python'daki kilidi açar, pompa çalıştırmaz. Kartta henüz denenmedi |
+| Uygulamayı ayakta tutmak | Kartta bir kez: `cd ~/Su-z && bash scripts/install-keepalive.sh`. Kart açılınca uygulama kendiliğinden başlar. 2 dakikada bir denetlenir; 10 dakika yeni gerçek ölçüm gelmezse uygulama kapatılıp açılır (20 dakika arayla 3 kez, sonra 2 saatte bir). **Ölçüm modundayken hiçbir şey yapmaz;** kablo ya da su hattında çalışmadan önce ölçüm moduna geçin. Kayıt: `journalctl --user -u suiz-keepalive.service`. Kartta henüz denenmedi |
 
 ### 3.5 Yedekleme ve güvenlik
 
@@ -381,6 +382,7 @@ su-z/
 │   ├── sketch/sketch.ino       ✅ donanımcının MCU güvenlik ve telemetri kodu (PR #61, §4'e göre)
 │   └── python/main.py          ✅ ince giriş: app paketini yükler, runtime'ı bridge kaynağıyla başlatır
 ├── scripts/deploy.sh           ✅ kartta: HEAD'den app/ ve main.py'yi ~/ArduinoApps/suiz/python/'a taşır ve App'i yeniden başlatır
+├── scripts/install-keepalive.sh ✅ kartta: açılışta başlatma ve 2 dakikalık denetim (app/keepalive.py)
 ├── simulation/
 │   ├── mock_sensors.py         ✅ sahte sensör verisi
 │   └── water_balance.py        fizik tabanlı simülatör (model ön eğitimi)
