@@ -72,7 +72,7 @@ class Setup:
                                clock=lambda: self.clock)
         backup = BedTimer(
             bed="B", schedule=TimerSchedule(), hydraulics=HYDRAULICS_B, sender=sender,
-            decisions=self.decisions, modes=self.modes, policy="backup_dose", is_synthetic=False,
+            decisions=self.decisions, events=self.events, modes=self.modes, policy="backup_dose", is_synthetic=False,
         )
         self.rule = BedBRule(
             config=rule_config or config(), hydraulics=HYDRAULICS_B, store=self.store,
@@ -129,6 +129,21 @@ def test_dry_soil_asks_for_one_dose_part_and_records_why(setup):
     assert "asked from the MCU" in decision.reason
     command, = setup.commands.read()
     assert command.answer == "OK"
+
+
+def test_a_lock_the_mcu_forgot_in_a_restart_still_holds_the_rule(setup):  # #76
+    for hours in (6, 3):
+        setup.clock = NOW - timedelta(hours=hours)
+        setup.readings(setup.clock, DRY, DRY)
+        req_id = setup.tick(setup.clock).req_id
+        setup.events.save_result(
+            IrrigationResult(1, req_id, "B", "aborted", "NO_FLOW", 3000, 0),
+            received_at=setup.clock + timedelta(seconds=3), is_synthetic=False)
+    setup.readings(NOW, DRY, DRY)
+    setup.tick()
+    assert len(setup.bridge.calls) == 2  # the fake MCU would have said OK
+    decision = setup.last().decision
+    assert decision.action == "wait" and "locked" in decision.reason
 
 
 def test_wet_soil_waits(setup):
@@ -516,7 +531,8 @@ def test_the_rule_dose_must_fit_fifty_seconds_of_flow(tmp_path, flow, dose, fits
     setup = Setup(tmp_path / "suiz.sqlite")
     sender = CommandSender(setup.bridge, setup.commands, is_synthetic=False)
     backup = BedTimer(bed="B", schedule=TimerSchedule(), hydraulics=HYDRAULICS_B, sender=sender,
-                      decisions=setup.decisions, modes=setup.modes, policy="backup_dose",
+                      decisions=setup.decisions, events=setup.events,
+                      modes=setup.modes, policy="backup_dose",
                       is_synthetic=False)
     values = dict(
         config=config(dose_mm=dose),
@@ -537,7 +553,8 @@ def test_backup_timer_must_be_bed_b_backup_dose(tmp_path):
     sender = CommandSender(setup.bridge, setup.commands, is_synthetic=False)
     for bed, policy in (("A", "backup_dose"), ("B", "timer")):
         backup = BedTimer(bed=bed, schedule=TimerSchedule(), hydraulics=HYDRAULICS_B,
-                          sender=sender, decisions=setup.decisions, modes=setup.modes, policy=policy,
+                          sender=sender, decisions=setup.decisions, events=setup.events,
+                      modes=setup.modes, policy=policy,
                           is_synthetic=False)
         with pytest.raises(ValueError):
             BedBRule(config=config(), hydraulics=HYDRAULICS_B, store=setup.store,

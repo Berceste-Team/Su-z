@@ -14,7 +14,8 @@ Python only asks; the MCU safety rules decide (§4.4):
 - OK, any other rejection, a Bridge failure or an answer that was not stored:
   the slot is closed and the request is not resent (rule 4). The answer is in
   the command log.
-- Dose held back by the caller (bed B's water budget): the slot is recorded as
+- Dose held back by the caller (bed B's water budget) or by a limit the MCU may
+  have forgotten in a restart (run_limits, #76): the slot is recorded as
   not watered, with the cause, and never made up.
 - Python not running at the slot time: the dose is still given within the
   grace period; later, the slot is recorded as missed and not watered.
@@ -31,7 +32,9 @@ from math import ceil
 from app.control.commands import CommandOutcome, CommandSender, IrrigationRequest
 from app.ingest.contract import BEDS, MCU_MAX_RUN_S, MCU_MIN_INTERVAL_S
 from app.policy.budget import BedHydraulics
+from app.policy.run_limits import RunLimits
 from app.storage.decisions import Decision, SQLiteDecisionLog
+from app.storage.events import SQLiteEventLog
 from app.storage.mode import MeasurementOnlyActive, SQLiteModeLog
 
 logger = logging.getLogger(__name__)
@@ -101,6 +104,7 @@ class BedTimer:
         hydraulics: BedHydraulics,
         sender: CommandSender,
         decisions: SQLiteDecisionLog,
+        events: SQLiteEventLog,
         modes: SQLiteModeLog,
         policy: str = "timer",
         is_synthetic: bool,
@@ -119,6 +123,8 @@ class BedTimer:
         self._sender = sender
         self._decisions = decisions
         self._modes = modes
+        self._limits = RunLimits(bed=bed, commands=sender.log, events=events,
+                                 is_synthetic=is_synthetic)
         self._policy = policy
         self._is_synthetic = is_synthetic
         self._pulses = hydraulics.mm_to_pulses(schedule.dose_mm)
@@ -164,6 +170,7 @@ class BedTimer:
             ))
             return None
 
+        held_back = held_back or self._limits.reason(now, self._pulses)
         if held_back is not None:
             reason = (f"{self._policy} dose for slot {slot:%H:%M} held back: {held_back}; "
                       "not watered, not made up later")

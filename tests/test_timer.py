@@ -10,6 +10,7 @@ from app.policy.budget import BedHydraulics
 from app.policy.timer import TURKEY, BedTimer, TimerSchedule
 from app.storage.commands import SQLiteCommandLog
 from app.storage.decisions import SQLiteDecisionLog
+from app.storage.events import SQLiteEventLog
 from app.storage.mode import SQLiteModeLog
 
 
@@ -40,7 +41,12 @@ def logs(tmp_path):
     commands.initialize()
     decisions.initialize()
     SQLiteModeLog(path).initialize()
+    SQLiteEventLog(path).initialize()
     return commands, decisions
+
+
+def events_of(logs):
+    return SQLiteEventLog(logs[1]._path)
 
 
 def modes_of(logs):
@@ -57,7 +63,7 @@ def make_timer(logs, bridge, *, policy="timer", bed="A", synthetic=True, schedul
         hydraulics=BED_A,
         sender=sender,
         decisions=decisions,
-        modes=modes_of(logs),
+        events=events_of(logs), modes=modes_of(logs),
         policy=policy,
         is_synthetic=synthetic,
     )
@@ -209,7 +215,7 @@ def test_backup_dose_reuses_the_schedule_for_bed_b(logs):
     sender = CommandSender(bridge, commands, is_synthetic=True, clock=lambda: at(18, 18))
     timer = BedTimer(
         bed="B", schedule=TimerSchedule(), hydraulics=hydraulics_b, sender=sender,
-        decisions=decisions, modes=modes_of(logs), policy="backup_dose", is_synthetic=True,
+        decisions=decisions, events=events_of(logs), modes=modes_of(logs), policy="backup_dose", is_synthetic=True,
     )
 
     timer.tick(at(18, 18, 0))
@@ -229,7 +235,7 @@ def test_a_dose_must_fit_fifty_seconds_of_flow(logs, bed, policy, flow, dose, fi
         bed=bed, policy=policy, schedule=TimerSchedule(dose_mm=dose),
         hydraulics=BedHydraulics(area_m2=0.17, pulses_per_liter=1896, flow_l_per_min=flow),
         sender=CommandSender(FakeBridge(), commands, is_synthetic=True),
-        decisions=decisions, modes=modes_of(logs), is_synthetic=True,
+        decisions=decisions, events=events_of(logs), modes=modes_of(logs), is_synthetic=True,
     )
     if fits:
         BedTimer(**values)
@@ -244,7 +250,7 @@ def test_slots_of_timer_and_backup_policies_do_not_mix(logs):
 
     bridge = FakeBridge("OK")
     backup_a, clock = make_timer(logs, bridge, bed="A", policy="backup_dose")
-    tick(backup_a, clock, at(18, 8, 5))
+    tick(backup_a, clock, at(18, 8, 30))  # over 20 minutes after the first run (#76)
     assert len(bridge.calls) == 1  # each policy tracks its own slots
 
 
@@ -317,7 +323,7 @@ def test_timer_and_sender_must_agree_on_synthetic(logs):
     real_sender = CommandSender(FakeBridge(), commands, is_synthetic=False)
     with pytest.raises(ValueError, match="sender"):
         BedTimer(bed="A", schedule=TimerSchedule(), hydraulics=BED_A, sender=real_sender,
-                 decisions=decisions, modes=modes_of(logs), is_synthetic=True)
+                 decisions=decisions, events=events_of(logs), modes=modes_of(logs), is_synthetic=True)
     assert real_sender.is_synthetic is False
 
 

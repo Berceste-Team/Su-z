@@ -23,7 +23,8 @@ Every decision period:
    - the dose fits the budget and the 72-hour window (README §7.5 condition 3).
      Water is counted from the MCU results; a request that may have watered
      but has no result yet is counted at its full target until the result
-     arrives (Hilal's review of #69).
+     arrives (Hilal's review of #69), and
+   - no limit that the MCU may have forgotten in a restart forbids it (#76).
 Python only asks; the MCU safety rules decide (§4.4). As in the timer (#60),
 the irrigate decision is recorded and linked to its command before the request
 goes out, so the trail survives a storage error; the MCU answer is in the
@@ -40,15 +41,14 @@ from math import isfinite
 from types import MappingProxyType
 
 from app.control.commands import (
-    IRRIGATE,
-    NOT_SENT,
     CommandOutcome,
     CommandSender,
     IrrigationRequest,
 )
 from app.ingest.calibration import ProbeCalibration
-from app.ingest.contract import BEDS, IRRIGATE_REJECT_CODES
+from app.ingest.contract import BEDS
 from app.policy.budget import BedHydraulics, Delivery, WaterBudget
+from app.policy.run_limits import RunLimits, may_have_watered
 from app.policy.timer import DEFAULT_PART_S, BedTimer, max_run_s_for
 from app.quality.checks import check_soil
 from app.storage.commands import CommandRecord, SQLiteCommandLog
@@ -130,6 +130,8 @@ class BedBRule:
         self._commands = commands
         self._decisions = decisions
         self._modes = modes
+        self._limits = RunLimits(bed=BED, commands=commands, events=events,
+                                 is_synthetic=is_synthetic)
         self._sender = sender
         self._backup = backup
         self._is_synthetic = is_synthetic
@@ -191,6 +193,10 @@ class BedBRule:
         if over_budget is not None:
             state = "kritik_su" if self._config.dose_mm > inputs["remaining_mm"] else None
             return self._wait(now, state, inputs, f"{level}: {over_budget}")
+
+        limited = self._limits.reason(now, self._pulses)
+        if limited is not None:
+            return self._wait(now, None, inputs, f"{level}: {limited}")
 
         decision_id = self._open_decision()
         if decision_id is None:
@@ -325,9 +331,7 @@ class BedBRule:
         """A bed's irrigate requests sent by now that were not rejected or left unsent."""
         return [
             record for record in self._commands.read(is_synthetic=self._is_synthetic)
-            if record.bed == bed and record.kind == IRRIGATE and record.sent_at <= now
-            and record.answer not in IRRIGATE_REJECT_CODES
-            and not (record.error or "").startswith(NOT_SENT)
+            if record.bed == bed and record.sent_at <= now and may_have_watered(record)
         ]
 
     def _last_accepted(self, now: datetime) -> datetime | None:
