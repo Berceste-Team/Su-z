@@ -635,18 +635,18 @@ static void theWatchdogNeedsTheControlThread() {
   CHECK(simUs - watchdogFedUs > 900000);
 }
 
-static void aLongHeartbeatLossRestartsTheMcuOnce() {
-  boot();
-  runFor(1200);  // Python never came: no restart loop
-  CHECK(simUs - watchdogFedUs < 10000);
-  Bridge.heartbeat(1, 1);
-  runFor(590);
-  CHECK(simUs - watchdogFedUs < 10000);
-  Bridge.heartbeat(1, 2);
-  runFor(599);
-  CHECK(simUs - watchdogFedUs < 10000);
-  runFor(10);
-  CHECK(simUs - watchdogFedUs > 8000000);
+static void aLongHeartbeatLossRecoversWithoutAReset() {
+  // A reset would leave the MCU in the loader until someone starts the app.
+  bootWithHeartbeat();
+  beating = false;
+  for (int minute = 0; minute < 30; minute++) {
+    runFor(60);
+    CHECK(simUs - watchdogFedUs < 10000);
+  }
+  CHECK(safety("HEARTBEAT_LOST") == 1 && ask("A", 1, 300, 60) == "BUSY");
+  beating = true;
+  runFor(1);
+  CHECK(ask("A", 2, 300, 60) == "OK");
 }
 
 static void aSilentControlThreadStopsNewRuns() {
@@ -742,7 +742,7 @@ int main(int argc, char** argv) {
       {"a_reading_shows_a_pump_that_started_meanwhile", aReadingShowsAPumpThatStartedMeanwhile},
       {"an_adc_error_is_sent_as_unreadable", anAdcErrorIsSentAsUnreadable},
       {"the_watchdog_needs_the_control_thread", theWatchdogNeedsTheControlThread},
-      {"a_long_heartbeat_loss_restarts_the_mcu_once", aLongHeartbeatLossRestartsTheMcuOnce},
+      {"a_long_heartbeat_loss_recovers_without_a_reset", aLongHeartbeatLossRecoversWithoutAReset},
       {"a_silent_control_thread_stops_new_runs", aSilentControlThreadStopsNewRuns},
       {"flow_is_counted_through_pump_noise", flowIsCountedThroughPumpNoise},
       {"a_constant_level_is_not_flow", aConstantLevelIsNotFlow},

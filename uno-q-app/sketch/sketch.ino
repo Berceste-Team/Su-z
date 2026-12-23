@@ -71,12 +71,13 @@ static constexpr uint32_t CONTROL_STALE_MS     = 1000UL;      // no new run if t
 static constexpr size_t   CONTROL_STACK_SIZE   = 2048;
 static constexpr int      CONTROL_PRIORITY     = 1;           // above loop() and the Bridge thread
 
-// Hardware watchdog (IWDG): restarts the MCU, with the pumps off, if the control
-// thread stops, e.g. after a crash. Uploads are safe: they start with a reset.
+// Hardware watchdog (IWDG): resets the MCU, which turns the pumps off, if the
+// control thread stops, e.g. after a crash. The board's loader then waits: the
+// sketch runs again only after "arduino-app-cli app start". Uploads are safe,
+// they begin with a reset.
 static constexpr uintptr_t WATCHDOG_BASE       = 0x40003000UL;
 static constexpr uint32_t WATCHDOG_DIVIDER     = 4;           // 32 kHz / 64
 static constexpr uint32_t WATCHDOG_RELOAD      = 0xFFF;       // 4096 steps = about 8 s
-static constexpr uint32_t RESTART_AFTER_LOSS_MS = 600000UL;   // heartbeat lost for 10 min
 
 static constexpr uint8_t  EVENT_CAPACITY       = 32;          // messages waiting for loop()
 
@@ -568,10 +569,8 @@ static void updateActiveRun(uint32_t nowMs) {
   }
 }
 
-// Started after setup. It is no longer fed when the heartbeat, once seen, has been
-// lost for 10 minutes: a restart registers the Bridge functions again, which is
-// needed if only the Linux router restarted. The pumps are off in that state.
-static void feedWatchdog(uint32_t nowMs) {
+// Started after setup. A lost heartbeat is no reason to reset: it recovers by itself.
+static void feedWatchdog() {
   static bool started = false;
   if (!g_setupDone) return;
   if (!started) {
@@ -581,8 +580,6 @@ static void feedWatchdog(uint32_t nowMs) {
     sys_write32(WATCHDOG_DIVIDER, WATCHDOG_BASE + 0x04);
     sys_write32(WATCHDOG_RELOAD, WATCHDOG_BASE + 0x08);
   }
-  if (g_heartbeatSeen && g_heartbeatLost &&
-      (uint32_t)(nowMs - g_lastHeartbeatMs) >= RESTART_AFTER_LOSS_MS) return;
   sys_write32(0xAAAA, WATCHDOG_BASE);                   // KR: feed
 }
 
@@ -594,7 +591,7 @@ static void controlStep() {
   updateActiveRun(nowMs);
   g_controlTickMs  = nowMs;
   g_controlRunning = true;
-  feedWatchdog(nowMs);
+  feedWatchdog();
 }
 
 static void controlThread(void*, void*, void*) {
