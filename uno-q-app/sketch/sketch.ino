@@ -117,6 +117,8 @@ static volatile bool     g_guardReady   = false;
 static volatile bool     g_guardArmed   = false;
 static volatile uint32_t g_guardStartMs = 0;
 static volatile uint32_t g_guardLimitMs = 0;
+static volatile bool     g_guardCut     = false;  // the guard ended this run
+static volatile uint32_t g_guardCutMs   = 0;
 static struct k_thread   g_guardThread;
 
 static void pumpGuardThread(void*, void*, void*) {
@@ -125,6 +127,10 @@ static void pumpGuardThread(void*, void*, void*) {
     if (g_guardArmed && (uint32_t)(millis() - g_guardStartMs) >= g_guardLimitMs) {
       digitalWrite(PIN_PUMP_A, LOW);
       digitalWrite(PIN_PUMP_B, LOW);
+      if (!g_guardCut) {
+        g_guardCutMs = millis();
+        g_guardCut   = true;
+      }
     }
     k_msleep(GUARD_CHECK_MS);
   }
@@ -139,6 +145,7 @@ static void startPumpGuard() {
 
 static void armPumpGuard(uint32_t startMs, uint32_t maxRunMs) {
   g_guardArmed   = false;
+  g_guardCut     = false;
   g_guardStartMs = startMs;
   g_guardLimitMs = maxRunMs + GUARD_MARGIN_MS;
   g_guardArmed   = true;
@@ -293,7 +300,8 @@ static void stopActiveRun(const char* result, const char* reason,
   BedState& b = g_beds[g_run.bedIdx];
   cutActivePump();
 
-  uint32_t runMs  = (uint32_t)(nowMs - g_run.startMs);
+  // After a stuck loop() nowMs is late: the pump stopped when the guard cut it
+  uint32_t runMs  = (uint32_t)((g_guardCut ? g_guardCutMs : nowMs) - g_run.startMs);
   uint32_t pulses = (uint32_t)(readFlowPulses(g_run.bedIdx) - g_run.startPulses);
   int32_t  reqId  = g_run.reqId;
 
@@ -485,8 +493,12 @@ static void updateHeartbeat(uint32_t nowMs) {
   }
 }
 
-static void updateActiveRun(uint32_t nowMs) {
+static void updateActiveRun() {
   if (!g_run.running) return;
+
+  // Own clock reading: an earlier message in this pass can have blocked for
+  // seconds, and an old time here would look like missing flow
+  const uint32_t nowMs = millis();
 
   BedState& b = g_beds[g_run.bedIdx];
   uint32_t elapsedMs = (uint32_t)(nowMs - g_run.startMs);
@@ -580,7 +592,7 @@ void loop() {
   // 1. Continuous safety checks
   updateFloatSwitches(nowMs);
   updateHeartbeat(nowMs);
-  updateActiveRun(nowMs);
+  updateActiveRun();
 
   // 2. Per-bed telemetry (60 s normal, 30 s for 15 min after irrigation, 10 s
   // until the first heartbeat, which Python sends only after fresh readings)

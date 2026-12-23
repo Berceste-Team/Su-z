@@ -171,7 +171,7 @@ Bu bölüm donanımcı ile yazılım ekibinin ortak referansıdır. **Sketch ve 
 | Mesaj | Ne zaman | Alanlar (sırayla) |
 | --- | --- | --- |
 | `suiz_ambient` | Her periyotta bir kez (DHT22 iki yatağa ortak) | `v`, `seq`, `up_ms`, `air_temp_c` (float), `air_rh_pct` (float), `dht_st` (0 normal, 1 okunamadı). `dht_st = 1` ise `air_temp_c` ve `air_rh_pct` **ikisi de** `-1` gönderilir; böylece gerçek −1 °C ile "okunamadı" karışmaz. Pompa çalışırken DHT22 okunmaz (kütüphane okuma sırasında kesmeleri birkaç ms kapatır, akış darbesi kaçabilir); o periyodun okuması pompa durunca yapılıp gönderilir |
-| `suiz_irrigation_result` | Kabul edilen (`"OK"` dönülen) her sulama bittiğinde, tam olarak bir kez. Reddedilen istek için gönderilmez; ret, `suiz_irrigate`'in anında döndürdüğü koddur (28 Kasım 2026 kararı, #11) | `v`, `req_id` (int), `bed`, `result` (`"done"` ya da `"aborted"`), `reason` (kod, §4.5), `run_ms` (int), `pulses` (bu sulamadaki darbe) |
+| `suiz_irrigation_result` | Kabul edilen (`"OK"` dönülen) her sulama bittiğinde, tam olarak bir kez. Reddedilen istek için gönderilmez; ret, `suiz_irrigate`'in anında döndürdüğü koddur (28 Kasım 2026 kararı, #11) | `v`, `req_id` (int), `bed`, `result` (`"done"` ya da `"aborted"`), `reason` (kod, §4.5), `run_ms` (int; pompanın açık kaldığı süre, pompayı bekçi kapattıysa o ana kadar), `pulses` (bu sulamadaki darbe) |
 | `suiz_safety` | Güvenlik olayı anında | `v`, `bed` (`"A"`, `"B"` ya da genel olaylar için `"-"`), `code` (§4.5), `up_ms` |
 
 ### 4.4 Python → MCU
