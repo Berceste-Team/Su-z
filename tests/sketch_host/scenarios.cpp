@@ -38,7 +38,19 @@ unsigned long micros() { return (uint32_t)simUs; }
 void pinMode(int pin, int mode) { pinModes[pin] = mode; }
 void digitalWrite(int pin, int level) { pins[pin] = level; }
 int digitalRead(int pin) { return pins[pin]; }
-int analogRead(int) { return 2100; }
+static int adcValue = 2100;
+void (*duringAdc)() = nullptr;  // the Bridge thread can handle a request here
+int analogRead(int) {
+  if (duringAdc) { auto f = duringAdc; duringAdc = nullptr; f(); }
+  return adcValue;
+}
+static bool watchdogOn = false;
+static uint64_t watchdogFedUs = 0;
+void sys_write32(uint32_t value, uintptr_t address) {
+  if (address != 0x40003000) return;
+  if (value == 0xCCCC) watchdogOn = true;
+  if (value == 0xAAAA) watchdogFedUs = simUs;
+}
 void analogReadResolution(int) {}
 int digitalPinToInterrupt(int pin) { return pin; }
 void attachInterrupt(int pin, void (*handler)(), int mode) {
@@ -446,7 +458,7 @@ static void heartbeatLossAfterASlowMessageReportsTheRealRunTime() {
 }
 
 static void aLongHangIsNotAHeartbeatLoss() {
-  // Beats that waited during the hang are handled between passes, before the next check.
+  // Worst case: the beats are handled only after the hang.
   bootWithHeartbeat();
   runFor(14.5);
   pins[PIN_FLOAT_A] = HIGH;
@@ -575,6 +587,68 @@ static void withoutTheControlThreadNothingRuns() {
   CHECK(ask("A", 1, 300, 60) == "BUSY" && !pumpOn('A'));
 }
 
+static void pumpNoiseOnTheFloatPinsIsFiltered() {  // 20 Dec: spikes on D4/D5 as well
+  bootWithHeartbeat();
+  addSignal(PIN_FLOW_A, 10, 0.5, 0, 200, 1);
+  addSignal(PIN_FLOAT_A, 0, 0, 4700, 30, 2);
+  CHECK(ask("A", 1, 2900, 60) == "OK");
+  runFor(20);
+  CHECK(pumpOn('A') && safety("TANK_LOW") == 0);  // water present: noise is no empty tank
+  edges.clear();
+  nextEdge = 0;
+  pins[PIN_FLOAT_A] = HIGH;
+  addSignal(PIN_FLOW_A, 10, 0.5, 0, 200, 3);
+  addSignal(PIN_FLOAT_A, 0, 0, 4700, 30, 4);
+  const double off = secondsUntilOff('A', 30);
+  CHECK(off >= 1.9 && off < 3.5);
+}
+
+static void aReadingShowsAPumpThatStartedMeanwhile() {
+  bootWithHeartbeat();
+  runFor(50);
+  duringAdc = [] { CHECK(ask("A", 1, 300, 60) == "OK"); };
+  const int before = countOf("suiz_reading", 1, "A");
+  while (countOf("suiz_reading", 1, "A") == before) runFor(0.01);
+  for (auto it = messages.rbegin(); it != messages.rend(); ++it) {
+    if (it->name == "suiz_reading" && it->args[1] == "A") { CHECK(it->args[10] == "1"); break; }
+  }
+}
+
+static void anAdcErrorIsSentAsUnreadable() {
+  bootWithHeartbeat();
+  adcValue = -22;
+  runFor(61);
+  const Message& m = last("suiz_reading");
+  CHECK(m.args[4] == "-1" && m.args[5] == "-1" && m.args[6] == "1" && m.args[7] == "1");
+}
+
+static void theWatchdogNeedsTheControlThread() {
+  boot();
+  runFor(1);
+  CHECK(watchdogOn && simUs - watchdogFedUs < 10000);
+  beating = true;
+  runFor(5);
+  advanceTo(simUs + 100000000ULL);  // a stuck loop is no reason to restart
+  CHECK(simUs - watchdogFedUs < 10000);
+  controlEntry = nullptr;
+  runFor(1);
+  CHECK(simUs - watchdogFedUs > 900000);
+}
+
+static void aLongHeartbeatLossRestartsTheMcuOnce() {
+  boot();
+  runFor(1200);  // Python never came: no restart loop
+  CHECK(simUs - watchdogFedUs < 10000);
+  Bridge.heartbeat(1, 1);
+  runFor(590);
+  CHECK(simUs - watchdogFedUs < 10000);
+  Bridge.heartbeat(1, 2);
+  runFor(599);
+  CHECK(simUs - watchdogFedUs < 10000);
+  runFor(10);
+  CHECK(simUs - watchdogFedUs > 8000000);
+}
+
 static void aSilentControlThreadStopsNewRuns() {
   bootWithHeartbeat();
   controlEntry = nullptr;  // the thread no longer runs
@@ -664,6 +738,11 @@ int main(int argc, char** argv) {
       {"a_stuck_loop_reports_when_the_pump_stopped", aStuckLoopReportsWhenThePumpStopped},
       {"a_normal_run_reaches_its_target", aNormalRunReachesItsTarget},
       {"without_the_control_thread_nothing_runs", withoutTheControlThreadNothingRuns},
+      {"pump_noise_on_the_float_pins_is_filtered", pumpNoiseOnTheFloatPinsIsFiltered},
+      {"a_reading_shows_a_pump_that_started_meanwhile", aReadingShowsAPumpThatStartedMeanwhile},
+      {"an_adc_error_is_sent_as_unreadable", anAdcErrorIsSentAsUnreadable},
+      {"the_watchdog_needs_the_control_thread", theWatchdogNeedsTheControlThread},
+      {"a_long_heartbeat_loss_restarts_the_mcu_once", aLongHeartbeatLossRestartsTheMcuOnce},
       {"a_silent_control_thread_stops_new_runs", aSilentControlThreadStopsNewRuns},
       {"flow_is_counted_through_pump_noise", flowIsCountedThroughPumpNoise},
       {"a_constant_level_is_not_flow", aConstantLevelIsNotFlow},

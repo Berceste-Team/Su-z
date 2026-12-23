@@ -71,6 +71,13 @@ static constexpr uint32_t CONTROL_STALE_MS     = 1000UL;      // no new run if t
 static constexpr size_t   CONTROL_STACK_SIZE   = 2048;
 static constexpr int      CONTROL_PRIORITY     = 1;           // above loop() and the Bridge thread
 
+// Hardware watchdog (IWDG): restarts the MCU, with the pumps off, if the control
+// thread stops, e.g. after a crash. Uploads are safe: they start with a reset.
+static constexpr uintptr_t WATCHDOG_BASE       = 0x40003000UL;
+static constexpr uint32_t WATCHDOG_DIVIDER     = 4;           // 32 kHz / 64
+static constexpr uint32_t WATCHDOG_RELOAD      = 0xFFF;       // 4096 steps = about 8 s
+static constexpr uint32_t RESTART_AFTER_LOSS_MS = 600000UL;   // heartbeat lost for 10 min
+
 static constexpr uint8_t  EVENT_CAPACITY       = 32;          // messages waiting for loop()
 
 static constexpr uint8_t  DAILY_LOG_CAPACITY   = 80;          // >72 max runs in 24 h
@@ -160,9 +167,7 @@ struct BedState {
 
   // Float switch 2 s debounce
   bool        tankOk;
-  bool        floatPending;
-  bool        floatCandidate;
-  uint32_t    floatChangeStartMs;
+  uint32_t    floatOtherMs;  // how long the pin has disagreed with tankOk
 
   // Safety state
   bool        locked;
@@ -177,8 +182,8 @@ struct BedState {
 };
 
 static BedState g_beds[2] = {
-  {"A", PIN_SOIL_A5, PIN_SOIL_A10, PIN_FLOAT_A, PIN_PUMP_A, 0, 0, 0, false, false, false, false, 0, false, 0, false, 0, {}, 0, 0},
-  {"B", PIN_SOIL_B5, PIN_SOIL_B10, PIN_FLOAT_B, PIN_PUMP_B, 0, 0, 0, false, false, false, false, 0, false, 0, false, 0, {}, 0, 0}
+  {"A", PIN_SOIL_A5, PIN_SOIL_A10, PIN_FLOAT_A, PIN_PUMP_A, 0, 0, 0, false, false, 0, false, 0, false, 0, {}, 0, 0},
+  {"B", PIN_SOIL_B5, PIN_SOIL_B10, PIN_FLOAT_B, PIN_PUMP_B, 0, 0, 0, false, false, 0, false, 0, false, 0, {}, 0, 0}
 };
 
 // Active single-pump irrigation state (only 1 pump can run at a time)
@@ -255,6 +260,7 @@ static int readSoilMedian(uint8_t pin) {
   int samples[ADC_MEDIAN_SAMPLES];
   for (uint8_t i = 0; i < ADC_MEDIAN_SAMPLES; i++) {
     samples[i] = analogRead(pin);
+    if (samples[i] < 0) return -1;  // driver error: "not readable" in the contract
   }
   // Simple insertion sort for 9 elements
   for (uint8_t i = 1; i < ADC_MEDIAN_SAMPLES; i++) {
@@ -274,10 +280,10 @@ static Event   g_events[EVENT_CAPACITY];
 static uint8_t g_eventHead  = 0;
 static uint8_t g_eventCount = 0;
 
-// Call with the lock. While loop() is stuck no run can start, so at most one
-// result waits: the last place is kept for it and extra safety events are dropped.
+// Call with the lock. If loop() is stuck for so long that the queue fills, extra
+// safety events are dropped; the last places are kept for irrigation results.
 static void queueEvent(const Event& event) {
-  const uint8_t limit = event.isResult ? EVENT_CAPACITY : (uint8_t)(EVENT_CAPACITY - 1);
+  const uint8_t limit = event.isResult ? EVENT_CAPACITY : (uint8_t)(EVENT_CAPACITY - 4);
   if (g_eventCount >= limit) return;
   g_events[(g_eventHead + g_eventCount) % EVENT_CAPACITY] = event;
   g_eventCount++;
@@ -350,12 +356,13 @@ static void sendBedReading(uint8_t bedIdx) {
   int st5  = (s5  < ADC_NORMAL_MIN || s5  > ADC_NORMAL_MAX) ? 1 : 0;
   int st10 = (s10 < ADC_NORMAL_MIN || s10 > ADC_NORMAL_MAX) ? 1 : 0;
 
-  // pump_on stays 1 if the pump stopped while the ADC was read. It cannot start
-  // meanwhile: requests are handled between two passes of loop().
+  // pump_on is 1 if the pump ran at the start or the end of the ADC reads. The
+  // Bridge thread can also handle a request, so a run can start meanwhile.
   uint32_t pulses, upMs;
   int tankOk;
   {
     StateLock lock;
+    pumpOn = pumpOn || (g_run.running && g_run.bedIdx == bedIdx);
     pulses = readFlowPulses(bedIdx);
     tankOk = b.tankOk ? 1 : 0;
     upMs   = millis();
@@ -487,20 +494,23 @@ String onResetLock(int v, String bedStr) {
 // ---------------------------------------------------------------------------
 // Control thread: every stop condition, independent of loop() and the Bridge
 // ---------------------------------------------------------------------------
+// The pin must disagree for 2 s. A sample that agrees takes back four steps, not
+// the whole time, so a pump noise spike cannot keep an empty tank hidden.
 static void updateFloatSwitches(uint32_t nowMs) {
+  uint32_t stepMs = (uint32_t)(nowMs - g_controlTickMs);
+  if (stepMs > 10 * CONTROL_PERIOD_MS) stepMs = 10 * CONTROL_PERIOD_MS;
   for (uint8_t i = 0; i < 2; i++) {
     BedState& b = g_beds[i];
     bool rawOk = (digitalRead(b.pinFloat) == LOW);
 
     if (rawOk == b.tankOk) {
-      b.floatPending = false;
-    } else if (!b.floatPending || b.floatCandidate != rawOk) {
-      b.floatPending = true;
-      b.floatCandidate = rawOk;
-      b.floatChangeStartMs = nowMs;
-    } else if ((uint32_t)(nowMs - b.floatChangeStartMs) >= FLOAT_DEBOUNCE_MS) {
+      b.floatOtherMs = (b.floatOtherMs > 4 * stepMs) ? b.floatOtherMs - 4 * stepMs : 0;
+      continue;
+    }
+    b.floatOtherMs += stepMs;
+    if (b.floatOtherMs >= FLOAT_DEBOUNCE_MS) {
       b.tankOk = rawOk;
-      b.floatPending = false;
+      b.floatOtherMs = 0;
       if (!b.tankOk) {
         queueSafety(b.name, "TANK_LOW", nowMs);
         if (g_run.running && g_run.bedIdx == i) {
@@ -558,6 +568,24 @@ static void updateActiveRun(uint32_t nowMs) {
   }
 }
 
+// Started after setup. It is no longer fed when the heartbeat, once seen, has been
+// lost for 10 minutes: a restart registers the Bridge functions again, which is
+// needed if only the Linux router restarted. The pumps are off in that state.
+static void feedWatchdog(uint32_t nowMs) {
+  static bool started = false;
+  if (!g_setupDone) return;
+  if (!started) {
+    started = true;
+    sys_write32(0xCCCC, WATCHDOG_BASE);                 // KR: start
+    sys_write32(0x5555, WATCHDOG_BASE);                 // KR: unlock PR and RLR
+    sys_write32(WATCHDOG_DIVIDER, WATCHDOG_BASE + 0x04);
+    sys_write32(WATCHDOG_RELOAD, WATCHDOG_BASE + 0x08);
+  }
+  if (g_heartbeatSeen && g_heartbeatLost &&
+      (uint32_t)(nowMs - g_lastHeartbeatMs) >= RESTART_AFTER_LOSS_MS) return;
+  sys_write32(0xAAAA, WATCHDOG_BASE);                   // KR: feed
+}
+
 static void controlStep() {
   StateLock lock;
   const uint32_t nowMs = millis();  // read under the lock: never older than stored times
@@ -566,6 +594,7 @@ static void controlStep() {
   updateActiveRun(nowMs);
   g_controlTickMs  = nowMs;
   g_controlRunning = true;
+  feedWatchdog(nowMs);
 }
 
 static void controlThread(void*, void*, void*) {
@@ -659,7 +688,7 @@ void loop() {
   }
 
   // 3. Ambient DHT22 (deferred while any pump is running to protect flow ISRs).
-  // A pump cannot start during the read: requests are handled after loop().
+  // A pump that starts during the read can lose a few ms of pulses at most.
   if ((uint32_t)(nowMs - g_lastAmbientMs) >= normalMs) {
     g_lastAmbientMs = nowMs;
     g_ambientDue = true;
