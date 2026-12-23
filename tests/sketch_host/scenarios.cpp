@@ -354,6 +354,51 @@ static void aSlowBridgeDoesNotDelayASafetyStop() {  // #74
   }
 }
 
+static void aSlowMessageForOneBedDoesNotFailTheOther() {
+  bootWithHeartbeat();
+  addSignal(PIN_FLOW_A, 13, 0.5, 0, 100, 1);
+  CHECK(ask("A", 1, 335, 60) == "OK");
+  runFor(5);
+  pins[PIN_FLOAT_B] = HIGH;
+  runFor(1.9);
+  blockNextNotifyMs = 5000;  // B's TANK_LOW hangs while A's water keeps flowing
+  runFor(6);
+  CHECK(safety("TANK_LOW") == 1 && pumpOn('A') && safety("NO_FLOW") == 0);
+  runFor(20);
+  CHECK(!pumpOn('A') && results("OK") == 1 && resultPulses() == 335);
+}
+
+static void missingFlowIsStillCaughtAfterASlowMessage() {
+  bootWithHeartbeat();
+  addSignal(PIN_FLOW_A, 13, 0.5, 0, 7.5, 1);  // the water stops during the hang
+  CHECK(ask("A", 1, 335, 60) == "OK");
+  runFor(5);
+  pins[PIN_FLOAT_B] = HIGH;
+  runFor(1.9);
+  blockNextNotifyMs = 5000;
+  runFor(5.2);
+  CHECK(safety("TANK_LOW") == 1);
+  runFor(3.1);
+  CHECK(!pumpOn('A') && results("NO_FLOW") == 1);
+}
+
+static void aGuardCutReportsWhenThePumpStopped() {
+  bootWithHeartbeat();
+  addSignal(PIN_FLOW_A, 13, 0.5, 0, 31, 1);  // the water stops with the pump
+  CHECK(ask("A", 1, 2900, 30) == "OK");
+  runFor(5);
+  advanceTo(simUs + 600000000ULL);  // the loop is stuck for 10 minutes
+  runFor(1);
+  CHECK(results("MAX_RUNTIME") == 1 && safety("NO_FLOW") == 0);
+  CHECK(resultMs() >= 31000 && resultMs() <= 31100);
+  runFor(1201);
+  cutSignals();
+  addSignal(PIN_FLOW_A, 13, 0.5, 0, 100, 2);
+  CHECK(ask("A", 2, 130, 60) == "OK");  // the next run reports its own time
+  runFor(15);
+  CHECK(results("OK") == 1 && resultMs() > 9000 && resultMs() < 11000);
+}
+
 static void theGuardLeavesNormalRunsAlone() {
   bootWithHeartbeat();
   for (int run = 1; run <= 3; run++) {
@@ -441,6 +486,9 @@ int main(int argc, char** argv) {
       {"time_limit_stops_the_pump", timeLimitStopsThePump},
       {"a_stuck_bridge_cannot_keep_the_pump_on", aStuckBridgeCannotKeepThePumpOn},
       {"a_slow_bridge_does_not_delay_a_safety_stop", aSlowBridgeDoesNotDelayASafetyStop},
+      {"a_slow_message_for_one_bed_does_not_fail_the_other", aSlowMessageForOneBedDoesNotFailTheOther},
+      {"missing_flow_is_still_caught_after_a_slow_message", missingFlowIsStillCaughtAfterASlowMessage},
+      {"a_guard_cut_reports_when_the_pump_stopped", aGuardCutReportsWhenThePumpStopped},
       {"the_guard_leaves_normal_runs_alone", theGuardLeavesNormalRunsAlone},
       {"without_the_guard_nothing_runs", withoutTheGuardNothingRuns},
       {"flow_is_counted_through_pump_noise", flowIsCountedThroughPumpNoise},
