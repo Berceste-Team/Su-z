@@ -21,7 +21,7 @@
 
 | Konu | Karar |
 | :--- | :--- |
-| **Hazırlık süresi** | Kurulum ve kural tabanlı sulama için 9 Kasım – 18 Aralık 2026; kod ve donanım dondurma **20 Aralık** (14 Aralık 2026 revizyonu: M1+M2+E3 18 Aralık, M4 20 Aralık, E5 A/B **21 Aralık – 5 Ocak, 16 gün**). Tek ekim (23 Kasım 2026 kararı); A/B dahil toplam süre 17 Ocak 2027'ye kadar; güncel takvim proje sitesinde ve README §11'dedir |
+| **Hazırlık süresi** | 23 Aralık 2026 · Akış ölçümleri güvenilir olmadığı ve M2/E3 tamamlanmadığı için E5 21 Aralık’tan ertelendi. M2/E3 23 Aralık’ta beş kısa kontrolle yapılacak; geçerse sistem dondurulacak. Takvim kısa olduğu için 24 saatlik kararlılık testi ayrı gün almayacak, E5’in ilk günü olacak. O gün arıza çıkarsa veriler deneme sayılacak ve E5 başlangıcı kayacak. E5 hedefi 24 Aralık – 5 Ocak (13 gün). İlk yayın 30–31 Aralık, hasat 6 Ocak, sonuçlar 7–10 Ocak. Ekibe gelen özel duyuruya göre yayın sonu 17 Ocak 2027. |
 | **Konum** | Adana, balkon |
 | **Temin kuralı** | Elektronik kalemlerin tamamı Robotistan'dan alınır. Tek istisna kapasitif toprak nem sensörüdür (Robotistan'da yok, bkz. [Bölüm 3](#3-robotistan-dışı-kalemler)); aynı siparişe header ve kondansatör de eklendi |
 | **Bütçe** | 50 USD Robotistan hediye çeki. Çeki aşan kısım ve kargo eşiği ekip tarafından karşılanır |
@@ -304,12 +304,12 @@ Bu bölüm, kartta ve tezgâhta yapılan kalıcı ayarların kaydıdır *(parola
 | Ekimden sonra su | 170 mL | 170 mL |
 
 - İki kasa özdeştir (iç ölçü ≈ 47 × 36 × 25 cm). **16 Aralık 2026 (Adım 4A):** **Yatak A (Kontrol) = Kasa 1 (Özçiçek)**, **Yatak B (Suİz) = Kasa 2 (Can Ticaret)** olarak kesinleştirilip etiketlendi; her iki kasada güncel toprak derinliği **`15 cm`** ölçüldü (29 Kasım'dan bu yana 1 cm doğal çökme; 10 cm alt sensör için ideal). İki kasanın ortası için koli bandıyla nem geçirmez kaplanmış karton **DHT22** gölgeliği hazırlandı.
-- Tohumlar sayılmadan serpildi; tohum sayısı yaklaşıktır, bu yüzden çimlenme oranı yalnızca yaklaşık verilir. Fideler iki aşamada seyreltilir; son seyreltmede iki kasada eşit sayıda bitki bırakılır (≈ 4 cm arayla), en geç A/B başlamadan (18 Aralık; A/B 21 Aralık'ta başlar).
+- Tohumlar sayılmadan serpildi; tohum sayısı yaklaşıktır, bu yüzden çimlenme oranı yalnızca yaklaşık verilir. E5 öncesi iki kasadaki başlangıç fide sayısı ve nem farkı kaydedilir.
 - Sistem kurulana kadar iki kasa ölçü kabıyla eşit miktarda elle sulanır: üstteki 1 cm kuruyunca kasa başına ≈ 170 mL (≈ 1 mm). Her sulamanın tarihi, saati ve kasa başına mL'si kaydedilir.
 
 ## 8. Balkon kurulumu — Adana
 
-- **Yağmur deneyi bozar.** Yağmur ölçülmeyen bir su girdisidir (P); su bütçesini ve A/B karşılaştırmasını geçersiz kılar. Adana'da yağışlı dönem Kasım–Şubat'tır ve A/B dönemi (21 Aralık – 5 Ocak) tam bu döneme denk gelir. Yataklar yağmur almamalı:
+- **Yağmur deneyi bozar.** Yağmur ölçülmeyen bir su girdisidir (P); su bütçesini ve A/B karşılaştırmasını geçersiz kılar. Adana'da yağışlı dönem Kasım–Şubat'tır ve A/B dönemi (24 Aralık – 5 Ocak) tam bu döneme denk gelir. Yataklar yağmur almamalı:
   - saçak / kapalı balkon bölümü, **veya**
   - şeffaf PE / polikarbonat örtü (yanları havalandırmalı; seçilen, 29 Kasım 2026: yarı saydam sera naylonu), **veya**
   - raflı mini balkon serası (~2.000 TL; ılık havada kapağı açık tutulmalı, aşırı ısınmaya dikkat).
@@ -326,10 +326,10 @@ Bu bölüm, kartta ve tezgâhta yapılan kalıcı ayarların kaydıdır *(parola
 | :--- | :--- | :--- |
 | **23 – 30 Kasım** | Yataklar hazırlandı (kasa, astar, toprak); **ekim 29 Kasım'da yapıldı** (sistem kurulana kadar ölçü kabıyla eşit elle sulama ve kayıt; bkz. §7); sensörlere oje | Sözleşme v1, test hattı, Bridge PoC (yazılım planı Faz 0) |
 | **1 – 16 Aralık** | Tezgâh testleri ve Bridge PoC (7 Aralık), çekirdek doğrulaması (9 Aralık), akış kalibrasyonu (10 Aralık, §6.2), v2.0 testi ve 8× v1.2 siparişi (11–12 Aralık); **14–16 Aralık:** kalıcı tesisat/buat, sızdırmazlık testi, kasa derinlik/etiket, DHT22 yerleşimi ve tam MCU güvenlik sketch'i | Gerçek veri hattı (SQLite), kural tabanlı sulama modülleri (Faz 1–2) ve gölge modda model/pano (Faz 3) |
-| **17 Aralık** | 8× yeni **v1.2** teslimatı: multimetreyle besleme/çıkış (`≤ 3,3 V`) ve kararlılık testi, 4 özdeş sensör seçimi, **E1** gravimetrik kalibrasyon | `config/calibration.yaml` değerlerinin işlenmesi |
-| **18 Aralık** | **M1 + M2:** 4× v1.2 sensör toprakta, SQLite gerçek veri (`is_synthetic=false`); iki yatakta kural tabanlı sulama + **E3** güvenlik testleri; seyreltme ve donanım sabitleme *(14 Aralık revizyonu)* | Uçtan uca doğrulama, **E2** kuruma eğrileri |
-| **19 – 20 Aralık** | 24 saatlik kararlılık testi; **20 Aralık kod ve donanım dondurma (M4)** | Son kontroller; `v1.0-freeze` etiketi |
-| **21 Aralık – 5 Ocak** | **E5** A/B tam veri (16 gün); **6 Ocak hasat** | Dokümantasyon, video |
+| **16–19 Aralık** | 16 Aralık’ta v1.2 sensörler teslim alındı. 19 Aralık’ta E1 ve su hattı kurulumu tamamlandı. | Kalibrasyon değerleri `app/settings.toml` dosyasında |
+| **20–22 Aralık** | M1 geçti, yazılım düzeltmeleri | 1 kHz / N=4 adayı yerine akış darbeleri seviye süresiyle süzülecek: yalnızca en az 200 µs süren seviye sayılır (parazit 3–6 µs, gerçek seviye yaklaşık 4 ms ve üstü; #88, PR #93). Yöntem kartta mezürle doğrulanacak. Akış sensörleri 3,3 V’ta kalacak; 5 V’a yalnızca A hattı yedek sensörle de saymazsa geçilecek. 0,50–0,70 L/dk debi hedefi başlama koşulu değil: B dozu 1 mm’ye inince yaklaşık 0,21 L/dk yetiyor. Su tüketimi ayrıca kova tartımı veya ölçülü tamamlama ile izlenecek. 13 günlük bütçe önerisi 27,6 mm (eski günlük hız) ekip onayı bekliyor (PR #95). |
+| **23 Aralık** | Donanım düzeltmeleri ve M2/E3 için beş kontrol | Başarı sonrası M4 |
+| **24 Aralık – 5 Ocak** | E5 hedefi 13 gün; ilk 24 saat aynı zamanda kararlılık testi; 6 Ocak hasat | 30–31 Aralık ilk yayın |
 | **7 – 17 Ocak** | Analiz ve sonuçların yayını (7–10 Ocak); yayın dönemi 17 Ocak'ta biter | **E6**, grafikler, yayın |
 
 Sorumlular ekip içinde belirlenir; atama GitHub issue'larında yapılır.
@@ -339,7 +339,7 @@ Sorumlular ekip içinde belirlenir; atama GitHub issue'larında yapılır.
 - [x] **Kenar yalıtımı (v1.2):** Seçilen 4 sensörün kart kenarları 18 Aralık 2026'da şeffaf oje ile yalıtıldı (üst elektroniğe sürülmedi)
 - [x] Yeni **v1.2** kapasitif sensörlerin testi ve **E1** gravimetrik kalibrasyonu (`S2/S3/S7/S8`, 16–19 Aralık 2026, bkz. §6.2; `app/settings.toml`'a işlendi)
 - [x] **DHT22 + hortum delikleri + M1 canlı doğrulama (20 Aralık 2026):** DHT22 gölgelikle sera tavanına bağlandı (`D12`, `3,3 V`, `UNO_GND`), damlatma delikleri açıldı, 2 bozuk jumper değiştirildi, `deploy.sh` çalıştırılıp gerçek SQLite + `TANK_LOW` + `4 L` `tank=1` doğrulandı (bkz. §6.2)
-- [ ] **Kalan akış & hidrolik düzeltmeleri (20 Aralık akşam/sonrası):** Kova A suyunu yenileme (toprak kaçtı) ve `YF-S401 A` temizlik/değişim (`100 mL`'de `3` darbe); B hattı debisini düzeltme (`≈ 0,135 L/dk`); ardından geçici olarak doğrulanan `1 kHz / N=8` filtrenin `uno-q-app/sketch/sketch.ino`'ya ve güncel `settings.toml` + `docs/sema/buat.html`'e işlenmesi (bkz. §6.2)
+- [ ] **Kalan akış & hidrolik düzeltmeleri (20 Aralık akşam/sonrası):** Kova A suyunu yenileme (toprak kaçtı) ve `YF-S401 A` temizlik/değişim (`100 mL`'de `3` darbe); B hattı debisini düzeltme (`≈ 0,135 L/dk`); ardından yeni akış süzgecinin (PR #93) mezürle doğrulanması ve ölçülen debi ile darbe/L değerlerinin `settings.toml`'a işlenmesi (bkz. §6.2)
 - [x] MOSFET kartının 3,3 V sinyalle tam açılıp açılmadığı, şamandıranın hangi konumda kapandığı, akış sensörünün yön oku (7 Aralık 2026: doğrulandı, bkz. §6.2)
 - [x] 30 mA kaçak akım koruması doğrulandı (15 Aralık 2026: ev sigorta panosunda Schneider Electric Easy9 `EZ9R05440`, 40 A / 30 mA)
 - [ ] UNO Q USB-C güç gereksiniminin resmi datasheet'ten doğrulanması *(D2/D3 ve A0–A3 pinlerinin tümü 3,3 V'ta doğrulandı)*

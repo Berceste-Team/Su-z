@@ -301,15 +301,18 @@ footer p{max-width:80ch}
 <section id="takvim">
   <div class="wrap">
     <h2><small>08 · TAKVİM</small>Tek ekim, 17 Ocak'a kadar</h2>
-    <p class="sub">Aynı bitkiler önce deneme dönemi için kullanılır: sistem kurulur, ayarlanır ve denenir. Kod dondurulduktan sonra aynı bitkilerde karşılaştırma verisi toplanır; yayımlanacak sonuçlar yalnızca bu dönemden çıkar.</p>
+    <p class="sub">23 Aralık 2026 · Akış ölçümleri güvenilir olmadığı ve M2/E3 tamamlanmadığı için E5 21 Aralık’tan ertelendi. M2/E3 23 Aralık’ta beş kısa kontrolle yapılacak; geçerse sistem dondurulacak. Takvim kısa olduğu için 24 saatlik kararlılık testi ayrı gün almayacak, E5’in ilk günü olacak. O gün arıza çıkarsa veriler deneme sayılacak ve E5 başlangıcı kayacak. E5 hedefi 24 Aralık – 5 Ocak (13 gün). İlk yayın 30–31 Aralık, hasat 6 Ocak, sonuçlar 7–10 Ocak. Ekibe gelen özel duyuruya göre yayın sonu 17 Ocak 2027.</p>
+    <p>1 kHz / N=4 adayı yerine akış darbeleri seviye süresiyle süzülecek: yalnızca en az 200 µs süren seviye sayılır (parazit 3–6 µs, gerçek seviye yaklaşık 4 ms ve üstü; #88, PR #93). Yöntem kartta mezürle doğrulanacak. Akış sensörleri 3,3 V’ta kalacak; 5 V’a yalnızca A hattı yedek sensörle de saymazsa geçilecek. 0,50–0,70 L/dk debi hedefi başlama koşulu değil: B dozu 1 mm’ye inince yaklaşık 0,21 L/dk yetiyor. Su tüketimi ayrıca kova tartımı veya ölçülü tamamlama ile izlenecek. 13 günlük bütçe önerisi 27,6 mm (eski günlük hız) ekip onayı bekliyor (PR #95).</p>
     <div class="tw"><table id="tk">
       <thead><tr><th>TARİH</th><th>NE</th></tr></thead>
       <tbody>
         <tr data-s="2026-11-24" data-e="2026-11-30"><td class="m">En geç 30 Kasım</td><td>Ekim (roka): 29 Kasım'da yapıldı. Sistem kurulana kadar iki kasaya ölçülü, eşit elle sulama</td></tr>
         <tr data-s="2026-12-01" data-e="2026-12-16"><td class="m">1–16 Aralık</td><td>Tezgâh testleri (7 Aralık), çekirdek (9 Aralık) ve akış kalibrasyonu (10 Aralık) bitti; 14–16 Aralık'ta kalıcı tesisat/buat, sızdırmazlık testi ve tam MCU güvenlik sketch'i tamamlanır</td></tr>
         <tr data-s="2026-12-17" data-e="2026-12-19"><td class="m">17–19 Aralık</td><td>18 Aralık: v1.2 sensör kenar oje yalıtımı. 19 Aralık: E1 gravimetrik nem kalibrasyonu (S2/S3/S7/S8, eşik %40), Adım 5A (kovalar yerde, şamandıralar, su hattı), buat dış kablolaması (DHT22 hariç); yazılımda PR #60, #65, #67, #68, #69 ve #70 merge edildi</td></tr>
-        <tr data-s="2026-12-20" data-e="2026-12-20"><td class="m">20 Aralık</td><td>DHT22 bağlantısı, hortum delikleri, App Lab sketch teyidi, M1 (gerçek veri) + M2/E3 (pompa, akış, şamandıra, sızdırmazlık) doğrulaması ve kod/donanım dondurma</td></tr>
-        <tr data-s="2026-12-21" data-e="2027-01-05"><td class="m">21 Aralık – 5 Ocak</td><td>A/B karşılaştırması, 16 gün: Yatak A zamanlayıcı, Yatak B Suİz</td></tr>
+        <tr data-s="2026-12-20" data-e="2026-12-20"><td class="m">20 Aralık</td><td>DHT22, hortum delikleri ve M1 tamamlandı. M2/E3 akış testinde durdu.</td></tr>
+        <tr data-s="2026-12-21" data-e="2026-12-22"><td class="m">21–22 Aralık</td><td>Yazılım düzeltmeleri</td></tr>
+        <tr data-s="2026-12-23" data-e="2026-12-23"><td class="m">23 Aralık</td><td>Donanım düzeltmeleri, M2/E3 için beş kontrol, başarı sonrası dondurma (M4)</td></tr>
+        <tr data-s="2026-12-24" data-e="2027-01-05"><td class="m">24 Aralık – 5 Ocak</td><td>E5 · 13 günlük A/B hedefi. İlk 24 saat aynı zamanda kararlılık testi. 30–31 Aralık’ta yöntem ve kurulumun ilk yayını.</td></tr>
         <tr data-s="2027-01-06" data-e="2027-01-06"><td class="m">6 Ocak</td><td>Hasat, iki yatakta aynı gün</td></tr>
         <tr data-s="2027-01-07" data-e="2027-01-10"><td class="m">7–10 Ocak</td><td>Analiz ve sonuçların yayını</td></tr>
         <tr data-s="2027-01-11" data-e="2027-01-17"><td class="m">17 Ocak</td><td>Ekip takviminde yayın döneminin sonu</td></tr>
@@ -321,7 +324,7 @@ footer p{max-width:80ch}
 <section id="durum">
   <div class="wrap">
     <h2><small>09 · DURUM</small>Şu an neredeyiz</h2>
-    <p class="sub">Son güncelleme: 20 Aralık 2026.</p>
+    <p class="sub">Son güncelleme: 23 Aralık 2026.</p>
     <div class="grid2">
       <div>
         <h3>Tamam</h3>
@@ -348,17 +351,16 @@ footer p{max-width:80ch}
         </ul>
         <h3 style="margin-top:22px">Sırada</h3>
         <ul class="check todo">
-          <li>Kova A suyunu değiştirme (hafif toprak kaçtı) ve <code>YF-S401 A</code> temizlik/değişim (100 mL'de 3 darbe verdi)</li>
-          <li>B hattı debisini düzeltme (çekvalf/hortum/teflon/yedek pompa; şu an ≈ 0,135 L/dk, 60 sn sınırını aşar)</li>
-          <li>İki hattı <code>1 kHz / N=8</code> filtreyle mezürde doğrulayıp onay sonrası <code>uno-q-app/sketch/sketch.ino</code>, <code>app/settings.toml</code> ve şemayı (<code>docs/sema/buat.html</code>) güncelleme (#27, #71)</li>
-          <li><code>suiz-main-1</code>'i yeniden başlatma, dondurma öncesi açık yazılım kararlarını (#71, #72, #64) netleştirme ve E5 A/B başlangıcı</li>
+          <li>M2/E3 · İki hatta akış doğruluğu, güvenli duruş ve sızdırmazlık doğrulaması</li>
+          <li>M4 · M2/E3 sonrası kod ve donanımın sabitlenmesi; 24 saatlik kararlılık E5’in ilk gününde izlenir</li>
+          <li>E5 · Bütçe ve başlangıç koşulları kaydedildikten sonra A/B karşılaştırması</li>
         </ul>
       </div>
       <div>
         <h3>Henüz doğrulanmadı</h3>
         <ul class="check no">
           <li><code>YF-S401 A</code> değişim/temizlik sonrası gerçek darbe doğruluğu ve B hattı debi iyileşmesi</li>
-          <li>Kalıcı <code>1 kHz / N=8</code> filtre + <code>NO_FLOW</code> (boş vs dolu hortum) ile tam M2/E3 testi ve sızdırmazlık</li>
+          <li>Doğrulanmış akış filtresi + <code>NO_FLOW</code> (boş vs dolu hortum) ile tam M2/E3 testi ve sızdırmazlık</li>
           <li><code>DHT22</code> sera tavanında öğle ısısı etkisi (12:55 UTC 27,7 °C, 14:12 UTC 17,5 °C; ara sıra tekil <code>dht_st=1</code>)</li>
         </ul>
       </div>

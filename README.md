@@ -25,7 +25,7 @@
 | **Geliştirme dönemi** | 15 Ekim – 30 Aralık 2026 |
 | **Doğrulama** | A/B deneyi: Suİz ve zamanlayıcı tabanlı geleneksel sulama; hızlı döngülü model bitki: roka (3–4 hafta; bu deneyde 29 Kasım – 6 Ocak, 38 gün, kış koşulları) |
 | **Yayın** | GitHub, Arduino Project Hub ve maker.robotistan.com (ekip takvimi: 30 Aralık 2026 – 17 Ocak 2027) |
-| **Durum** | 20 Aralık 2026 (akşamüstü): **M1 geçti** (DHT22 sera tavanına gölgelikle bağlandı, hortum delikleri açıldı, 2 arızalı jumper değiştirildi, `~/Su-z` karta klonlanıp `deploy.sh` çalıştırıldı, `suiz.sqlite` gerçek kayıtları ve `TANK_LOW` + 4 L ile iki hatta `tank=1` doğrulandı). Canlı pompa testlerinde `3–6 µs` EMI **`1 kHz / N=8`** için geçici filtre testinde gözlenen çapraz darbe sayısı sıfırdı (`B`: 97 darbe ≈ 51 mL / ~45 mL mezür, çapraz `A=0`). Kovalar `47–48 cm` yükseltildi (`≈ 40 cm` başlık; A: `10 → 100 mL / 20 sn = 0,30 L/dk`). **Ara verildi:** Kova A suyu değişip **`YF-S401 A`** (100 mL'de 3 darbe) kontrol edilecek, **`B`** hattı debisi (`≈ 0,135 L/dk`, `60 sn` sınırı riski) düzeltilecek; ardından `1 kHz / N=8` filtre repoya işlenip M2/E3 tamamlanacak → dondurma ve E5 A/B (§9.2, §11) |
+| **Durum** | 20 Aralık 2026 (akşamüstü): **M1 geçti** (DHT22 sera tavanına gölgelikle bağlandı, hortum delikleri açıldı, 2 arızalı jumper değiştirildi, `~/Su-z` karta klonlanıp `deploy.sh` çalıştırıldı, `suiz.sqlite` gerçek kayıtları ve `TANK_LOW` + 4 L ile iki hatta `tank=1` doğrulandı). Canlı pompa testlerinde `3–6 µs` EMI **`1 kHz / N=8`** için geçici filtre testinde gözlenen çapraz darbe sayısı sıfırdı (`B`: 97 darbe ≈ 51 mL / ~45 mL mezür, çapraz `A=0`). Kovalar `47–48 cm` yükseltildi (`≈ 40 cm` başlık; A: `10 → 100 mL / 20 sn = 0,30 L/dk`). **Ara verildi:** Kova A suyu değişip **`YF-S401 A`** (100 mL'de 3 darbe) kontrol edilecek, **`B`** hattı debisi (`≈ 0,135 L/dk`, `60 sn` sınırı riski) düzeltilecek; ardından yeni akış süzgeci (#88, PR #93) mezürle doğrulanıp M2/E3 tamamlanacak → dondurma ve E5 A/B (§9.2, §11) |
 | **Güncel takip** | [Proje sitesi](https://berceste-team.github.io/Su-z/) tek veri kaynağıdır; görevler GitHub issue'larında tutulur, bkz. yukarıdaki not ve [AGENTS.md](AGENTS.md) |
 
 > 20 Aralık 2026 · Ekip, yayın döneminin bitişini 17 Ocak 2027 olarak güncelledi. Düşük debiyi artırmak için iki kovanın masa üstünde denenmesi planlandı. En dolu su yüzeyi en alçak damlatma deliğinin altında kalmalı. Hedef her hat için 0,50–0,70 L/dk. YF-S401 için satıcının alt sınırı 5 V olduğundan 3,3 V beslemeden 5 V’a geçilecek. D2/D3 girişleri için 3,3 V sinyal dönüşümü gerekiyor. Önce eldeki 6 × 10 kΩ ve 4 × 20 kΩ dirençle iki bağımsız kanal denenecek. Amaç yeni parça almadan sinyal seviyesini uyarlamak. Pompa paraziti altında doğrulama bekleniyor.
@@ -158,7 +158,7 @@ Kök bölgesindeki su dengesi birim alan başına belirlenir. Bu yüzden 0,17 m�
 
 ### 4.3 Prototip su bütçesi
 
-Prototipte bütçe **A/B tam veri döneminin (E5) 16 günü** için tanımlanır (21 Aralık – 5 Ocak). İç mekânda bitki su tüketiminin yaklaşık 1–3 mm/gün aralığında olacağı varsayılmıştır; bu değer E2 (kuruma eğrisi) deneyleriyle kalibre edilecektir. Tutarlar önceki 20 günlük plandaki günlük ortalamalar korunarak 16 güne ölçeklendi (14 Aralık 2026); kesin değer E2 verisiyle belirlenir.
+**23 Aralık 2026 güncellemesi.** E5 hedefi 24 Aralık – 5 Ocak (13 gün). Normal senaryo için öneri 27,6 mm (34 × 13 / 16, aynı günlük hız); ekip onayı bekliyor (#90, PR #95). Aşağıdaki tutarlar 14 Aralık’ta önceki 20 günlük plandan günlük hızlar korunarak ölçeklendi. Bunlar referans değerleridir. 1–3 mm/gün tüketim varsayımı E2 kuruma eğrileriyle değerlendirilecek.
 
 | Senaryo | Bütçe (16 gün) | Litre (0,17 m² yatak) | Günlük ortalama |
 | :--- | :--- | :--- | :--- |
@@ -175,8 +175,8 @@ Suİz, gerçek tüketime göre daha seyrek ve daha büyük dozlarla sulama yapab
 | Grup | Sulama yöntemi | Amaç |
 | :--- | :--- | :--- |
 | **Yatak A (kontrol)** | Ayarlanmış zamanlayıcı: günde iki kez sabit doz | Yaygın uygulamayı temsil eder |
-| **Yatak B (Suİz)** | Bütçe tavanı 34 mm; kararlar model + politika ile | Suİz'in su kullanımı ve bitki gelişimi üzerindeki etkisi |
-| **Yatak C (opsiyonel)** | Suİz, bütçe tavanı 27 mm | Kısıtlı bütçede karar davranışı |
+| **Yatak B (Suİz)** | Eşik kuralı ve bütçe kontrolü. 13 günlük tavan önerisi 27,6 mm, karar bekliyor | Su kullanımı ve bitki gelişimi |
+| **Yatak C (opsiyonel)** | Suİz, bütçe tavanı eski senaryoda 27 mm | Kısıtlı bütçede karar davranışı |
 
 ### 4.5 Ölçeğin sınırlılıkları
 
@@ -516,22 +516,24 @@ Depo hacmi akış sensörünün saydığı hacimden hesaplanır ve her dolumda k
 
 | Kod | Deney | Dönem | Amaç | Çıktı |
 | :--- | :--- | :--- | :--- | :--- |
-| **E1** | Sensör kalibrasyonu | 17 Aralık (8× v1.2 kargo teslimi + E1; 14 Aralık revizyonu) | İki noktalı (kuru/doygun) ve gravimetrik kalibrasyon | Kalibrasyon eğrileri, ölçüm belirsizliği |
-| **E2** | Kuruma eğrisi (dry-down) | Sensörler toprağa girdikten sonra – 20 Aralık (deneme dönemi) | Aynı yataklarda, çimlenme öncesi (fiilen bitkisiz) ve bitkili dönemde, sulamalar arasında; farklı sıcaklık/nem/ışık altında toprak neminin doğal azalışı; ET aralığının kalibrasyonu | Model eğitim verisi, gerçek ET aralığı |
-| **E3** | Aktüatör ve güvenlik testleri | 18 Aralık (kural tabanlı sulamayla birlikte; 14 Aralık revizyonu) | Kuru çalışma kilidi, akış yok, hortum kesme, MPU heartbeat kaybı, elektrik kesintisi | Geçti/kaldı tablosu, debi doğrulaması |
+| **E1** | Sensör kalibrasyonu | 19 Aralık (tamamlandı) | İki noktalı (kuru/doygun) ve gravimetrik kalibrasyon | Kalibrasyon eğrileri, ölçüm belirsizliği |
+| **E2** | Kuruma eğrisi | E5 öncesi | Sulamalar arasında iki derinliğin ham ADC değerlerini ve kırpılmayı izle | Eşik ve sensör davranışı |
+| **E3** | Aktüatör ve güvenlik testleri | 23 Aralık hedefi | Beş kontrol: A dozu, B dozu, çalışırken şamandıra, hortum sıkma (akış yok), azami süre. Heartbeat kaybı bilgisayarda sınandı, elektrik kesintisi sınanmadı. İlk plan: kuru çalışma kilidi, akış yok, hortum kesme, MPU heartbeat kaybı, elektrik kesintisi ve azami süre | Geçti/kaldı tablosu, debi doğrulaması |
 | **E4** | Anomali enjeksiyonu | Tarih netleşecek (dondurmadan önce) | Sensör sökme, sıçrama, donma, sentetik bozulma | Yakalama oranı, yanlış alarm sayısı |
-| **E5** | A/B sulama deneyi (tam veri) | 21 Aralık – 5 Ocak (16 gün) | Suİz (Yatak B) ile ayarlanmış zamanlayıcının (Yatak A) karşılaştırılması | Su kullanımı, nem kararlılığı, bitki gelişimi |
+| **E5** | A/B sulama deneyi (tam veri) | 24 Aralık – 5 Ocak (13 gün hedefi) | Suİz (Yatak B) ile ayarlanmış zamanlayıcının (Yatak A) karşılaştırılması | Su kullanımı, nem kararlılığı, bitki gelişimi |
 | **E6** | Senaryo motoru doğrulama | 7–10 Ocak | Senaryo motorunun tahmin ettiği su kullanımının E5'te ölçülenle karşılaştırılması | MAPE / sapma |
 
 ### 9.2 Tek ekim yaklaşımı
 
 Tek ekim yapılır (karar: 23 Kasım 2026, [yazılım planı](docs/yazilim-plani.md) §1). Aynı bitkiler iki dönemden geçer:
 
-- **Deneme dönemi (ekim – 20 Aralık):** Ekim 29 Kasım 2026'da yapıldı ve sistemden bağımsızdır; sistem kurulana kadar iki yatak ölçü kabıyla eşit hacimlerle elle sulanır ve kaydedilir. 7–10 Aralık'ta UNO Q ağ/Tailscale/Bridge PoC, tezgâh testleri, çekirdek doğrulaması ve akış kalibrasyonu tamamlandı. 14–16 Aralık'ta kalıcı tesisat/buat ve tam MCU güvenlik sketch'i hazırlanır; 17 Aralık'ta yeni 8× v1.2 nem sensörleri teslim alınıp test ve E1 kalibrasyonu yapılır. 18 Aralık'ta 4 özdeş v1.2 sensör toprağa girer (M1), iki yatakta kural tabanlı sulama ve E3 güvenlik testleri tamamlanır (M2), roka seyreltmesi ve donanım sabitleme yapılır (14 Aralık revizyonu). Bu dönemde kuruma eğrileri (E2) kaydedilir, model **gölge modda** denenir (karar üretir ve kaydeder ama pompayı sürmez) ve roka eşikleri ayarlanır. Bu dönemin verisi yayımlanacak karşılaştırmaya girmez.
-- **Kod dondurma (20 Aralık):** 24 saatlik kararlılık testinin ardından sistem deneme verisinde doğru çalışınca kod etiketlenir (`v1.0-freeze`); sonrasında yalnızca güvenlik hataları düzeltilir, donanım da yerinde kalır.
-- **A/B tam veri dönemi (21 Aralık – 5 Ocak, 16 gün):** aynı bitkiler Yatak A'da zamanlayıcıyla, Yatak B'de Suİz ile sulanır (E5). Yayımlanacak sonuçlar yalnızca bu dönemin verisinden çıkar. Hasat 6 Ocak'ta, iki yatakta aynı gün yapılır; analiz ve yayın 7–10 Ocak'tadır.
+- **Deneme dönemi (29 Kasım – 23 Aralık hedefi).** Ekim 29 Kasım, E1 19 Aralık ve M1 20 Aralık’ta tamamlandı. E5 öncesi testler ve elle verilen su ayrı kaydedilir. Deneme verisi E5 sonuçlarına girmez.
+- **Kod dondurma (23 Aralık, M2/E3 sonrası):** Beş kontrol geçince kod etiketlenir (`v1.0-freeze`); sonrasında yalnızca güvenlik hataları düzeltilir, donanım da yerinde kalır.
+- **A/B tam veri dönemi (24 Aralık – 5 Ocak, 13 gün hedefi):** aynı bitkiler Yatak A'da zamanlayıcıyla, Yatak B'de Suİz ile sulanır (E5). Yayımlanacak sonuçlar yalnızca bu dönemin verisinden çıkar. İlk 24 saat aynı zamanda kararlılık testidir; arıza çıkarsa o veri deneme sayılır ve başlangıç kayar. Hasat 6 Ocak'ta, iki yatakta aynı gün yapılır; analiz ve yayın 7–10 Ocak'tadır.
 
-> **Takvim notu (14 Aralık 2026 revizyonu):** 11–12 Aralık testlerinde ilk alınan 6 adet v2.0 kapasitif nem sensöründen 4'ünün kararsız çıkması ve 12 Aralık'ta 8 adet yeni v1.2 sipariş edilmesi (teslimat ~17 Aralık) nedeniyle dondurma tarihi 16 Aralık'tan **20 Aralık**'a, E5 A/B tam veri dönemi **21 Aralık – 5 Ocak (16 gün)** aralığına çekildi (6 Ocak hasat ve 15 Ocak yayın sonu sabit). Önceki not (23 Kasım 2026): iki tur bırakılıp tek ekime geçildi; ödünleşimler: yedek ekim yoktur, A/B karşılaştırması bitkinin ikinci yarısını kapsar ve bu sınırlılık sonuçlarda belirtilir.
+> 23 Aralık 2026 · Akış ölçümleri güvenilir olmadığı ve M2/E3 tamamlanmadığı için E5 21 Aralık’tan ertelendi. M2/E3 23 Aralık’ta beş kısa kontrolle yapılacak; geçerse sistem dondurulacak. Takvim kısa olduğu için 24 saatlik kararlılık testi ayrı gün almayacak, E5’in ilk günü olacak. O gün arıza çıkarsa veriler deneme sayılacak ve E5 başlangıcı kayacak. E5 hedefi 24 Aralık – 5 Ocak (13 gün). İlk yayın 30–31 Aralık, hasat 6 Ocak, sonuçlar 7–10 Ocak. Ekibe gelen özel duyuruya göre yayın sonu 17 Ocak 2027.
+
+> **Önceki takvim (14 Aralık 2026 revizyonu):** 11–12 Aralık testlerinde ilk alınan 6 adet v2.0 kapasitif nem sensöründen 4'ünün kararsız çıkması ve 12 Aralık'ta 8 adet yeni v1.2 sipariş edilmesi (teslimat ~17 Aralık) nedeniyle dondurma tarihi 16 Aralık'tan **20 Aralık**'a, E5 A/B tam veri dönemi **21 Aralık – 5 Ocak (16 gün)** aralığına çekildi (6 Ocak hasat ve 15 Ocak yayın sonu sabit). Önceki not (23 Kasım 2026): iki tur bırakılıp tek ekime geçildi; ödünleşimler: yedek ekim yoktur, A/B karşılaştırması bitkinin ikinci yarısını kapsar ve bu sınırlılık sonuçlarda belirtilir.
 >
 > **Sensör ve E1 notu (16–19 Aralık 2026):** İlk alınan 6 adet v2.0 (HW-390) sensör 11–12 Aralık'ta elenip/deney dışı bırakıldıktan sonra 12 Aralık'ta sipariş edilen 8 adet **v1.2** kapasitif sensör 16 Aralık'ta teslim alındı ve `3,3 V` beslemeyle test edildi: **8/8 sağlam** (hava `2,13–2,15 V`, su `0,87–0,95 V`; `max 2,15 V ≤ 3,3 V`). En tutarlı 4 özdeş sensör seçilip kenarları 18 Aralık'ta oje ile yalıtıldı (`A0: S2`, `A1: S3`, `A2: S7`, `A3: S8`; 4 yedek kenarda). 19 Aralık'ta E1 gravimetrik kalibrasyonu tamamlandı (`S2: 2760/1860`, `S3: 2750/1830`, `S7: 2750/1850`, `S8: 2750/1850`; başlangıç eşiği `%40`) ve `app/settings.toml`'a işlendi (PR #70). Elde ayrıca dirençli tip sensörler vardır; toprakta paslandığı için deneyde kullanılmaz.
 
@@ -588,17 +590,17 @@ Aşağıdaki değerler **tasarım hedefleridir**; sonuçlar hedefin altında kal
 
 ## 11. Proje Geliştirme Takvimi ve Kilometre Taşları
 
-20 Aralık 2026 tarihli ekip güncellemesiyle proje yayın dönemi 17 Ocak 2027’ye uzatıldı. [Organizatörün sayfasında](https://maker.robotistan.com/uno-q/) 15 Ocak yayın sonu ve 16 Ocak sonuç açıklaması görünüyor. Sonuçlu yayın hedefimiz 7–10 Ocak. Tek ekim kararı için §9.2’ye bakın.
+23 Aralık 2026 · Akış ölçümleri güvenilir olmadığı ve M2/E3 tamamlanmadığı için E5 21 Aralık’tan ertelendi. M2/E3 23 Aralık’ta beş kısa kontrolle yapılacak; geçerse sistem dondurulacak. Takvim kısa olduğu için 24 saatlik kararlılık testi ayrı gün almayacak, E5’in ilk günü olacak. O gün arıza çıkarsa veriler deneme sayılacak ve E5 başlangıcı kayacak. E5 hedefi 24 Aralık – 5 Ocak (13 gün). İlk yayın 30–31 Aralık, hasat 6 Ocak, sonuçlar 7–10 Ocak. Ekibe gelen özel duyuruya göre yayın sonu 17 Ocak 2027. [Organizatörün genel sayfasındaki](https://maker.robotistan.com/uno-q/) 15 Ocak tarihi yerine ekip duyurusu esas alındı.
 
 ### Fazlar
 
 | Dönem | Faz | Temel görevler ve çıktılar |
 | :--- | :--- | :--- |
 | **Eylül – 8 Kasım** | **Hazırlık (plan gerisinde kalındı)** | Tasarım, donanım planı ve Robotistan siparişi |
-| **9 Kasım – 18 Aralık** | **Kurulum ve gerçek veri hattı (Faz 0–1)** | Lehim, parça testleri, UNO Q ve Bridge PoC (7 Aralık), çekirdek (9 Aralık), akış kalibrasyonu (10 Aralık), ekim (29 Kasım), 14–16 Aralık tesisat/buat ve MCU güvenlik sketch'i, 17 Aralık 8× v1.2 teslimi + E1, 18 Aralık 4× v1.2 toprakta ve gerçek veri SQLite'ta (14 Aralık revizyonu) |
-| **16 – 18 Aralık** | **Kural tabanlı sulama (Faz 2, MVP)** | Yatak A zamanlayıcı, Yatak B eşik kuralı gerçek pompayı sürer; komutlar, heartbeat, karar kaydı, bütçe, kalite kontrolleri; güvenlik testleri (E3; 18 Aralık) |
-| **7 – 20 Aralık** | **Model ve pano (Faz 3)** | Kuruma eğrileri (E2), gölge modda tahmin modeli, pano, senaryo motoru; Faz 2 ile paralel, öncelik Faz 2'dedir (28 Kasım 2026 kararı). **20 Aralık: kod dondurma** |
-| **21 Aralık – 5 Ocak** | **A/B tam veri (Faz 4, E5)** | Aynı bitkiler; Suİz ile zamanlayıcının karşılaştırması (16 gün); dokümantasyon ve video paralel yürür. Hasat 6 Ocak |
+| **9 Kasım – 20 Aralık** | **Kurulum ve gerçek veri hattı** | E1 19 Aralık, M1 20 Aralık’ta tamamlandı |
+| **21–22 Aralık** | **Yazılım** | Akış ve güvenlik düzeltmeleri |
+| **23 Aralık** | **M2/E3 ve dondurma** | Beş kontrol, ardından M4 hedefi |
+| **24 Aralık – 5 Ocak** | **A/B tam veri (Faz 4, E5)** | Aynı bitkiler; Suİz ile zamanlayıcının karşılaştırması (13 gün hedefi); 30–31 Aralık ilk yayın. Hasat 6 Ocak |
 | **7 – 17 Ocak** | **Analiz ve yayın (Faz 5)** | E6, grafikler; 7–10 Ocak'ta GitHub, Arduino Project Hub ve maker.robotistan.com'da sonuçlu yayın; yayın dönemi 17 Ocak'ta biter |
 
 ```mermaid
@@ -614,14 +616,14 @@ gantt
     section Kurulum ve deneme
     Lehim, parça testleri, Bridge           :d1, 2026-11-09, 2026-12-07
     Ekim (en geç)                           :milestone, m0, 2026-11-30, 0d
-    Sensörler toprakta, gerçek veri         :milestone, m1, 2026-12-18, 0d
-    Tesisat, MCU, kural tabanlı sulama, E3  :d2, 2026-12-14, 2026-12-18
-    E2, model gölge modda, pano             :v1, 2026-12-07, 2026-12-20
-    Kod dondurma                            :milestone, m3, 2026-12-20, 0d
+    Sensörler toprakta, gerçek veri         :milestone, m1, 2026-12-20, 0d
+    Tesisat, MCU, kural tabanlı sulama, E3  :d2, 2026-12-14, 2026-12-24
+    Kararlılık testi (E5 ilk günü)          :v1, 2026-12-24, 1d
+    Test sonrası dondurma hedefi            :milestone, m3, 2026-12-24, 0d
 
     section A/B tam veri
-    E5 A/B (aynı bitkiler, 16 gün)          :e1, 2026-12-21, 2027-01-05
-    Dokümantasyon ve video                  :e2, 2026-12-21, 2027-01-05
+    E5 A/B hedefi (13 gün)                  :e1, 2026-12-24, 13d
+    İlk yayın                               :e2, 2026-12-30, 2d
     Hasat                                   :milestone, m5, 2027-01-06, 0d
 
     section Yayın
@@ -634,18 +636,18 @@ gantt
 | Kod | Tarih | Çıkış ölçütü |
 | :--- | :--- | :--- |
 | **M0** | 7 Aralık (tamamlandı) | UNO Q ağda (`berceste`), Tailscale kuruldu, App Lab ve Bridge PoC geçti (CPython 3.13.18) |
-| **M1** | 18 Aralık *(14 Aralık revizyonu)* | Tüm sensörler (4× v1.2 + DHT22 + 2× YF-S401 + 2× şamandıra) MCU'dan okunuyor, Linux tarafında kaydediliyor; kalibrasyon eğrileri hazır |
-| **M2 (MVP)** | 18 Aralık *(14 Aralık revizyonu)* | Kural tabanlı sulama iki yatakta uçtan uca çalışıyor: pompa, akış doğrulama, depo kilidi, azami süre ve E3 |
+| **M1** | 20 Aralık (tamamlandı) | Tüm sensörler (4× v1.2 + DHT22 + 2× YF-S401 + 2× şamandıra) MCU'dan okunuyor, Linux tarafında kaydediliyor; kalibrasyon eğrileri hazır |
+| **M2 (MVP)** | 23 Aralık hedefi | Kural tabanlı sulama iki yatakta uçtan uca çalışıyor: pompa, akış doğrulama, depo kilidi, azami süre ve E3 |
 | **M3** | Tarih netleşecek (dondurmadan önce) | Model v1 (tahmin + anomali) gerçek test setinde baz çizgisine karşı raporlandı; pano ve senaryo motoru hazır |
-| **M4** | 20 Aralık *(14 Aralık revizyonu)* | Kod ve donanım donduruldu (24 saat kararlılık sonrası); A/B tam veri (E5) 21 Aralık'ta başlar |
+| **M4** | 23 Aralık, M2/E3 sonrası | Beş kontrol geçilirse sistem dondurulur; 24 saatlik kararlılık E5’in ilk gününde izlenir |
 | **M5** | 5 Ocak | A/B ölçümleri tamamlandı; hasat 6 Ocak |
 | **M6** | 7–10 Ocak | Proje ve sonuçlar GitHub, Arduino Project Hub ve maker.robotistan.com'da yayında |
 
 ### Takvim ilkeleri
 
-1. **Dondurma tarihi 20 Aralık'tır** *(14 Aralık 2026 revizyonu; eski hedef 16 Aralık idi)*. Sonrasında yalnızca güvenlik hataları düzeltilir; böylece A/B verisi baştan sona aynı sistemle toplanır. Kurulum gecikirse dondurma kayar ve A/B dönemi kısalır.
+1. **Dondurma koşulu** M2/E3 kontrollerinin geçilmesidir. 24 saatlik kararlılık E5’in ilk gününde izlenir; arıza çıkarsa o gün deneme verisi sayılır. Gecikme olursa E5 gerçek başlangıcı kaydedilir ve süre kısalır. Dondurma sonrasında yalnızca güvenlik düzeltmeleri yapılır.
 2. **Dokümantasyon deneyle paralel yürür.** Proje metni, devre şeması, kod açıklamaları ve video A/B dönemi sürerken hazırlanır; deney bittiğinde (5 Ocak) yalnızca sonuçlar eklenir.
-3. **Yayın penceresi etkileşim içindir.** Ekip yayın takvimi 30 Aralık – 17 Ocak arasını kapsar. Deney 5 Ocak'ta bittiği için sonuçlu yayın 7–10 Ocak'ta yapılır; etkileşim için kalan süre kısadır ve bu bilinen bir ödünleşimdir.
+3. **İlk yayın 30–31 Aralık.** Yöntem ve kurulum yayımlanır. E5 sonuçları 7–10 Ocak’ta eklenir.
 4. **Kapsam kesme sırası** (gecikme halinde): Yatak C → yük hücresi → Isolation Forest karşılaştırması → E6. Kapalı döngü (MVP), güvenlik katmanı ve E5 deneyi asla kesilmez.
 
 ---
@@ -728,7 +730,7 @@ suiz/
 - [x] M1 – Sensörler ve kalibrasyon *(20 Aralık 2026: DHT22 + hortum delikleri + 2 bozuk jumper değişimi + `deploy.sh` + `suiz.sqlite` canlı veri + `TANK_LOW` + `4 L` ile iki hatta `tank=1` doğrulandı; `YF-S401 A` temizlik/değişimi M2 içinde, #27)*
 - [ ] M2 – Kural tabanlı MVP *(yazılım PR #60–#70 merge edildi; `1 kHz / N=8` EMI filtresi geçici testte doğrulandı. Kalan: Kova A su değişimi + `YF-S401 A`, B hattı `≈ 0,135 L/dk` debisi, filtre/`settings.toml` PR'ı ve final M2/E3 testi, #27/#34/#71/#72)*
 - [ ] M3 – Model v1, pano ve senaryo motoru
-- [ ] M4 – Kod dondurma (20 Aralık) ve A/B tam veri başlangıcı
+- [ ] M4 – Kod dondurma (23 Aralık, M2/E3 sonrası) ve A/B tam veri başlangıcı
 - [ ] M5 – Deney ölçümleri
 - [ ] M6 – GitHub / Project Hub / maker.robotistan.com yayını
 
