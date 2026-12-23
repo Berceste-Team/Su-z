@@ -111,6 +111,7 @@ def run(
         hydraulics=settings.hydraulics[settings.timer_bed],
         sender=sender,
         decisions=decisions,
+        events=events,
         modes=modes,
         is_synthetic=False,
     )
@@ -129,6 +130,7 @@ def run(
             hydraulics=settings.hydraulics["B"],
             sender=sender,
             decisions=decisions,
+            events=events,
             modes=modes,
             policy="backup_dose",
             is_synthetic=False,

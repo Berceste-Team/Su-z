@@ -72,7 +72,7 @@ class Setup:
                                clock=lambda: self.clock)
         backup = BedTimer(
             bed="B", schedule=TimerSchedule(), hydraulics=HYDRAULICS_B, sender=sender,
-            decisions=self.decisions, modes=self.modes, policy="backup_dose", is_synthetic=False,
+            decisions=self.decisions, events=self.events, modes=self.modes, policy="backup_dose", is_synthetic=False,
         )
         self.rule = BedBRule(
             config=rule_config or config(), hydraulics=HYDRAULICS_B, store=self.store,
@@ -516,7 +516,8 @@ def test_the_rule_dose_must_fit_fifty_seconds_of_flow(tmp_path, flow, dose, fits
     setup = Setup(tmp_path / "suiz.sqlite")
     sender = CommandSender(setup.bridge, setup.commands, is_synthetic=False)
     backup = BedTimer(bed="B", schedule=TimerSchedule(), hydraulics=HYDRAULICS_B, sender=sender,
-                      decisions=setup.decisions, modes=setup.modes, policy="backup_dose",
+                      decisions=setup.decisions, events=setup.events,
+                      modes=setup.modes, policy="backup_dose",
                       is_synthetic=False)
     values = dict(
         config=config(dose_mm=dose),
@@ -537,7 +538,8 @@ def test_backup_timer_must_be_bed_b_backup_dose(tmp_path):
     sender = CommandSender(setup.bridge, setup.commands, is_synthetic=False)
     for bed, policy in (("A", "backup_dose"), ("B", "timer")):
         backup = BedTimer(bed=bed, schedule=TimerSchedule(), hydraulics=HYDRAULICS_B,
-                          sender=sender, decisions=setup.decisions, modes=setup.modes, policy=policy,
+                          sender=sender, decisions=setup.decisions, events=setup.events,
+                      modes=setup.modes, policy=policy,
                           is_synthetic=False)
         with pytest.raises(ValueError):
             BedBRule(config=config(), hydraulics=HYDRAULICS_B, store=setup.store,

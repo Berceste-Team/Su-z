@@ -95,6 +95,7 @@ Tüm ekip üyeleri verinin tamamına aynı yollardan erişir.
 | Canlı log izlemek | `ssh arduino@berceste` ile girip App loglarına bakmak |
 | Python kodunu güncellemek | Main'e merge → kartta `git pull` → `scripts/deploy.sh` kodu App klasörüne kopyalar ve App'i yeniden başlatır |
 | Bakımda otomatik sulamayı durdurmak (`#81`) | Kartta `cd ~/ArduinoApps/suiz/python`, sonra `python3 -m app.mode measurement-only --database ~/ArduinoApps/suiz/data/suiz.sqlite`. Ölçüm ve kayıt sürer. Bitince aynı komut `normal`, durumu görmek için `status` ile çalıştırılır. Çalışan pompayı durdurmaz; `data/suiz.sqlite.mode-lock` dosyası App çalışırken silinmez. Kartta henüz denenmedi |
+| Yatak kilidini açmak (`#76`) | Arıza giderildikten sonra: `docker exec -w /app/python suiz-main-1 python -m app.unlock --bed A`. Hem MCU'daki hem Python'daki kilidi açar, pompa çalıştırmaz. Kartta henüz denenmedi |
 | Sketch'i güncellemek | App Lab ile, kartın bulunduğu yerel ağdan |
 
 ### 3.5 Yedekleme ve güvenlik
@@ -224,6 +225,8 @@ Süre ve hacim sınırları README §8'deki değerlerdir; MCU'da sabit olarak tu
 **Sensör arızasında Yatak B (28 Kasım 2026 kararı, #14):** MCU hiçbir zaman kendi başına sulama yapmaz; bu kural yalnızca Python'dadır. Yatak B'de iki nem sensöründen yalnızca biri şüpheliyse karar diğer sensöre göre verilir. İkisi birden şüpheliyse sulama yapılmaz ve uyarı verilir. Bu durum **24 saatten uzun** sürerse Python, Yatak A'nın zamanlayıcı dozunu Yatak B'ye uygular; olay kayda "yedek doz" olarak girer ve sonuç raporunda o günler işaretlenir. Gerekçe: bitki susuz kalmaz; yedek dozlar raporda açıkça görünür (README'deki dürüst raporlama ilkesi); donanıma ek iş çıkmaz.
 
 > **20 Aralık 2026 güncellemesi.** Deney bütçesini korumak için B’nin yedek dozu da toplam bütçeye ve 72 saatlik sınıra tabi olacak. Biri aşılacaksa istek gönderilmeyecek ve uyarı kaydedilecek. Zorunlu elle sulama deney sapması olarak kaydedilecek. Bu ön kontrol kodda var (PR #85, 21 Aralık 2026).
+
+**MCU yeniden başlarsa sınırlar (#76).** MCU 20 dakikalık arayı, 24 saatlik 3000 darbelik tavanı ve `NO_FLOW` kilidini RAM'de tutar; yeniden başlatma ya da sketch yükleme bunları siler. Bu yüzden Python aynı sınırları komut ve sonuç kayıtlarından ayrıca denetler (`app/policy/run_limits.py`; A zamanlayıcısı, B kuralı ve yedek doz). Sınır aşılacaksa istek gönderilmez, neden karar kaydına yazılır. Sonucu bilinmeyen istek en kötü durumla sayılır: `max_run_s` kadar sürmüş, hedefin tamamını vermiş ve akış görmemiş olabilir. Art arda iki akışsız ya da sonucu bilinmeyen çalışma, kullanıcı kontrol edip kilidi açana kadar yatağı durdurur. Zamanlayıcıda engellenen zaman dilimi sonradan telafi edilmez.
 
 `bridge_adapter.py` gelen mesajları ortak `Measurement` modeline çevirir: `soil5_adc` → `soil_5cm_adc`, `soil10_adc` → `soil_10cm_adc`, kalibrasyondan sonra `soil_5cm_pct` ve `soil_10cm_pct`; `flow_pulses` → `flow_pulses_total`; `air_temp_c` → `air_temperature_c`; `air_rh_pct` → `relative_humidity_pct`. Ortam ölçümü `bed_id="ENV"` olarak saklanır. Mock üretici de aynı alanları üretecek şekilde güncellenir; böylece mock ve gerçek veri aynı yoldan geçer.
 
