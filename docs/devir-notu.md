@@ -2,7 +2,8 @@
 
 Kullanıcı "devam edelim" dediğinde buradan başlanır. Bu not 23 Aralık akşamı duran donanım
 testlerinin kaldığı yeri anlatır. İş ilerledikçe güncellenir; E5 başlayınca silinir ve kalıcı
-bilgiler siteye, README'ye ve donanım planına taşınır.
+bilgiler siteye, README'ye ve donanım planına taşınır. AGENTS.md'deki "Güncel durum" #96 birleşene
+kadar eskidir; kart ve test durumu için bu not geçerlidir.
 
 **Hedef:** Donanım tarafının 25 Aralık Cuma'ya kadar bitmesi (M2/E3), ardından E5.
 
@@ -41,19 +42,28 @@ akış sensörü A temizlendi. Yedek akış sensörü bulunamadı. B'nin çekval
 2. **Agent, adaptör çekiliyken:** güncel main'i yükler, modu ve ölçümleri kontrol eder, korumayı kurar
    (aşağıdaki komutlar). `data/backup/` içinde yedeğin oluştuğuna, süresine ve indirilebildiğine bakar.
 3. **A dozu.** Boş mezür, adaptör takılı. İzlenecekler: MOSFET A ışığı, pompanın çalışma süresi,
-   hortumdaki su. Yine yaklaşık 0,5 sn'de kesilirse: her şey fişten çekilir, pompa A MOSFET B
-   çıkışına bağlanıp denenir. Çalışırsa sorun A'nın MOSFET'i ya da kablosudur, çalışmazsa pompadır.
+   hortumdaki su. Yine yaklaşık 0,5 sn'de kesilirse çapraz deneme:
+   her şey fişten çekilir, MOSFET B çıkışından pompa B'nin uçları çıkarılıp pompa A bağlanır ve doz
+   **`--bed B`** ile verilir. Su sensör A'dan geçtiği, MCU ise sensör B'yi saydığı için 3 sn sonra
+   `NO_FLOW` **beklenir**; ölçüt pompanın 3 sn kesintisiz dönmesidir. Dönerse sorun A'nın MOSFET'i ya da
+   kablosudur, dönmezse pompadır. Bir kez yapılır (iki `NO_FLOW` B'yi kilitler), kablolar eski yerine
+   alınır ve uygulama yeniden başlatılır.
 4. **B dozu tekrarı.** Boş mezürle. Darbe/L yine yaklaşık 700 ise #95'e bu değer yazılır; tutarsızsa
    akış sensörü B temizlenir.
 5. **Çalışırken şamandıra** (`TANK_LOW` beklenir) ve **hortum sıkma** (`NO_FLOW` beklenir).
 6. **[#95](https://github.com/Berceste-Team/Su-z/pull/95) (taslak):** iki yatağın ölçülen
    `flow_l_per_min` ve `pulses_per_liter` değerleri girilir. Debi yazılmazsa süre sınırı yanlış
    hesaplanır ve doz yarıda kesilir. `budget_start` ve `budget_mm` gerçek başlangıca göre ayarlanır.
+   Bu PR B'nin dozunu da 2,0 mm'den 1,0 mm'ye indirir. 1 mm 50 sn'ye sığmalıdır: iki yataktan birinin
+   debisi 0,204 L/dk'nın altındaysa uygulama açılmaz (B yaklaşık 0,21, sınıra çok yakın). Eski
+   değerleri sabitleyen testler de güncellenir.
 7. **[#96](https://github.com/Berceste-Team/Su-z/pull/96):** tarihleri eskidi (M2/E3 23 Aralık'ta,
    E5 24 Aralık'ta yazıyor). Gerçek tarihlerle düzeltilir, sonra merge edilir.
 8. **E5'ten önce:** 40 % eşiği kararı (aşağıda), #95'in kurulması, kilitlerin kontrolü, sonra
    modun `normal` yapılması. A'nın iki `NO_FLOW` kaydı yatağı kilitlemiş olabilir; gerekirse
-   arıza giderildikten sonra `app.unlock` çalıştırılır.
+   arıza giderildikten sonra `app.unlock` çalıştırılır. **`normal` modda pompalar komut beklemeden
+   çalışabilir:** B yaklaşık 10 dakika içinde, A sonraki 08.00 ya da 18.00'de. Bu yüzden moda yalnızca
+   hatlar hazırken ve Süleyman'ın açık onayıyla geçilir.
 9. E5 boyunca her gün yeni ölçüm gelip gelmediğine bakılır.
 
 ## Kararlar
@@ -72,7 +82,7 @@ Kart `ssh arduino@berceste` ile açılır (§3.3, [yazılım planı](yazilim-pla
 Türkiye saati UTC + 3.
 
 ```bash
-# Son ölçümler, komutlar, sonuçlar, alarmlar (bilgisayarda, depo kökünden)
+# Son ölçümler, komutlar, sonuçlar, alarmlar (bilgisayarda, güncel depo kökünden, Git Bash ile)
 ssh arduino@berceste "date; python3 -" < tools/kart-durumu.py
 
 # Kartta: güncel sürümü yükle ve başlat
