@@ -2,6 +2,8 @@
 
 Önce bunu okuyun, sonra düzenleme yapın.
 
+**"Devam edelim" denirse** önce [docs/devir-notu.md](docs/devir-notu.md) okunur: donanım testlerinde kalınan yer, sıradaki adımlar ve kart komutları oradadır.
+
 ## Tek veri kaynağı: proje sitesi
 
 | Kaynak | Rolü |
