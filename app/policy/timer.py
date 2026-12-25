@@ -82,6 +82,8 @@ class TimerSchedule:
     grace: timedelta = timedelta(hours=2)
     tz: tzinfo = TURKEY
     end: datetime | None = None  # no slot from here on (E5 ends before the harvest)
+    # Single slots with another dose, chosen beforehand; 0 = this slot does not exist.
+    slot_doses: tuple[tuple[datetime, float], ...] = ()
 
     def __post_init__(self) -> None:
         if not isinstance(self.tz, tzinfo):
@@ -105,6 +107,17 @@ class TimerSchedule:
         if self.grace >= timedelta(minutes=min(gaps)):
             raise ValueError("grace must be shorter than the gap between slots")
         object.__setattr__(self, "times", tuple(ordered))
+        special = set()
+        for slot, dose_mm in self.slot_doses:
+            if (not isinstance(slot, datetime) or slot.utcoffset() is None
+                    or slot.astimezone(self.tz).time() not in times or slot in special):
+                raise ValueError(f"slot_doses: {slot!r} must be one timer slot, given once")
+            if type(dose_mm) not in (int, float) or not 0 <= dose_mm < float("inf"):
+                raise ValueError("slot_doses: dose_mm must be a nonnegative finite number")
+            special.add(slot)
+
+    def dose_at(self, slot: datetime) -> float:
+        return dict(self.slot_doses).get(slot, self.dose_mm)
 
     def latest_slot(self, now: datetime) -> datetime | None:
         """The most recent slot at or before now and before the end, in the schedule's zone."""
@@ -115,7 +128,8 @@ class TimerSchedule:
             for slot in self.times
         ]
         past = [slot for slot in candidates
-                if slot <= local and (self.end is None or slot < self.end)]
+                if slot <= local and (self.end is None or slot < self.end)
+                and self.dose_at(slot) > 0]
         return max(past) if past else None
 
 
@@ -151,6 +165,8 @@ class BedTimer:
             raise ValueError("is_synthetic must be a boolean that matches the sender")
         if manual is not None and not isinstance(manual, SQLiteManualWateringLog):
             raise ValueError("manual must be the manual watering log")
+        if schedule.slot_doses and not advisory:
+            raise ValueError("slot_doses are only for advisory mode: a pump gives the fixed dose")
         # The dose fits the pump flow only where a pump gives it; B2 pours by hand.
         if not advisory and not hydraulics.fits_part(schedule.dose_mm, part_s):
             raise ValueError("a timer dose must fit one dose part of the measured flow")
@@ -165,7 +181,7 @@ class BedTimer:
             bed=bed, commands=sender.log, events=events, is_synthetic=is_synthetic)
         self._policy = policy
         self._is_synthetic = is_synthetic
-        self._ml = hydraulics.mm_to_ml(schedule.dose_mm)
+        self._hydraulics = hydraulics
         self._pulses = None if advisory else hydraulics.mm_to_pulses(schedule.dose_mm)
         self._max_run_s = None if advisory else max_run_s_for(hydraulics, schedule.dose_mm)
 
@@ -251,17 +267,19 @@ class BedTimer:
                         f"slot {slot:%H:%M} already recorded as a manual pour; no further advice"
                     ), manual_pour=True)
                     return None
+                dose_mm = self._schedule.dose_at(slot)
+                ml = self._hydraulics.mm_to_ml(dose_mm)
                 self._record(now, slot, action="advise", reason=(
-                    f"{self._policy} dose for slot {slot:%H:%M} (≈ {self._schedule.dose_mm} mm, "
-                    f"{self._ml:.0f} mL): advisory mode (B2), pour it by hand and record it "
+                    f"{self._policy} dose for slot {slot:%H:%M} (≈ {dose_mm} mm, "
+                    f"{ml:.0f} mL): advisory mode (B2), pour it by hand and record it "
                     "with app.record_watering; nothing is asked from the MCU"
                 ))
         except MeasurementOnlyActive:  # maintenance since the check in tick
             return self._skip_for_measurement_only(now, slot)
         # A warning, so the advice stands out among the measurement lines of the log.
         logger.warning("Bed %s advice: pour %.0f mL (%s mm) by hand, then record it with "
-                       "app.record_watering (%s, slot %s)", self._bed, self._ml,
-                       self._schedule.dose_mm, self._policy, f"{slot:%H:%M}")
+                       "app.record_watering (%s, slot %s)", self._bed, ml,
+                       dose_mm, self._policy, f"{slot:%H:%M}")
         return None
 
     def _skip_for_measurement_only(self, now: datetime, slot: datetime) -> None:
@@ -308,7 +326,7 @@ class BedTimer:
     ) -> int:
         irrigate = action == "irrigate"
         if action == "advise":
-            inputs = {"slot": slot.isoformat(), "ml": self._ml}
+            inputs = {"slot": slot.isoformat(), "ml": self._hydraulics.mm_to_ml(self._schedule.dose_at(slot))}
         else:
             inputs = {
                 "slot": slot.isoformat(),
@@ -323,7 +341,7 @@ class BedTimer:
             policy=self._policy,
             action=action,
             state=None,
-            dose_mm=self._schedule.dose_mm if action in ("irrigate", "advise") else None,
+            dose_mm=self._schedule.dose_at(slot) if action in ("irrigate", "advise") else None,
             reason=reason,
             inputs=inputs,
             confidence=None,

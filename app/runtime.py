@@ -160,7 +160,7 @@ def run(
         sender=sender,
         backup=BedTimer(
             bed="B",
-            schedule=settings.timer,
+            schedule=settings.schedule_for("B"),
             hydraulics=settings.hydraulics["B"],
             sender=sender,
             decisions=decisions,

@@ -85,7 +85,8 @@ class FakeBridge:
 
 def normal_settings():
     """The packaged settings with pump requests on: the tests below check normal mode."""
-    return replace(load_settings(DEFAULT_SETTINGS), advisory=False)
+    settings = load_settings(DEFAULT_SETTINGS)
+    return replace(settings, advisory=False, timer=replace(settings.timer, slot_doses=()))
 
 
 def run_in_background(database, bridge, now, settings=None):
