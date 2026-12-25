@@ -518,3 +518,17 @@ def test_after_the_experiment_nothing_more_is_poured(board, show):
         board.timer.tick(now)
         bed = show(now)["A"]
         assert "POUR" not in bed and "no more advice: the schedule ends at 06 Jan 00:00" in bed
+
+
+@pytest.mark.parametrize("backup", [True, False])
+def test_an_unpoured_bed_b_advice_ends_with_the_experiment(board, show, backup):
+    """Review of #117: no slot follows 5 Jan 18:00, so the next slot cannot end it."""
+    given = datetime(2027, 1, 5, 18 if backup else 23, 5, tzinfo=TURKEY)
+    if backup:
+        board.suspect_for_a_day(given)
+        board.rule.tick(given)
+    else:
+        board.decide_b(given, DRY)
+    assert "POUR" in show(datetime(2027, 1, 5, 23, 59, tzinfo=TURKEY))["B"]
+    for hour in (0, 8, 23):
+        assert "POUR" not in show(datetime(2027, 1, 6, hour, 0, tzinfo=TURKEY))["B"]

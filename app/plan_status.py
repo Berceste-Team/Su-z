@@ -147,7 +147,9 @@ class _Screen:
             return ["  Nothing to pour by hand: normal mode"]
         decisions, pours = self._decisions[bed], self._pours[bed]
         advice = open_advice(decisions, pours)
-        if advice is not None and self._slot_is_over(advice):
+        end = self._settings.timer.end  # bed B's budget ends at the same time
+        if advice is not None and (
+                self._slot_is_over(advice) or (end is not None and self._now >= end)):
             advice = None
         ended = None if advice is None else self._why_ended(advice)
         if advice is not None and ended is None:
