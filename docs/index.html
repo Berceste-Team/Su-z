@@ -136,7 +136,7 @@ footer p{max-width:80ch}
     <p class="kicker">Arduino UNO Q Türkiye İnovasyon Proje Yarışması · Yapay Zekâ kategorisi</p>
     <h1>Toprak kuru mu diye değil, <em>su yetecek mi</em> diye sorar.</h1>
     <p class="lead">Suİz, Arduino UNO Q üzerinde çalışan, su bütçesi kısıtlı akıllı sulama karar sistemidir. Tam mimarisi kapalı döngülü otomatik pompa kontrolü için tasarlandı; 25 Aralık 2026 B2 sadeleştirme kararıyla balkon E5 deneyinde kart 7/24 ölçüm ve karar motorunu çalıştırır, önerilen dozlar mezürle elle uygulanıp sisteme kaydedilir.</p>
-    <div class="status"><b>Durum</b><span id="durum-ozet">25 Aralık 2026: B2 sadeleştirme kararı alındı. 9,8 saatlik gece izlemesinde 4 nem sensörü, DHT22 ve UNO Q 0 hatayla çalıştı (1784 ölçüm). Akış sensörü tutarsızlığı nedeniyle kovalar, pompalar ve akış sensörleri deney dışı bırakıldı; karar-destek yazılımı (#103) hazır, kartta henüz denenmedi; E5 26 Aralık – 5 Ocak (11 gün) hedefleniyor.</span></div>
+    <div class="status"><b>Durum</b><span id="durum-ozet">25 Aralık 2026: B2 sadeleştirme kararı alındı. 9,8 saatlik gece izlemesinde 4 nem sensörü, DHT22 ve UNO Q 0 hatayla çalıştı (1784 ölçüm). Akış sensörü tutarsızlığı nedeniyle kovalar, pompalar ve akış sensörleri deney dışı bırakıldı; karar-destek yazılımı (#103) karta yüklendi. 26 Aralık 2026 gece yarısından sonra öneri modu açıldı ve 11 günlük E5 (26 Aralık – 5 Ocak) başladı; ilk öneri 26 Aralık 07.00'de.</span></div>
   </div>
 </header>
 
@@ -350,11 +350,12 @@ footer p{max-width:80ch}
           <li><b>B2 sadeleştirme ve E5 parametre kararları alındı (25 Aralık 2026):</b> Sensör ve yazılım hattı tam kararlılık gösterdiğinden, takvimi riske atan akış sensörü/pompa/kova tesisatı deney dışı bırakıldı; karar-destek modu ve elle ölçülü sulama kaydı için yazılım görevi (#103; ilk parça <code>app.record_watering</code> PR #107 ile merge edildi) açıldı. 11 günlük E5 için Yatak B su bütçesi <b>23,4 mm (≈ 4,0 L)</b> (#104) ve nem eşiği <b>%40</b> (72 saat yalnızca üst sınır, yedek doz yalnızca iki sensör &gt;24 saat şüpheliyse; #105) 3/3 ekip onayıyla kesinleşti ve ayarlara işlendi (<a href="https://github.com/Berceste-Team/Su-z/issues/108">#108</a>)</li>
           <li><b>Karar-destek yazılımı yazıldı (25 Aralık 2026, <a href="https://github.com/Berceste-Team/Su-z/issues/103">#103</a>):</b> kart pompa istemek yerine dökülecek suyu önerir; Yatak A için 07.00 ve 18.00'de 170 mL, Yatak B için nem %40 veya altındaysa 340 mL. Yatak A’nın dozu en geç 2 saat gecikmeyle dökülür, sonrası atlanır. Elle dökülen su kaydedilir, yanlış kayıt düzeltilebilir; Yatak B’nin suyu bütçeden düşer. <code>app.plan_status</code> bekleyen öneriyi, nemi, havayı (VPD yalnızca bilgi) ve kalan bütçeyi gösterir (PR #107, #109, #110, #111)</li>
           <li><b>İlk hafta sonunun sulama düzeni (26 Aralık 2026):</b> cumartesi öğleden sonra – pazar akşamı arasında sulayacak kimse olmadığı için Yatak A'ya cumartesi 07.00 ve pazar 18.00'de 340'ar mL dökülür; aradaki iki saat için öneri çıkmaz. İki günün toplamı aynı kalır (680 mL), 28 Aralık'ta normal düzene (07.00 ve 18.00'de 170 mL) dönülür. Yatak B'nin kuralı ve bütçesi değişmez. Yatak A'nın önerileri 5 Ocak 18.00 dozundan sonra durur. Sabah önerisi E5 başlamadan 08.00'den 07.00'ye alındı</li>
+          <li><b>B2 kurulumu tamamlandı ve E5 başladı (25–26 Aralık 2026):</b> balkondaki 5 V adaptör, kovalar, pompalar, hortumlar ve akış sensörleri söküldü; öneri modlu yazılım (<code>bf96b80</code>) karta yüklendi, logda öneri modu doğrulandıktan sonra mod 26 Aralık 00.50'de <code>normal</code> yapıldı. Başlangıç notu: Yatak A'nın 10 cm sensörü %100'de (ölçek üst sınırında), sıraları Yatak B'den daha dolu</li>
         </ul>
         <h3 style="margin-top:22px">Sırada</h3>
         <ul class="check todo">
-          <li>Balkondan 5 V adaptör, kovalar, pompalar, hortumlar ve akış sensörlerini söküp kaldırma (UNO Q + Ada 2 çalışır durumda kalır)</li>
-          <li>Karar-destek yazılımını (#103) karta yükleyip modu <code>normal</code> yapma, 1 tam karar + elle kayıt provası ve <b>26 Aralık'ta E5 (11 gün)</b> deneyini başlatma</li>
+          <li>26 Aralık sabahı ilk önerinin dökülüp kaydedilmesi (uçtan uca prova), bitki sayımı ve sensör derinliklerinin kontrolü</li>
+          <li>E5 (26 Aralık – 5 Ocak) boyunca önerilen suyu mezürle döküp kaydetme; 6 Ocak'ta hasat</li>
         </ul>
       </div>
       <div>
