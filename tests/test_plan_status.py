@@ -30,7 +30,9 @@ from app.storage.mode import SQLiteModeLog
 from app.storage.sqlite import SQLiteMeasurementStore
 
 
-SETTINGS = load_settings(DEFAULT_SETTINGS)
+PACKAGED = load_settings(DEFAULT_SETTINGS)
+# The plain daily slots; the first weekend has its own doses and its own tests below.
+SETTINGS = replace(PACKAGED, timer=replace(PACKAGED.timer, slot_doses=()))
 SLOT_A = datetime(2026, 12, 27, 8, 5, tzinfo=TURKEY)
 NOON = datetime(2026, 12, 27, 13, 0, tzinfo=TURKEY)
 DRY, WET = 2570, 2030  # 20 % and 80 % with the E1 endpoints of bed B
@@ -40,7 +42,8 @@ MINUTE = timedelta(minutes=1)
 class Board:
     """The runtime's stores and policies in advisory mode, without a board."""
 
-    def __init__(self, path):
+    def __init__(self, path, settings=SETTINGS):
+        self.settings = settings
         self.path = path
         self.store = SQLiteMeasurementStore(path)
         self.events = SQLiteEventLog(path)
@@ -60,7 +63,7 @@ class Board:
 
     def _timer(self, bed, policy):
         return BedTimer(
-            bed=bed, schedule=SETTINGS.timer, hydraulics=SETTINGS.hydraulics[bed], sender=None,
+            bed=bed, schedule=self.settings.schedule_for(bed), hydraulics=SETTINGS.hydraulics[bed], sender=None,
             decisions=self.decisions, events=self.events, modes=self.modes, policy=policy,
             is_synthetic=False, advisory=True, manual=self.manual)
 
@@ -532,3 +535,28 @@ def test_an_unpoured_bed_b_advice_ends_with_the_experiment(board, show, backup):
     assert "POUR" in show(datetime(2027, 1, 5, 23, 59, tzinfo=TURKEY))["B"]
     for hour in (0, 8, 23):
         assert "POUR" not in show(datetime(2027, 1, 6, hour, 0, tzinfo=TURKEY))["B"]
+
+
+def test_the_first_weekend_is_shown_with_its_own_doses(board, show):
+    """Süleyman, 26 Dec 2026: only Saturday 08:00 and Sunday 18:00 can be poured."""
+    board.__init__(board.path, PACKAGED)
+    saturday = datetime(2026, 12, 26, 8, 5, tzinfo=TURKEY)
+    board.timer.tick(saturday)
+    bed = show(saturday + MINUTE, PACKAGED)["A"]
+    assert "POUR 340 mL (2.0 mm)" in bed and "pour it by 10:00" in bed
+    board.pour("A", 340, saturday + 2 * MINUTE)
+    for later in (3 * MINUTE, timedelta(hours=10), timedelta(hours=24)):
+        board.timer.tick(saturday + later)
+        assert "Nothing to pour now; next advice at 27 Dec 18:00" in show(
+            saturday + later, PACKAGED)["A"]
+    sunday = datetime(2026, 12, 27, 18, 5, tzinfo=TURKEY)
+    board.timer.tick(sunday)
+    assert "POUR 340 mL (2.0 mm)" in show(sunday + MINUTE, PACKAGED)["A"]
+
+
+def test_bed_b_backup_dose_keeps_the_normal_slots_on_the_first_weekend(board, show):
+    board.__init__(board.path, PACKAGED)
+    evening = datetime(2026, 12, 26, 18, 5, tzinfo=TURKEY)
+    board.suspect_for_a_day(evening)
+    board.rule.tick(evening)
+    assert "POUR 170 mL (1.0 mm)" in show(evening + MINUTE, PACKAGED)["B"]

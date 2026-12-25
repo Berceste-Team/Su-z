@@ -291,6 +291,7 @@ Bu bölüm, kartta ve tezgâhta yapılan kalıcı ayarların kaydıdır *(parola
   - **ENV (586 kayıt):** `16,6–18,2 °C` (son `16,9 °C`), `%31,3–40,2` (son `%38,1`); yalnızca `2` tekil `dht_st != 0`.
   - **Gece yarısı otomasyonu (`00:00 UTC`):** `export/2026-12-24.csv` (`144 KB`) ve `backup/suiz-2026-12-25.sqlite` (`668 KB`) otomatik oluştu.
 - **25 Aralık 2026 — B2 sadeleştirme kararı:** YF-S401'leri 5 V + 10k/20k gerilim bölücüye alıp debiyi artırmak için takvimde yeterli zaman kalmadığından, sensör/yazılım hattının 9,8 saatlik 0 hatalı başarısı üzerine **B2 kurulumuna** geçildi: **5 V adaptör, Ada 1 (MOSFET'ler), kovalar, pompalar, şamandıralar, hortumlar ve YF-S401 akış sensörleri tamamen sökülüp deney dışı bırakılır.** Sahada yalnızca **UNO Q (USB-C) + Ada 2 (4× v1.2 nem sensörü + DHT22)** kalır. Karar-destek modu ve mezürle elle ölçülü sulama kaydı [#103](https://github.com/Berceste-Team/Su-z/issues/103)'te; 3/3 ekip onayıyla kesinleşen 11 günlük bütçe (`23,4 mm ≈ 4,0 L`, [#104](https://github.com/Berceste-Team/Su-z/issues/104)) ve B nem eşiği (`%40`, [#105](https://github.com/Berceste-Team/Su-z/issues/105)) ayarlara işlendi ([#108](https://github.com/Berceste-Team/Su-z/issues/108), PR #109). E5 hedefi: **26 Aralık – 5 Ocak (11 gün)**.
+- **26 Aralık 2026 — ilk hafta sonunun sulaması:** Yatak A cumartesi 08:00 ve pazar 18:00'de 340'ar mL alır, aradaki iki doz bunlara katılmıştır (toplam 680 mL aynı); 28 Aralık'ta 08:00 ve 18:00'de 170 mL düzenine dönülür. Ayrıntı: [yazılım planı §3.6](yazilim-plani.md).
 
 ## 7. Kasa (test yatağı) temini
 

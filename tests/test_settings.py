@@ -308,3 +308,24 @@ def test_timer_end_is_optional_and_checked(tmp_path):
         text = VALID.replace("grace_min = 120", f"grace_min = 120\nend = {value}")
         with pytest.raises(ValueError, match="end"):
             load_settings(write(tmp_path, text))
+
+
+def test_the_first_weekend_keeps_bed_a_water_unchanged():
+    """The four slots of 26-27 Dec hold 4 mm in all, like any other two days."""
+    settings = load_settings(DEFAULT_SETTINGS)
+    doses = {at.strftime("%d %H"): mm for at, mm in settings.timer.slot_doses}
+    assert doses == {"26 08": 2.0, "26 18": 0.0, "27 08": 0.0, "27 18": 2.0}
+    assert sum(doses.values()) == 2 * len(settings.timer.times) * settings.timer.dose_mm
+    assert settings.schedule_for("A") is settings.timer
+    backup = settings.schedule_for("B")
+    assert backup.slot_doses == () and backup.end == settings.timer.end
+
+
+def test_slot_doses_are_checked(tmp_path):
+    special = "\n[[timer.slot_doses]]\nslot = 2026-12-26T08:00:00+03:00\ndose_mm = 2.0\n"
+    advisory = VALID.replace("advisory = false", "advisory = true")
+    assert len(load_settings(write(tmp_path, advisory + special)).timer.slot_doses) == 1
+    for text in (VALID + special, advisory + special.replace("08:00:00", "09:00:00"),
+                 advisory + special.replace("dose_mm", "dose")):
+        with pytest.raises(ValueError, match="slot_doses"):
+            load_settings(write(tmp_path, text))

@@ -6,7 +6,7 @@ checked here, so a typo stops the runtime at start instead of watering wrong.
 """
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import time, timedelta
 from pathlib import Path
 from types import MappingProxyType
@@ -44,6 +44,10 @@ class Settings:
     bed_stale_after_s: float = DEFAULT_STALE_AFTER_S
     ambient_stale_after_s: float = DEFAULT_AMBIENT_STALE_AFTER_S
     max_manual_ml: int | None = None
+
+    def schedule_for(self, bed: str) -> TimerSchedule:
+        """Special slot doses are the timer bed's; bed B's backup dose keeps the plain slots."""
+        return self.timer if bed == self.timer_bed else replace(self.timer, slot_doses=())
 
     @property
     def probe_calibrations(self) -> Mapping[tuple[str, int], ProbeCalibration]:
@@ -131,7 +135,7 @@ def load_settings(path: Path = DEFAULT_SETTINGS) -> Settings:
         bed: BedHydraulics(**_table(beds[bed], _BED_KEYS, f"[beds.{bed}]")) for bed in BEDS
     }
 
-    timer = _table(data["timer"], _TIMER_KEYS, "[timer]", optional={"end"})
+    timer = _table(data["timer"], _TIMER_KEYS, "[timer]", optional={"end", "slot_doses"})
     if timer["bed"] not in BEDS:
         raise ValueError(f"[timer] bed must be one of {BEDS}")
     if not isinstance(timer["times"], list):
@@ -141,7 +145,13 @@ def load_settings(path: Path = DEFAULT_SETTINGS) -> Settings:
         dose_mm=timer["dose_mm"],
         grace=timedelta(minutes=_whole(timer["grace_min"], "[timer] grace_min")),
         end=timer.get("end"),  # TimerSchedule requires a UTC offset
+        slot_doses=tuple(
+            (item["slot"], item["dose_mm"]) for item in (
+                _table(entry, {"slot", "dose_mm"}, "[[timer.slot_doses]]")
+                for entry in timer.get("slot_doses", ()))),
     )
+    if schedule.slot_doses and not advisory:
+        raise ValueError("[[timer.slot_doses]] are only for advisory mode")
     # A dose part must fit the pump flow only when a pump gives it (B2: poured by hand).
     if not advisory and not hydraulics[timer["bed"]].fits_part(schedule.dose_mm, DEFAULT_PART_S):
         raise ValueError("[timer] dose_mm must fit one dose part of the measured flow")

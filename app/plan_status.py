@@ -70,10 +70,12 @@ def _keeps_open(decision: Decision, advice: Decision) -> bool:
 def next_slot(schedule: TimerSchedule, now: datetime) -> datetime | None:
     """The first timer slot after now, or None once the schedule has ended."""
     local = now.astimezone(schedule.tz)
+    # Slots without a dose are skipped, however many days they cover.
+    days = range(2 + len(schedule.slot_doses))
     slot = min(
-        slot for day in (local.date(), local.date() + timedelta(days=1))
+        slot for day in (local.date() + timedelta(days=offset) for offset in days)
         for slot in (datetime.combine(day, at, tzinfo=schedule.tz) for at in schedule.times)
-        if slot > local
+        if slot > local and schedule.dose_at(slot) > 0
     )
     return slot if schedule.end is None or slot < schedule.end else None
 
@@ -149,7 +151,7 @@ class _Screen:
         advice = open_advice(decisions, pours)
         end = self._settings.timer.end  # bed B's budget ends at the same time
         if advice is not None and (
-                self._slot_is_over(advice) or (end is not None and self._now >= end)):
+                self._slot_is_over(bed, advice) or (end is not None and self._now >= end)):
             advice = None
         ended = None if advice is None else self._why_ended(advice)
         if advice is not None and ended is None:
@@ -179,11 +181,12 @@ class _Screen:
                 lines.append(f"  Last decision: {_ascii(decisions[-1].reason)}")
         return lines
 
-    def _slot_is_over(self, advice: Decision) -> bool:
+    def _slot_is_over(self, bed: str, advice: Decision) -> bool:
         """A timer or backup dose is not made up once the next slot has begun."""
         slot = advice.inputs.get("slot")
         return slot is not None and (
-            datetime.fromisoformat(slot) != self._settings.timer.latest_slot(self._now))
+            datetime.fromisoformat(slot)
+            != self._settings.schedule_for(bed).latest_slot(self._now))
 
     def _deadline(self, advice: Decision) -> datetime:
         """Bed A's dose is poured up to grace late, like the timer's slots (25 Dec 2026)."""

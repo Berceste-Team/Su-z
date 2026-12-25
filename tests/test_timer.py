@@ -859,3 +859,44 @@ def test_no_dose_is_advised_after_the_experiment(logs, manual):
         advisor.tick(datetime(2027, 1, day, hour, 5, tzinfo=TURKEY))
     decision, = advice_of(logs, synthetic=False)
     assert decision.action == "advise" and "18:00" in decision.reason
+
+
+SAT, SUN = (datetime(2026, 12, day, tzinfo=TURKEY) for day in (26, 27))
+WEEKEND = ((SAT.replace(hour=8), 2.0), (SAT.replace(hour=18), 0.0),
+           (SUN.replace(hour=8), 0.0), (SUN.replace(hour=18), 2.0))
+
+
+def test_special_slot_doses_move_the_water_of_the_first_weekend(logs, manual):
+    advisor = BedTimer(
+        bed="A", schedule=TimerSchedule(slot_doses=WEEKEND), hydraulics=BED_A, sender=None,
+        decisions=logs[1], events=events_of(logs), modes=modes_of(logs), is_synthetic=False,
+        advisory=True, manual=manual)
+    for day in (26, 27, 28):
+        for hour in (8, 18):
+            advisor.tick(datetime(2026, 12, day, hour, 5, tzinfo=TURKEY))
+    decisions = advice_of(logs, synthetic=False)
+    assert [(d.decided_at.astimezone(TURKEY).strftime("%d %H"), d.action, d.dose_mm,
+             round(d.inputs["ml"])) for d in decisions] == [
+        ("26 08", "advise", 2.0, 340), ("27 18", "advise", 2.0, 340),
+        ("28 08", "advise", 1.0, 170), ("28 18", "advise", 1.0, 170)]
+    assert "340 mL" in decisions[0].reason and "2.0 mm" in decisions[0].reason
+
+
+@pytest.mark.parametrize("slot_doses", [
+    ((datetime(2026, 12, 26, 8), 2.0),),                      # no UTC offset
+    ((SAT.replace(hour=9), 2.0),),                            # not a slot
+    ((SAT.replace(hour=8), -1.0),), ((SAT.replace(hour=8), float("nan")),),
+    ((SAT.replace(hour=8), 2.0), (SAT.replace(hour=8), 1.0)),  # twice
+])
+def test_bad_special_slot_doses_are_rejected(slot_doses):
+    with pytest.raises(ValueError, match="slot_doses"):
+        TimerSchedule(slot_doses=slot_doses)
+
+
+def test_special_slot_doses_need_advisory_mode(logs):
+    """A pump request always asks for the measured dose part."""
+    with pytest.raises(ValueError, match="slot_doses"):
+        BedTimer(bed="A", schedule=TimerSchedule(slot_doses=WEEKEND), hydraulics=BED_A,
+                 sender=CommandSender(FakeBridge(), logs[0], is_synthetic=True),
+                 decisions=logs[1], events=events_of(logs), modes=modes_of(logs),
+                 is_synthetic=True)
