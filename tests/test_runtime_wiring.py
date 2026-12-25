@@ -391,6 +391,22 @@ def test_normal_mode_counts_a_recorded_pour_as_bed_b_water(database):
     assert (settling.decision.action, settling.decision.state) == ("wait", "izleme")
 
 
+def test_measurement_only_warning_in_advisory_mode_mentions_advice_and_keepalive(database, caplog):
+    """#112: operators must see that measurement-only also halts B2 advice and keepalive."""
+    set_mode(database, True, AT_0805_TRT - timedelta(hours=1))
+    SQLiteDecisionLog(database).initialize()
+    bridge = FakeBridge()
+    with caplog.at_level("WARNING"):
+        stop, thread = run_in_background(database, bridge, AT_0805_TRT,
+                                         load_settings(DEFAULT_SETTINGS))
+        try:
+            wait_for(lambda: SQLiteDecisionLog(database).read(bed="A"))
+        finally:
+            finish(stop, thread)
+    assert "measurement-only" in caplog.text
+    assert "advice" in caplog.text and "keepalive" in caplog.text
+
+
 def test_return_to_normal_mode_does_not_send_the_skipped_slot(database):
     set_mode(database, True, AT_0805_TRT - timedelta(hours=1))
     set_mode(database, False, AT_0805_TRT - timedelta(minutes=1))

@@ -1230,6 +1230,39 @@ def test_the_advice_does_not_depend_on_the_removed_pumps_flow(tmp_path):
     assert setup.last().decision.action == "advise"
 
 
+def test_advisory_mode_ignores_past_pump_results_and_commands(advisor):
+    """#112: pre-B2 pump/cylinder tests in SQLite must not pollute window, budget or settle."""
+    advisor.events.save_result(
+        IrrigationResult(1, 101, "B", "aborted", "NO_FLOW", 26_291, 30),
+        received_at=NOW - timedelta(hours=12), is_synthetic=False,
+    )
+    req_id = advisor.commands.reserve(
+        kind="irrigate", bed="B", target_pulses=DOSE_PULSES, max_run_s=60,
+        sent_at=NOW - timedelta(minutes=30), is_synthetic=False,
+    )
+    advisor.commands.record_result(req_id, answer="OK", error=None)
+    advisor.readings(NOW, DRY, DRY)
+    advisor.tick(NOW)
+    advice = advisor.last().decision
+    assert (advice.policy, advice.action, advice.state) == ("rules", "advise", "sulama")
+    assert advice.inputs["window_mm"] == 0.0
+    assert advice.inputs["remaining_mm"] == pytest.approx(34.0)
+
+
+def test_backup_advice_is_not_overwritten_by_a_rules_wait_in_the_same_tick(advisor):
+    """#112: a backup_dose advice stays bed B's latest decision on the tick it is given."""
+    suspect_for_a_day(advisor, AT_0805)
+    advisor.tick(AT_0805)
+    latest = advisor.last().decision
+    assert (latest.policy, latest.action, latest.dose_mm) == ("backup_dose", "advise", 1.0)
+    assert rule_decisions(advisor) == []
+    # Next tick the slot is already closed, so the rule records standby wait without repeating advice.
+    advisor.tick(AT_0805 + timedelta(minutes=10))
+    assert len(backup_decisions(advisor)) == 1
+    assert advisor.last().decision.policy == "rules"
+    assert advisor.last().decision.state == "guvenli_bekleme"
+
+
 def test_advisory_mode_needs_no_sender_an_advisory_backup_and_real_pours(tmp_path):
     setup = Setup(tmp_path / "suiz.sqlite")
     sender = CommandSender(setup.bridge, setup.commands, is_synthetic=False)

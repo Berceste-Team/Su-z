@@ -285,7 +285,7 @@ def test_a_database_without_decisions_is_flagged(show):
 
 
 def test_water_asked_from_the_mcu_counts_as_in_the_rule(board, show):
-    """The 72-hour window keeps pump water from before B2, a lost result included."""
+    """#112: B2 advisory ignores pre-B2 pump tests; normal mode counts results and lost commands."""
     class Bridge:
         def call(self, *args):
             return "OK"
@@ -298,10 +298,12 @@ def test_water_asked_from_the_mcu_counts_as_in_the_rule(board, show):
                              received_at=before, is_synthetic=False)
     board.decide_b(NOON, DRY)
     decision = board.decisions.read(bed="B")[-1].decision
-    assert decision.inputs["window_mm"] == pytest.approx(3.0, abs=0.01)
-    bed = show(NOON)["B"]
-    assert "3.0 mm in the last 72 h" in bed
-    assert f"{decision.inputs['remaining_mm']:.1f} of 23.4 mm left" in bed
+    assert decision.inputs["window_mm"] == 0.0
+    bed_b2 = show(NOON)["B"]
+    assert "0.0 mm in the last 72 h" in bed_b2
+    assert f"{decision.inputs['remaining_mm']:.1f} of 23.4 mm left" in bed_b2
+    bed_normal = show(NOON, replace(SETTINGS, advisory=False))["B"]
+    assert "3.0 mm in the last 72 h" in bed_normal
 
 
 def test_normal_settings_give_no_advice_and_say_so(board, show):

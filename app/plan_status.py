@@ -98,7 +98,8 @@ class _Screen:
         }
         self._water_b = bed_b_water(
             now, hydraulics=settings.hydraulics[RULE_BED], commands=SQLiteCommandLog(database),
-            events=SQLiteEventLog(database), manual=self._manual, is_synthetic=False)
+            events=SQLiteEventLog(database), manual=self._manual, is_synthetic=False,
+            advisory=settings.advisory)
 
     @property
     def _measurement_only(self) -> bool:
