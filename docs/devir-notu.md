@@ -15,7 +15,7 @@ README'ye ve donanım planına taşınır.
 | Pazar 27 Aralık | yok | **340 mL** |
 | 28 Aralık – 5 Ocak | 170 mL | 170 mL |
 
-Yatak B yalnızca `plan_status` önerirse sulanır (340 mL). Su, öneri **çıktıktan sonra** dökülür ve hemen
+Yatak B yalnızca `plan_status` önerirse, yazdığı miktarla sulanır (normalde 340 mL). Su, öneri **çıktıktan sonra** dökülür ve hemen
 kaydedilir. Kurallar: [yazılım planı §3.6](yazilim-plani.md).
 
 ## Açık işler
@@ -36,7 +36,8 @@ Türkiye saati UTC + 3.
 # Son ölçümler, komutlar, sonuçlar, alarmlar (bilgisayarda, güncel depo kökünden)
 ssh arduino@berceste "date; python3 -" < tools/kart-durumu.py
 
-# Kartta: güncel sürümü yükle ve başlat
+# Kartta: güncel sürümü yükle ve başlat (E5 sürerken yalnızca kullanıcı isterse; sonra logda
+# "Settings: advisory mode (B2, #103)" satırı görülür: docker logs --since 5m suiz-main-1)
 cd ~/Su-z && git pull --ff-only && bash scripts/deploy.sh
 
 # Kartta: mod durumu
