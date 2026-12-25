@@ -134,6 +134,15 @@ class _Screen:
             return ["  Nothing to pour: measurement-only mode"]
         decisions, pours = self._decisions[bed], self._pours[bed]
         advice = open_advice(decisions, pours)
+        skipped = None
+        if advice is not None and advice.policy == "timer":
+            # Poured up to grace late, like the timer's own missed slots (25 Dec 2026).
+            slot = self._settings.timer.latest_slot(advice.decided_at)
+            deadline = slot + self._settings.timer.grace
+            if self._now > deadline:
+                skipped = (f"  The {slot:%H:%M} dose was not recorded by {deadline:%H:%M}: skip it "
+                           "(if you poured it in time, record it now)")
+                advice = None
         if advice is not None:
             ml = advice.inputs["ml"]
             kind = _KINDS[advice.policy]
@@ -143,6 +152,8 @@ class _Screen:
                 f"  then record what you poured: python -m app.record_watering "
                 f"--bed {bed} --ml {ml:.0f}",
             ]
+            if advice.policy == "timer":
+                lines[0] += f"; pour it by {deadline:%H:%M}"
             # The rule's own waits only repeat its advice; a backup advice's say why.
             if advice.policy == "backup_dose" and decisions[-1] is not advice:
                 lines.append(f"  Last decision: {_ascii(decisions[-1].reason)}")
@@ -150,6 +161,8 @@ class _Screen:
         lines = ["  Nothing to pour now"]
         if bed == self._settings.timer_bed:
             lines[0] += f"; {self._next_advice(decisions)}"
+        if skipped is not None:
+            lines.append(skipped)
         # A decision from before the latest pour no longer describes the bed.
         if decisions and not any(pour.at >= decisions[-1].decided_at for pour in pours):
             if decisions[-1].action != "advise":

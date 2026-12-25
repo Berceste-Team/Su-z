@@ -130,6 +130,57 @@ def test_bed_a_advice_is_shown_until_its_pour_is_recorded(board, show):
     assert "165 mL at 27 Dec 08:17" in screen["A"]  # what was really poured
 
 
+@pytest.mark.parametrize("hour, minute, open_", [(9, 59, True), (10, 0, True), (10, 1, False)])
+def test_bed_a_dose_is_poured_up_to_two_hours_late(board, show, hour, minute, open_):
+    """Team decision (25 Dec 2026): later than grace_min after its slot it is skipped."""
+    board.timer.tick(SLOT_A)
+    bed = show(SLOT_A.replace(hour=hour, minute=minute))["A"]
+    assert ("POUR 170 mL" in bed) is open_
+    assert ("pour it by 10:00" in bed) is open_
+    assert ("08:00 dose was not recorded by 10:00: skip it" in bed) is not open_
+    if not open_:
+        assert "next advice at 27 Dec 18:00" in bed
+
+
+def test_the_next_slot_does_not_reopen_the_missed_dose(board, show):
+    """At 18:02 the timer may not have decided yet; the 08:00 dose stays skipped."""
+    board.timer.tick(SLOT_A)
+    bed = show(SLOT_A.replace(hour=18, minute=2))["A"]
+    assert "POUR" not in bed and "08:00 dose was not recorded by 10:00" in bed
+    assert "18:00 advice is not given yet" in bed
+
+
+def test_a_late_pour_that_was_recorded_is_not_called_skipped(board, show):
+    board.timer.tick(SLOT_A)
+    board.pour("A", 170, SLOT_A.replace(hour=10, minute=30))
+    bed = show(SLOT_A.replace(hour=11))["A"]
+    assert "skip it" not in bed and "170 mL at 27 Dec 10:30" in bed
+
+
+def test_bed_b_advice_has_no_such_limit(board, show):
+    """It comes from the measured moisture, so it holds until the rule changes it."""
+    board.decide_b(NOON, DRY)
+    board.rule.tick(NOON + 5 * MINUTE)
+    assert "POUR 340 mL" in show(NOON + timedelta(hours=3))["B"]
+
+
+def test_a_cancelled_pour_brings_the_advice_back(board, show):
+    board.timer.tick(SLOT_A)
+    board.pour("A", 1700, SLOT_A + MINUTE)
+    assert "POUR" not in show(SLOT_A + 2 * MINUTE)["A"]
+    board.manual.cancel_last("A", at=SLOT_A + 3 * MINUTE)
+    assert "POUR 170 mL" in show(SLOT_A + 4 * MINUTE)["A"]
+
+
+def test_a_corrected_pour_corrects_the_budget(board, show):
+    board.decide_b(NOON, DRY)
+    board.pour("B", 3400, NOON + MINUTE)
+    assert "3.4 of 23.4 mm left" in show(NOON + 2 * MINUTE)["B"]
+    board.manual.correct_last("B", 340, at=NOON + 3 * MINUTE)
+    bed = show(NOON + 4 * MINUTE)["B"]
+    assert "21.4 of 23.4 mm left" in bed and "340 mL at 27 Dec 13:01" in bed
+
+
 def test_after_the_last_slot_the_next_advice_is_tomorrow(show):
     assert "next advice at 28 Dec 08:00" in show(NOON.replace(hour=21))["A"]
 

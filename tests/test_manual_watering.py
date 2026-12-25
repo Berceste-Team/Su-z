@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 import sqlite3
 import subprocess
 import sys
+from threading import Thread
 
 import pytest
 
@@ -161,3 +162,120 @@ def test_recording_does_not_depend_on_pump_or_recommendation(database):
     assert history.last_watering == NOW
     assert budget.remaining_mm(NOW, history.deliveries) == 0
     assert not budget.allows(0.1, NOW, history.deliveries)
+
+
+# --- a wrong entry can be corrected or cancelled; nothing is deleted (#103) ---------
+
+def run(database, *arguments, at=NOW):
+    return main(["--database", str(database), *arguments], clock=lambda: at)
+
+
+def test_correcting_the_last_pour_keeps_its_time(database, capsys):
+    log = SQLiteManualWateringLog(database)
+    log.record("B", 85, at=NOW - timedelta(hours=5))
+    run(database, "--bed", "B", "--ml", "3400")
+    assert "--correct-last" in capsys.readouterr().out  # the way out is shown at once
+    assert run(database, "--bed", "B", "--ml", "340", "--correct-last",
+               at=NOW + timedelta(minutes=5)) == 0
+    assert [(pour.ml, pour.at) for pour in log.read("B")] == [
+        (85, NOW - timedelta(hours=5)), (340, NOW)]
+    output = capsys.readouterr().out
+    assert "3400 mL" in output and "340 mL" in output and "2026-12-27 08:00:00 UTC" in output
+
+
+def test_a_correction_can_be_corrected_again(database):
+    run(database, "--bed", "B", "--ml", "3400")
+    run(database, "--bed", "B", "--ml", "34", "--correct-last")
+    run(database, "--bed", "B", "--ml", "340", "--correct-last")
+    pour, = SQLiteManualWateringLog(database).read("B")
+    assert (pour.ml, pour.at) == (340, NOW)
+
+
+def test_cancelling_removes_only_the_last_entry_of_that_bed(database, capsys):
+    log = SQLiteManualWateringLog(database)
+    log.record("B", 100, at=NOW)
+    log.record("B", 200, at=NOW - timedelta(minutes=1))  # entered last, earlier stamp
+    log.record("A", 170, at=NOW)
+    assert run(database, "--bed", "B", "--cancel-last") == 0
+    assert "200 mL" in capsys.readouterr().out
+    assert [pour.ml for pour in log.read("B")] == [100]
+    assert [pour.ml for pour in log.read("A")] == [170]
+    assert run(database, "--bed", "B", "--cancel-last") == 0  # then the one before it
+    assert log.read("B") == []
+
+
+def test_a_cancelled_pour_leaves_the_budget_and_settle(database):
+    log = SQLiteManualWateringLog(database)
+    log.record("B", 340, at=NOW - timedelta(hours=3))
+    log.record("B", 3400, at=NOW)
+    log.cancel_last("B", at=NOW)
+    history = log.history("B", area_m2=0.17, now=NOW)
+    assert [round(item.mm, 6) for item in history.deliveries] == [2.0]
+    assert history.last_watering == NOW - timedelta(hours=3)
+
+
+def test_the_wrong_entries_stay_in_the_database_and_its_backup(database, tmp_path):
+    run(database, "--bed", "B", "--ml", "3400")
+    run(database, "--bed", "B", "--ml", "340", "--correct-last", at=NOW + timedelta(minutes=5))
+    run(database, "--bed", "B", "--cancel-last", at=NOW + timedelta(minutes=6))
+    copy = backup_database(database, tmp_path / "backup", NOW.date())
+    assert SQLiteManualWateringLog(copy).read("B") == []
+    with closing(sqlite3.connect(copy)) as connection:
+        assert connection.execute("SELECT ml FROM manual_waterings").fetchall() == [(3400,), (340,)]
+        assert connection.execute(
+            "SELECT watering_id, cancelled_at_utc FROM manual_watering_cancellations"
+        ).fetchall() == [(1, "2026-12-27T08:05:00.000000+00:00"),
+                         (2, "2026-12-27T08:06:00.000000+00:00")]
+
+
+@pytest.mark.parametrize("arguments", [
+    ("--cancel-last",), ("--correct-last", "--ml", "340")])
+def test_without_a_pour_there_is_nothing_to_change(database, capsys, arguments):
+    SQLiteManualWateringLog(database).record("A", 170, at=NOW)
+    assert run(database, "--bed", "B", *arguments) == 1
+    output = capsys.readouterr()
+    assert not output.out and "bed B has no recorded pour" in output.err
+    assert len(SQLiteManualWateringLog(database).read("A")) == 1
+
+
+@pytest.mark.parametrize("arguments", [
+    (), ("--correct-last",), ("--cancel-last", "--ml", "340"), ("--cancel-last", "--correct-last"),
+    ("--cancel-last", "--correct-last", "--ml", "340")])
+def test_unclear_commands_are_rejected(database, arguments):
+    SQLiteManualWateringLog(database).record("B", 170, at=NOW)
+    with pytest.raises(SystemExit) as error:
+        run(database, "--bed", "B", *arguments)
+    assert error.value.code == 2
+    assert [pour.ml for pour in SQLiteManualWateringLog(database).read("B")] == [170]
+
+
+@pytest.mark.parametrize("ml", [0, -1, float("nan"), True, None])
+def test_a_bad_correction_changes_nothing(database, ml):
+    log = SQLiteManualWateringLog(database)
+    log.record("B", 170, at=NOW)
+    with pytest.raises(ValueError):
+        log.correct_last("B", ml, at=NOW)
+    assert [pour.ml for pour in log.read("B")] == [170]
+
+
+def test_a_correction_that_fails_halfway_keeps_the_old_pour(database, capsys):
+    log = SQLiteManualWateringLog(database)
+    log.record("B", 3400, at=NOW)
+    with closing(sqlite3.connect(database)) as connection:
+        connection.execute("""CREATE TRIGGER reject_insert BEFORE INSERT ON manual_waterings
+                              BEGIN SELECT RAISE(ABORT, 'write failed'); END""")
+    assert run(database, "--bed", "B", "--ml", "340", "--correct-last") == 1
+    assert not capsys.readouterr().out
+    assert [pour.ml for pour in log.read("B")] == [3400]
+
+
+def test_two_cancels_at_once_cancel_two_different_pours(database):
+    log = SQLiteManualWateringLog(database)
+    for ml in (100, 200, 300):
+        log.record("B", ml, at=NOW)
+    threads = [Thread(target=log.cancel_last, args=("B",), kwargs={"at": NOW}) for _ in range(2)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(30)
+    assert [pour.ml for pour in log.read("B")] == [100]

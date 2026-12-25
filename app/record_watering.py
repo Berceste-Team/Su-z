@@ -1,4 +1,12 @@
-"""Log water already poured by hand: python -m app.record_watering --bed A --ml 170."""
+"""Log water already poured by hand, or correct the last entry (B2, #103).
+
+    python -m app.record_watering --bed A --ml 170
+    python -m app.record_watering --bed A --ml 170 --correct-last   (wrong amount)
+    python -m app.record_watering --bed A --cancel-last             (wrong bed, entered twice)
+
+A correction keeps the time of the pour. Nothing is deleted: the wrong entry
+stays in the database, marked cancelled, and no longer counts as water.
+"""
 
 import argparse
 from collections.abc import Callable, Sequence
@@ -26,17 +34,38 @@ def main(
     *,
     clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
 ) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--bed", required=True, choices=BEDS)
-    parser.add_argument("--ml", required=True, type=_milliliters)
+    parser.add_argument("--ml", type=_milliliters, help="what was really poured")
+    change = parser.add_mutually_exclusive_group()
+    change.add_argument("--correct-last", action="store_true",
+                        help="replace the amount of the bed's last entry by --ml")
+    change.add_argument("--cancel-last", action="store_true",
+                        help="the bed's last entry does not count")
     parser.add_argument("--database", type=Path, default=DEFAULT_DATABASE)
     options = parser.parse_args(argv)
+    if options.cancel_last is not (options.ml is None):
+        parser.error("--ml is needed, except with --cancel-last")
+    log = SQLiteManualWateringLog(options.database)
     try:
-        pour = SQLiteManualWateringLog(options.database).record(options.bed, options.ml, at=clock())
+        if options.cancel_last:
+            pour = log.cancel_last(options.bed, at=clock())
+        elif options.correct_last:
+            old, pour = log.correct_last(options.bed, options.ml, at=clock())
+        else:
+            pour = log.record(options.bed, options.ml, at=clock())
     except (OSError, sqlite3.Error, ValueError) as error:
         print(f"Could not record watering in {options.database}: {error}", file=sys.stderr)
         return 1
-    print(f"Recorded bed {pour.bed}: {pour.ml:g} mL at {pour.at:%Y-%m-%d %H:%M:%S} UTC")
+    what = f"bed {pour.bed}: {pour.ml:g} mL at {pour.at:%Y-%m-%d %H:%M:%S} UTC"
+    if options.cancel_last:
+        print(f"Cancelled {what}")
+    elif options.correct_last:
+        print(f"Corrected {what} (was {old.ml:g} mL)")
+    else:
+        print(f"Recorded {what}")
+        print("Wrong amount? Repeat with the right --ml and --correct-last")
     return 0
 
 
