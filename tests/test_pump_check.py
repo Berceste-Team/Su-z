@@ -1,12 +1,13 @@
 """One supervised pump run for the M2/E3 checks (#88): python -m app.pump_check."""
 
 from contextlib import closing
+from dataclasses import replace
 from datetime import datetime, timezone
 import sqlite3
 
 import pytest
 
-from app import pump_check
+from app import pump_check, settings
 from app.ingest.contract import IrrigationResult
 from app.storage.commands import SQLiteCommandLog
 from app.storage.events import SQLiteEventLog
@@ -29,6 +30,23 @@ class FakeBridge:
                 IrrigationResult(1, req_id, bed, *self.result),
                 received_at=datetime.now(timezone.utc), is_synthetic=False)
         return self.answer
+
+
+@pytest.fixture(autouse=True)
+def pumps_installed(monkeypatch):
+    """The checks below need pumps: the packaged settings with advisory mode off."""
+    monkeypatch.setattr(pump_check, "load_settings",
+                        lambda: replace(settings.load_settings(), advisory=False))
+
+
+def test_nothing_is_sent_in_advisory_mode(path, capsys, monkeypatch):
+    """B2 (#103): the packaged settings have no pumps, so even a supervised run is refused."""
+    monkeypatch.setattr(pump_check, "load_settings", settings.load_settings)
+    bridge = FakeBridge(path)
+    assert run(path, bridge, "--bed", "A", "--ml", "170") == 1
+    assert bridge.calls == []
+    assert SQLiteCommandLog(path).read() == []
+    assert "advisory mode" in capsys.readouterr().err
 
 
 @pytest.fixture

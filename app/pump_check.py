@@ -7,7 +7,8 @@ Run it inside the app container while the runtime is on: the runtime keeps the
 heartbeat and stores the result. It works only in measurement-only mode, so no
 automatic dose can mix with the check. All MCU safety rules apply (float
 switch, 3 s without flow, 60 s, 20 min per bed, daily limit), and the request
-is logged like any other. It is sent once and never repeated.
+is logged like any other. It is sent once and never repeated. In advisory
+mode (settings [control], B2, #103) the pumps are removed and nothing is sent.
 """
 
 import argparse
@@ -31,6 +32,8 @@ MAX_ML = 500
 MCU_MAX_RUN_S = 60
 RESULT_MARGIN_S = 10
 WRONG_MODE = "Not sent: switch to measurement-only mode first (python -m app.mode)."
+ADVISORY = ("Not sent: advisory mode (B2, #103), the pumps are removed "
+            "(app/settings.toml [control]).")
 
 
 def _milliliters(text: str) -> float:
@@ -71,11 +74,15 @@ def _run(
 ) -> int:
     if not options.database.is_file():
         raise FileNotFoundError(f"{options.database} does not exist")
+    settings = load_settings()
+    if settings.advisory:
+        print(ADVISORY, file=sys.stderr)
+        return 1
     modes = SQLiteModeLog(options.database)
     if not modes.measurement_only():
         print(WRONG_MODE, file=sys.stderr)
         return 1
-    factor = load_settings().hydraulics[options.bed].pulses_per_liter
+    factor = settings.hydraulics[options.bed].pulses_per_liter
     target = max(1, round(options.ml / 1000 * factor))
     sender = CommandSender(bridge(), SQLiteCommandLog(options.database), is_synthetic=False)
     sent = False

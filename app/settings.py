@@ -20,7 +20,8 @@ from app.policy.rules import PROBES, BedBConfig
 from app.policy.timer import DEFAULT_PART_S, TimerSchedule
 
 DEFAULT_SETTINGS = Path(__file__).with_name("settings.toml")
-_TOP_KEYS = {"decision_period_s", "beds", "timer", "bed_b"}
+_TOP_KEYS = {"decision_period_s", "control", "beds", "timer", "bed_b"}
+_CONTROL_KEYS = {"advisory"}
 _BED_KEYS = {"area_m2", "pulses_per_liter", "flow_l_per_min"}
 _TIMER_KEYS = {"bed", "times", "dose_mm", "grace_min"}
 _BED_B_KEYS = {"dose_mm", "settle_min", "window_min", "backup_after_h",
@@ -37,6 +38,8 @@ class Settings:
     timer: TimerSchedule
     decision_period_s: int
     bed_b: BedBConfig
+    # B2 (#103): water is poured by hand and no irrigation request goes to the MCU.
+    advisory: bool
     bed_a_calibration: Mapping[str, ProbeCalibration] | None = None
     bed_stale_after_s: float = DEFAULT_STALE_AFTER_S
     ambient_stale_after_s: float = DEFAULT_AMBIENT_STALE_AFTER_S
@@ -112,6 +115,11 @@ def load_settings(path: Path = DEFAULT_SETTINGS) -> Settings:
         data = tomllib.load(file)  # TOMLDecodeError is a ValueError
     data = _table(data, _TOP_KEYS, "settings", optional={"bed_a_calibration", "telemetry"})
 
+    # Required, so the mode is always chosen in the file and never by a default.
+    advisory = _table(data["control"], _CONTROL_KEYS, "[control]")["advisory"]
+    if type(advisory) is not bool:
+        raise ValueError("[control] advisory must be true or false")
+
     beds = _table(data["beds"], set(BEDS), "[beds]")
     hydraulics = {
         bed: BedHydraulics(**_table(beds[bed], _BED_KEYS, f"[beds.{bed}]")) for bed in BEDS
@@ -127,7 +135,8 @@ def load_settings(path: Path = DEFAULT_SETTINGS) -> Settings:
         dose_mm=timer["dose_mm"],
         grace=timedelta(minutes=_whole(timer["grace_min"], "[timer] grace_min")),
     )
-    if not hydraulics[timer["bed"]].fits_part(schedule.dose_mm, DEFAULT_PART_S):
+    # A dose part must fit the pump flow only when a pump gives it (B2: poured by hand).
+    if not advisory and not hydraulics[timer["bed"]].fits_part(schedule.dose_mm, DEFAULT_PART_S):
         raise ValueError("[timer] dose_mm must fit one dose part of the measured flow")
 
     period = _whole(data["decision_period_s"], "decision_period_s")
@@ -135,7 +144,7 @@ def load_settings(path: Path = DEFAULT_SETTINGS) -> Settings:
         raise ValueError("decision_period_s must be shorter than the timer grace period")
 
     bed_b = _bed_b(data["bed_b"])
-    if not hydraulics["B"].fits_part(bed_b.dose_mm, DEFAULT_PART_S):
+    if not advisory and not hydraulics["B"].fits_part(bed_b.dose_mm, DEFAULT_PART_S):
         raise ValueError("[bed_b] dose_mm must fit one dose part of the measured flow")
 
     bed_a_calibration = None
@@ -153,6 +162,7 @@ def load_settings(path: Path = DEFAULT_SETTINGS) -> Settings:
         timer=schedule,
         decision_period_s=period,
         bed_b=bed_b,
+        advisory=advisory,
         bed_a_calibration=bed_a_calibration,
         bed_stale_after_s=_whole(telemetry["bed_stale_after_s"], "[telemetry] bed_stale_after_s"),
         ambient_stale_after_s=_whole(telemetry["ambient_stale_after_s"],

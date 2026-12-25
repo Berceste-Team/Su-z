@@ -82,11 +82,16 @@ class FakeBridge:
         return self.answer
 
 
+def normal_settings():
+    """The packaged settings with pump requests on: the tests below check normal mode."""
+    return replace(load_settings(DEFAULT_SETTINGS), advisory=False)
+
+
 def run_in_background(database, bridge, now, settings=None):
     stop = Event()
     thread = Thread(target=run, args=(database,), kwargs={
         "bridge": bridge, "stop": stop, "utcnow": lambda: now,
-        "settings": settings or load_settings(DEFAULT_SETTINGS),
+        "settings": settings or normal_settings(),
     })
     thread.start()
     return stop, thread
@@ -141,7 +146,7 @@ def test_a_stream_that_goes_stale_stops_requests_until_it_returns(database):
     thread = Thread(target=run, args=(database,), kwargs={
         "bridge": bridge, "stop": stop, "utcnow": lambda: clock["now"],
         # One-second decision period so the scenario plays out quickly.
-        "settings": replace(load_settings(DEFAULT_SETTINGS), decision_period_s=1),
+        "settings": replace(normal_settings(), decision_period_s=1),
         "stale_after_s": 0.3,
     })
     thread.start()
@@ -248,6 +253,39 @@ def test_measurement_only_mode_records_everything_and_sends_no_request(database,
     assert skipped.decision.action == "wait"
 
 
+@pytest.mark.parametrize("flow", [None, 0.135])
+def test_advisory_mode_records_everything_and_never_asks_the_mcu_to_water(
+        database, caplog, flow):
+    """B2 (#103): the packaged settings send no suiz_irrigate, also after a restart.
+
+    Bed A's slot is open and bed B is dry, so normal mode would water both. The flow
+    of the removed pumps (0.135 L/min is too slow for the doses) must not stop the
+    runtime: measurements, heartbeats and MCU events go on.
+    """
+    settings = load_settings(DEFAULT_SETTINGS)
+    assert settings.advisory is True
+    if flow is not None:
+        slow = {bed: replace(item, flow_l_per_min=flow)
+                for bed, item in settings.hydraulics.items()}
+        settings = replace(settings, hydraulics=slow)
+    for _ in range(2):
+        bridge = FakeBridge(bed_b_adc=2700)
+        with caplog.at_level("INFO"):
+            stop, thread = run_in_background(database, bridge, AT_0805_TRT, settings)
+            try:
+                wait_for(lambda: bridge.heartbeats
+                         and SQLiteMeasurementStore(database).read(bed_id="B"))
+                bridge.handlers[SUIZ_SAFETY](1, "B", "TANK_LOW", 60_000)
+                assert not bridge.called.wait(0.5)
+            finally:
+                finish(stop, thread)
+        assert bridge.calls == []
+    assert "advisory mode" in caplog.text
+    assert SQLiteCommandLog(database).read() == []
+    assert SQLiteMeasurementStore(database).read(bed_id="A")
+    assert len(SQLiteEventLog(database).read_safety()) == 2
+
+
 def test_return_to_normal_mode_does_not_send_the_skipped_slot(database):
     set_mode(database, True, AT_0805_TRT - timedelta(hours=1))
     set_mode(database, False, AT_0805_TRT - timedelta(minutes=1))
@@ -291,7 +329,7 @@ def test_no_request_outside_a_slot(database):
 
 def test_bed_b_is_not_watered_before_e1_values_are_set(database):
     bridge = FakeBridge()
-    settings = load_settings(DEFAULT_SETTINGS)
+    settings = normal_settings()
     settings = replace(settings, bed_b=replace(settings.bed_b, threshold_pct=None, calibration=None))
     stop, thread = run_in_background(database, bridge, AT_0805_TRT, settings)
     try:
