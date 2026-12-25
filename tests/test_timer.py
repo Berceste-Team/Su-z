@@ -832,3 +832,30 @@ def test_measurement_only_still_skips_a_reopened_slot(logs, manual):
     decisions = advice_of(logs, synthetic=False)
     assert [d.action for d in decisions] == ["wait", "wait"]
     assert "measurement-only" in decisions[-1].reason
+
+
+def test_the_schedule_has_no_slot_from_its_end_on():
+    end = datetime(2027, 1, 6, tzinfo=TURKEY)
+    schedule = TimerSchedule(end=end)
+    last = datetime(2027, 1, 5, 18, tzinfo=TURKEY)
+    assert schedule.latest_slot(last) == last
+    assert schedule.latest_slot(datetime(2027, 1, 6, 8, 5, tzinfo=TURKEY)) == last
+    assert schedule.latest_slot(datetime(2027, 1, 7, 8, 5, tzinfo=TURKEY)) is None
+    assert TimerSchedule(end=last).latest_slot(last) == last.replace(hour=8)  # end is exclusive
+
+
+@pytest.mark.parametrize("end", ["2027-01-06", datetime(2027, 1, 6)])
+def test_the_schedule_end_needs_a_utc_offset(end):
+    with pytest.raises(ValueError, match="end"):
+        TimerSchedule(end=end)
+
+
+def test_no_dose_is_advised_after_the_experiment(logs, manual):
+    advisor = BedTimer(
+        bed="A", schedule=TimerSchedule(end=datetime(2027, 1, 6, tzinfo=TURKEY)),
+        hydraulics=BED_A, sender=None, decisions=logs[1], events=events_of(logs),
+        modes=modes_of(logs), is_synthetic=False, advisory=True, manual=manual)
+    for day, hour in ((5, 18), (6, 8), (6, 18), (7, 8)):
+        advisor.tick(datetime(2027, 1, day, hour, 5, tzinfo=TURKEY))
+    decision, = advice_of(logs, synthetic=False)
+    assert decision.action == "advise" and "18:00" in decision.reason

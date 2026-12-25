@@ -506,3 +506,15 @@ def test_a_file_that_is_not_the_suiz_database_is_an_error(tmp_path, capsys):
 def test_times_are_shown_in_turkey_time(show):
     utc = NOON.astimezone(timezone.utc)
     assert "27 Dec 2026 13:00" in show(utc)["head"]
+
+
+def test_after_the_experiment_nothing_more_is_poured(board, show):
+    evening = datetime(2027, 1, 5, 18, 5, tzinfo=TURKEY)
+    board.timer.tick(evening)
+    assert "POUR 170 mL" in show(evening + MINUTE)["A"]
+    board.pour("A", 170, evening + 2 * MINUTE)
+    for now in (evening + 3 * MINUTE, datetime(2027, 1, 6, 8, 5, tzinfo=TURKEY),
+                datetime(2027, 1, 8, 8, 5, tzinfo=TURKEY)):
+        board.timer.tick(now)
+        bed = show(now)["A"]
+        assert "POUR" not in bed and "no more advice: the schedule ends at 06 Jan 00:00" in bed

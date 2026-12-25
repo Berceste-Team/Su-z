@@ -69,6 +69,7 @@ def test_packaged_settings_hold_the_measured_and_decided_values():
     assert settings.timer.dose_mm == 1.0
     assert settings.timer.grace == timedelta(hours=2)
     assert settings.timer.tz is TURKEY
+    assert settings.timer.end == settings.bed_b.budget.end  # both beds stop before the harvest
     assert settings.decision_period_s == 600
     bed_b = settings.bed_b
     assert bed_b.dose_mm == 2.0
@@ -299,3 +300,11 @@ def test_invalid_manual_volume_limit_is_rejected(tmp_path, value):
     text = VALID.replace("advisory = false", f"advisory = false\nmax_manual_ml = {value}")
     with pytest.raises(ValueError, match="max_manual_ml"):
         load_settings(write(tmp_path, text))
+
+
+def test_timer_end_is_optional_and_checked(tmp_path):
+    assert load_settings(write(tmp_path, VALID)).timer.end is None
+    for value in ('"2027-01-06"', "2027-01-06T00:00:00"):
+        text = VALID.replace("grace_min = 120", f"grace_min = 120\nend = {value}")
+        with pytest.raises(ValueError, match="end"):
+            load_settings(write(tmp_path, text))
