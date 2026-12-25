@@ -10,7 +10,13 @@ import pytest
 from app import plan_status
 from app.control.commands import CommandSender, IrrigationRequest
 from app.ingest.calibration import calibrated_soil
-from app.ingest.contract import SUIZ_READING, IrrigationResult, Reading
+from app.ingest.contract import (
+    SUIZ_AMBIENT,
+    SUIZ_READING,
+    Ambient,
+    IrrigationResult,
+    Reading,
+)
 from app.ingest.mock_adapter import v1_to_measurement
 from app.policy.rules import BedBRule
 from app.policy.timer import TURKEY, BedTimer
@@ -65,6 +71,13 @@ class Board:
         self.store.save(calibrated_soil(v1_to_measurement(
             {"name": SUIZ_READING, "args": sample, "timestamp": at.isoformat(),
              "is_synthetic": is_synthetic}, source="test"), SETTINGS.probe_calibrations))
+
+    def air(self, at, temperature, humidity, *, status=0, is_synthetic=False):
+        self.seq += 1
+        sample = Ambient(1, self.seq, self.seq * 1000, temperature, humidity, status)
+        self.store.save(v1_to_measurement(
+            {"name": SUIZ_AMBIENT, "args": sample, "timestamp": at.isoformat(),
+             "is_synthetic": is_synthetic}, source="test"))
 
     def decide_b(self, at, adc):
         for minute in range(9, -1, -1):
@@ -222,6 +235,41 @@ def test_old_or_synthetic_readings_are_not_shown_as_moisture(board, show):
     screen = show(NOON)
     assert "no reading in the last hour" in screen["A"]
     assert "no reading in the last hour" in screen["B"]
+
+
+def test_the_air_and_its_vapor_pressure_deficit_are_shown(board, show):
+    board.air(NOON - 5 * MINUTE, 10.0, 90.0)
+    board.air(NOON - 3 * MINUTE, 25.0, 50.0)
+    head = show(NOON)["head"]
+    assert "Air: 25.0 C, 50 % humidity, VPD 1.58 kPa (3 min ago)" in head
+    assert "not used for watering" in head
+
+
+def test_the_last_readable_air_values_are_shown(board, show):
+    """A single failed DHT22 read (dht_st = 1) or an impossible value hides nothing."""
+    board.air(NOON - 3 * MINUTE, 25.0, 50.0)
+    board.air(NOON - 2 * MINUTE, -1, -1, status=1)
+    board.air(NOON - 1 * MINUTE, 500.0, 50.0)
+    assert "VPD 1.58 kPa (3 min ago)" in show(NOON)["head"]
+
+
+def test_old_future_or_synthetic_air_is_not_shown(board, show):
+    board.air(NOON - timedelta(hours=2), 25.0, 50.0)
+    board.air(NOON + MINUTE, 25.0, 50.0)
+    board.air(NOON - MINUTE, 25.0, 50.0, is_synthetic=True)
+    head = show(NOON)["head"]
+    assert "Air: no reading in the last hour" in head and "VPD" not in head
+
+
+def test_the_air_does_not_change_bed_b_s_decision(tmp_path):
+    """#105: bed B's rule uses moisture, budget and settle; VPD is only information."""
+    decisions = []
+    for name, temperature, humidity in (("humid", 10.0, 100.0), ("dry", 40.0, 5.0)):
+        board = Board(tmp_path / f"{name}.sqlite")
+        board.air(NOON - MINUTE, temperature, humidity)
+        board.decide_b(NOON, DRY)
+        decisions.append(board.decisions.read(bed="B")[-1].decision)
+    assert decisions[0] == decisions[1]
 
 
 @pytest.mark.parametrize("minutes, warned", [(20, False), (31, True)])

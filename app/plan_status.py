@@ -1,4 +1,4 @@
-"""Show what to pour now, the moisture and bed B's budget (B2, #103).
+"""Show what to pour now, the moisture, the air and bed B's budget (B2, #103).
 
     python -m app.plan_status
     python -m app.plan_status --database <path to suiz.sqlite>
@@ -18,6 +18,7 @@ from pathlib import Path
 import sqlite3
 import sys
 
+from app.climate import vpd_kpa
 from app.policy.rules import BED as RULE_BED
 from app.policy.rules import POLICY as RULE_POLICY
 from app.policy.rules import bed_b_water
@@ -27,6 +28,7 @@ from app.storage.commands import SQLiteCommandLog
 from app.storage.decisions import Decision, SQLiteDecisionLog
 from app.storage.events import SQLiteEventLog
 from app.storage.manual_watering import ManualWatering, SQLiteManualWateringLog
+from app.storage.measurement import Measurement
 from app.storage.mode import SQLiteModeLog
 from app.storage.sqlite import SQLiteMeasurementStore
 
@@ -101,7 +103,7 @@ class _Screen:
 
     def lines(self) -> list[str]:
         lines = [f"Suiz status, {self._now.astimezone(self._tz):%d %b %Y %H:%M} (Turkey time)"]
-        lines += self._mode()
+        lines += [*self._mode(), self._air()]
         for bed in ("A", "B"):
             lines += ["", f"Bed {bed}", *self._advice(bed)]
             lines += [self._moisture(bed), self._last_pour(bed)]
@@ -162,11 +164,27 @@ class _Screen:
             return f"the {slot:%H:%M} advice is not given yet, look again in a few minutes"
         return f"next advice at {next_slot(schedule, self._now):%d %b %H:%M}"
 
-    def _moisture(self, bed: str) -> str:
-        readings = [
+    def _recent(self, bed: str) -> list[Measurement]:
+        return [
             item for item in self._store.read(bed_id=bed, start=self._now - READING_WINDOW)
             if item.timestamp <= self._now
         ]
+
+    def _air(self) -> str:
+        """The latest readable DHT22 values; a single failed read is skipped."""
+        for item in reversed(self._recent("ENV")):
+            temperature = item.sensors.get("air_temperature_c")
+            humidity = item.sensors.get("relative_humidity_pct")
+            try:
+                vpd = vpd_kpa(temperature, humidity)
+            except ValueError:
+                continue
+            return (f"Air: {temperature:.1f} C, {humidity:.0f} % humidity, VPD {vpd:.2f} kPa "
+                    f"({self._ago(item.timestamp)}); not used for watering")
+        return "Air: no reading in the last hour"
+
+    def _moisture(self, bed: str) -> str:
+        readings = self._recent(bed)
         if not readings:
             return "  Moisture: no reading in the last hour"
         latest = readings[-1]
