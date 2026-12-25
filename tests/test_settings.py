@@ -287,3 +287,15 @@ ambient_stale_after_s = 140
 def test_invalid_freshness_settings_are_rejected(tmp_path, values):
     with pytest.raises(ValueError):
         load_settings(write(tmp_path, VALID + "\n[telemetry]\n" + values + "\n"))
+
+
+def test_manual_volume_limit_is_configurable(tmp_path):
+    text = VALID.replace("advisory = false", "advisory = false\nmax_manual_ml = 750")
+    assert load_settings(write(tmp_path, text)).max_manual_ml == 750
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "true", "1.5"])
+def test_invalid_manual_volume_limit_is_rejected(tmp_path, value):
+    text = VALID.replace("advisory = false", f"advisory = false\nmax_manual_ml = {value}")
+    with pytest.raises(ValueError, match="max_manual_ml"):
+        load_settings(write(tmp_path, text))

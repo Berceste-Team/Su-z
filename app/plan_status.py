@@ -24,7 +24,7 @@ from app.climate import vpd_kpa
 from app.policy.rules import BED as RULE_BED
 from app.policy.rules import POLICY as RULE_POLICY
 from app.policy.rules import bed_b_water
-from app.policy.timer import TimerSchedule
+from app.policy.timer import TimerSchedule, pour_was_cancelled
 from app.settings import Settings, load_settings
 from app.storage.commands import SQLiteCommandLog
 from app.storage.decisions import Decision, SQLiteDecisionLog
@@ -95,6 +95,12 @@ class _Screen:
         }
         self._pours = {
             bed: [pour for pour in self._manual.read(bed) if pour.at <= now] for bed in ("A", "B")
+        }
+        # The timer decides such a slot again on its next tick (#113).
+        self._decisions = {
+            bed: [item for item in decisions
+                  if not pour_was_cancelled(item, self._pours[bed], now)]
+            for bed, decisions in self._decisions.items()
         }
         self._water_b = bed_b_water(
             now, hydraulics=settings.hydraulics[RULE_BED], commands=SQLiteCommandLog(database),

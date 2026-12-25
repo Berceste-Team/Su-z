@@ -141,7 +141,8 @@ Pompalar söküldüğü için kart MCU'ya sulama isteği göndermez; ne kadar su
 
 - **Yalnızca en son öneri dökülür.** `plan_status` yatak başına en fazla bir öneri gösterir. Öneri, su kaydedilene kadar bütçeden düşmez.
 - Yatak B'de su kaydedildikten sonra 60 dakika (`settle_min`) yeni öneri çıkmaz; yedek doz da bekler (Hilal'in #110 incelemesi).
-- Yatak A'da öneri çıkmadan su dökülmez: 07:58'de dökülen su 08:00 önerisini kapatmaz.
+- Yatak A'da öneri çıkmadan su dökülmez: 07:58'de dökülen su 08:00 önerisini kapatmaz. 08:00 ile önerinin çıkışı arasında kaydedilen su o saatin önerisini kapatır; kayıt 2 saatlik süre içinde iptal edilirse öneri sonraki kararda (en geç 10 dakika) çıkar (#113).
+- Tek kayıt en fazla 1000 mL olabilir (`[control] max_manual_ml`, #113); fazlası hatalı giriş sayılıp reddedilir.
 - Kaydedilen miktar önerilenden az olsa da öneri kapanır. Suyun tamamını döktükten sonra tek kayıt girin.
 - **Yanlış kayıt düzeltilir, ikinci bir kayıtla dengelenmez.** Komutlar yalnızca o yatağın **son** kaydını değiştirir:
   - Miktar yanlışsa: `app.record_watering --bed B --ml 340 --correct-last`. Dökme saati aynı kalır.

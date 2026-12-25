@@ -99,12 +99,19 @@ def test_cli_records_real_volume_and_reports_utc(database, capsys):
     assert "170" in output and "A" in output and "UTC" in output
 
 
-@pytest.mark.parametrize("ml", ["nan", "inf", "0", "-1", "bad"])
+@pytest.mark.parametrize("ml", ["nan", "inf", "0", "-1", "bad", "1000.01", "1001", "3400"])
 def test_cli_rejects_bad_volume(database, ml):
     with pytest.raises(SystemExit) as error:
         main(["--database", str(database), "--bed", "B", "--ml", ml])
     assert error.value.code == 2
     assert SQLiteManualWateringLog(database).read("B") == []
+
+
+def test_cli_accepts_exactly_one_litre(database):
+    assert main(["--database", str(database), "--bed", "A", "--ml", "1000"],
+                clock=lambda: NOW) == 0
+    pour, = SQLiteManualWateringLog(database).read("A")
+    assert pour.ml == 1000
 
 
 def test_cli_does_not_create_a_database_on_a_wrong_path(tmp_path, capsys):

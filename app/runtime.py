@@ -136,6 +136,7 @@ def run(
                        "to the MCU, water is poured by hand and recorded")
     else:
         sender = CommandSender(bridge, commands, is_synthetic=False, clock=utcnow)
+    manual = SQLiteManualWateringLog(database)
     timer = BedTimer(
         bed=settings.timer_bed,
         schedule=settings.timer,
@@ -146,6 +147,7 @@ def run(
         modes=modes,
         is_synthetic=False,
         advisory=advisory,
+        manual=manual,
     )
     bed_b = BedBRule(
         config=settings.bed_b,
@@ -170,7 +172,7 @@ def run(
         ),
         is_synthetic=False,
         # Recorded pours are bed B's water in both modes (B2, #103).
-        manual=SQLiteManualWateringLog(database),
+        manual=manual,
         advisory=advisory,
     )
     policies = (timer, bed_b)
