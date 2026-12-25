@@ -13,6 +13,7 @@ from app.policy.timer import TURKEY, BedTimer, TimerSchedule
 from app.storage.commands import SQLiteCommandLog
 from app.storage.decisions import SQLiteDecisionLog
 from app.storage.events import SQLiteEventLog
+from app.storage.manual_watering import SQLiteManualWateringLog
 from app.storage.mode import SQLiteModeLog
 from app.storage.sqlite import SQLiteMeasurementStore
 
@@ -55,7 +56,7 @@ class FakeBridge:
 
 
 class Setup:
-    def __init__(self, path, rule_config=None):
+    def __init__(self, path, rule_config=None, *, advisory=False, hydraulics=HYDRAULICS_B):
         self.store = SQLiteMeasurementStore(path)
         self.store.initialize()
         self.events = SQLiteEventLog(path)
@@ -66,20 +67,27 @@ class Setup:
         self.decisions.initialize()
         self.modes = SQLiteModeLog(path)
         self.modes.initialize()
+        self.manual = SQLiteManualWateringLog(path)
         self.bridge = FakeBridge()
         self.clock = NOW
-        sender = CommandSender(self.bridge, self.commands, is_synthetic=False,
-                               clock=lambda: self.clock)
-        backup = BedTimer(
-            bed="B", schedule=TimerSchedule(), hydraulics=HYDRAULICS_B, sender=sender,
-            decisions=self.decisions, events=self.events, modes=self.modes, policy="backup_dose", is_synthetic=False,
+        sender = None if advisory else CommandSender(
+            self.bridge, self.commands, is_synthetic=False, clock=lambda: self.clock)
+        self.backup = BedTimer(
+            bed="B", schedule=TimerSchedule(), hydraulics=hydraulics, sender=sender,
+            decisions=self.decisions, events=self.events, modes=self.modes,
+            policy="backup_dose", is_synthetic=False, advisory=advisory,
         )
         self.rule = BedBRule(
-            config=rule_config or config(), hydraulics=HYDRAULICS_B, store=self.store,
+            config=rule_config or config(), hydraulics=hydraulics, store=self.store,
             events=self.events, commands=self.commands, decisions=self.decisions,
-            modes=self.modes, sender=sender, backup=backup, is_synthetic=False,
+            modes=self.modes, sender=sender, backup=self.backup, is_synthetic=False,
+            manual=self.manual, advisory=advisory,
         )
         self.seq = 0
+
+    def pour(self, at, ml, bed="B"):
+        """A measured pour recorded with app.record_watering (B2, #103)."""
+        self.manual.record(bed, ml, at=at)
 
     def reading(self, at, adc5, adc10, *, st5=0, st10=0, pump_on=0, is_synthetic=False):
         self.seq += 1
@@ -913,3 +921,275 @@ def test_a_bed_a_run_is_not_bed_b_water(setup):
     setup.tick()
     assert len(setup.bridge.calls) == 1  # no settle wait after bed A's run
     assert setup.last().decision.inputs["window_mm"] == 0.0
+
+
+# --- measured manual pours (B2, #103): they are bed B's real water ------------------
+
+def test_a_recorded_pour_counts_as_water_in_normal_mode_too(setup):
+    """A forced manual watering is water the bed got: settle and the window see it."""
+    setup.pour(NOW - timedelta(minutes=30), 340.0)  # 2 mm on 0.17 m²
+    setup.readings(NOW, DRY, DRY)
+    setup.tick()
+    assert setup.bridge.calls == []
+    decision = setup.last().decision
+    assert decision.state == "izleme"
+    assert decision.inputs["window_mm"] == pytest.approx(2.0)
+
+
+def test_a_synthetic_run_never_counts_real_pours(setup):
+    """AGENTS.md code rule 4: real pours stay out of a synthetic decision."""
+    sender = CommandSender(setup.bridge, setup.commands, is_synthetic=True,
+                           clock=lambda: NOW)
+    backup = BedTimer(bed="B", schedule=TimerSchedule(), hydraulics=HYDRAULICS_B,
+                      sender=sender, decisions=setup.decisions, events=setup.events,
+                      modes=setup.modes, policy="backup_dose", is_synthetic=True)
+    rule = BedBRule(config=config(), hydraulics=HYDRAULICS_B, store=setup.store,
+                    events=setup.events, commands=setup.commands, decisions=setup.decisions,
+                    modes=setup.modes, sender=sender, backup=backup, is_synthetic=True,
+                    manual=setup.manual)
+    setup.pour(NOW - timedelta(minutes=30), 340.0)
+    setup.readings(NOW, DRY, DRY, is_synthetic=True)
+    rule.tick(NOW)
+    stored, = setup.decisions.read(bed="B", is_synthetic=True)
+    assert (stored.decision.action, stored.decision.state) == ("irrigate", "sulama")
+    assert stored.decision.inputs["window_mm"] == 0.0
+
+
+def test_a_bed_a_pour_is_not_bed_b_water(setup):
+    setup.pour(NOW - timedelta(minutes=30), 340.0, bed="A")
+    setup.readings(NOW, DRY, DRY)
+    setup.tick()
+    assert len(setup.bridge.calls) == 1
+    assert setup.last().decision.inputs["window_mm"] == 0.0
+
+
+# --- B2 advisory mode (#103): advise, pour by hand, record --------------------------
+
+SLOW_B = BedHydraulics(area_m2=0.17, pulses_per_liter=1896, flow_l_per_min=0.135)
+
+
+@pytest.fixture
+def advisor(tmp_path):
+    return Setup(tmp_path / "suiz.sqlite", advisory=True)
+
+
+def rule_decisions(setup):
+    return [item.decision for item in setup.decisions.read(bed="B")
+            if item.decision.policy == "rules"]
+
+
+def test_dry_soil_is_advised_and_nothing_is_sent(advisor):
+    advisor.readings(NOW, DRY, DRY)
+    assert advisor.tick() is None
+    advice = advisor.last().decision
+    assert (advice.policy, advice.action, advice.state) == ("rules", "advise", "sulama")
+    assert advice.dose_mm == 2.0
+    assert advice.inputs["ml"] == pytest.approx(340.0)
+    assert advice.inputs["moisture_pct"] == pytest.approx(20.0)
+    assert "pour" in advice.reason and "record" in advice.reason
+    assert advisor.bridge.calls == [] and advisor.commands.read() == []
+
+
+def test_an_open_advice_waits_for_its_pour_instead_of_repeating(advisor, caplog):
+    advisor.readings(NOW + timedelta(minutes=20), DRY, DRY, span=timedelta(minutes=30))
+    with caplog.at_level("INFO"):
+        for minutes in (0, 10, 20):
+            advisor.tick(NOW + timedelta(minutes=minutes))
+    # The team sees one log line per advice, not one per waiting tick.
+    assert caplog.text.count("Bed B advice: pour 340 mL") == 1
+    first, *waiting = rule_decisions(advisor)
+    assert first.action == "advise"
+    assert [d.action for d in waiting] == ["wait", "wait"]
+    assert all(d.state == "sulama" and "waiting for a recorded pour" in d.reason
+               for d in waiting)
+    assert all(d.inputs["advised_at"] == NOW.astimezone(timezone.utc).isoformat()
+               for d in waiting)
+
+
+def test_a_recorded_pour_closes_the_advice_and_starts_the_settle_wait(advisor):
+    advisor.readings(NOW + timedelta(minutes=90), DRY, DRY, span=timedelta(minutes=100))
+    advisor.tick(NOW)
+    advisor.pour(NOW + timedelta(minutes=15), 340.0)
+    advisor.tick(NOW + timedelta(minutes=20))
+    assert advisor.last().decision.state == "izleme"
+    advisor.tick(NOW + timedelta(minutes=74))  # 59 min after the pour
+    assert advisor.last().decision.state == "izleme"
+    advisor.tick(NOW + timedelta(minutes=76))  # still dry an hour after the pour
+    assert [d.action for d in rule_decisions(advisor)] == ["advise", "wait", "wait", "advise"]
+    assert advisor.last().decision.inputs["window_mm"] == pytest.approx(2.0)
+
+
+def test_a_pour_closes_the_advice_even_without_a_tick_before_the_settle_time_ends(advisor):
+    """Python stopped after the advice; the pour, made at once, settled meanwhile."""
+    advisor.readings(NOW, DRY, DRY)
+    advisor.tick(NOW)
+    advisor.pour(NOW, 340.0)  # the same minute as the advice
+    later = NOW + timedelta(minutes=61)
+    advisor.readings(later, DRY, DRY, span=timedelta(minutes=9))
+    advisor.tick(later)
+    assert [d.action for d in rule_decisions(advisor)] == ["advise", "advise"]
+
+
+def test_a_pour_before_the_advice_does_not_close_it(advisor):
+    advisor.pour(NOW - timedelta(minutes=61), 340.0)  # settled before the advice
+    advisor.readings(NOW + timedelta(minutes=20), DRY, DRY, span=timedelta(minutes=30))
+    advisor.tick(NOW)
+    advisor.tick(NOW + timedelta(minutes=20))
+    assert [(d.action, d.state) for d in rule_decisions(advisor)] == [
+        ("advise", "sulama"), ("wait", "sulama")]
+
+
+def test_a_pour_stamped_after_now_does_not_count_yet(advisor):
+    """A clock step back on the board must not let a later pour hold today's advice."""
+    advisor.pour(NOW + timedelta(minutes=30), 340.0)
+    advisor.readings(NOW, DRY, DRY)
+    advisor.tick(NOW)
+    advice = advisor.last().decision
+    assert (advice.action, advice.state) == ("advise", "sulama")
+    assert advice.inputs["window_mm"] == 0.0
+
+
+@pytest.mark.parametrize("crash_before_the_rule_wait", [False, True])
+def test_the_rule_advises_on_its_own_after_an_unpoured_backup_advice(
+        advisor, crash_before_the_rule_wait):
+    """The probes recover after the backup advice: the newer, measured advice is given.
+
+    The two do not wait for each other; the latest advice is the one to pour (#103).
+    A crash right after the backup advice leaves it as bed B's latest decision.
+    """
+    suspect_for_a_day(advisor, AT_0805)
+    if crash_before_the_rule_wait:
+        advisor.backup.tick(AT_0805)
+    else:
+        advisor.tick(AT_0805)
+    backup, = backup_decisions(advisor)
+    assert backup.action == "advise"
+    recovered = AT_0805 + timedelta(minutes=30)
+    advisor.readings(recovered, DRY, DRY, span=timedelta(minutes=9))
+    advisor.tick(recovered)
+    advice = advisor.last().decision
+    assert (advice.policy, advice.action, advice.dose_mm) == ("rules", "advise", 2.0)
+
+
+def test_wet_soil_drops_an_open_advice(advisor):
+    advisor.readings(NOW, DRY, DRY)
+    advisor.tick(NOW)
+    wet = NOW + timedelta(minutes=20)
+    advisor.readings(wet, WET, WET, span=timedelta(minutes=9))
+    advisor.tick(wet)
+    assert advisor.last().decision.state == "normal"
+    dry = wet + timedelta(minutes=20)
+    advisor.readings(dry, DRY, DRY, span=timedelta(minutes=9))
+    advisor.tick(dry)  # a new need: a fresh advice, not the dropped one
+    assert [d.action for d in rule_decisions(advisor)] == ["advise", "wait", "advise"]
+
+
+@pytest.mark.parametrize("poured_ml, advised", [(1445.0, True), (1462.0, False)])
+def test_pours_count_in_the_72_hour_window(advisor, poured_ml, advised):
+    # Poured before the period, so the budget stays whole: the limit on 22 Dec 13:00 is
+    # 4.5 × 34 mm / 14.46 days ≈ 10.58 mm; 8.5 or 8.6 mm poured, then the 2 mm dose.
+    advisor.pour(datetime(2026, 12, 20, 23, 0, tzinfo=TURKEY), poured_ml)
+    advisor.readings(NOW, DRY, DRY)
+    advisor.tick()
+    decision = advisor.last().decision
+    assert decision.action == ("advise" if advised else "wait")
+    assert decision.inputs["window_mm"] == pytest.approx(poured_ml / 170)
+    if not advised:
+        assert "72-hour window" in decision.reason
+
+
+def test_pours_count_against_the_total_budget(advisor):
+    later = datetime(2026, 12, 30, 13, 0, tzinfo=TURKEY)
+    advisor.pour(datetime(2026, 12, 25, 13, 0, tzinfo=TURKEY), 33.0 * 170)
+    advisor.readings(later, DRY, DRY)
+    advisor.tick(later)
+    decision = advisor.last().decision
+    assert (decision.action, decision.state) == ("wait", "kritik_su")
+    assert decision.inputs["remaining_mm"] == pytest.approx(1.0)
+
+
+def test_measurement_only_mode_stops_the_advice(advisor):
+    advisor.modes.set_measurement_only(True, at=NOW - timedelta(minutes=5))
+    advisor.readings(NOW, DRY, DRY)
+    advisor.tick()
+    decision = advisor.last().decision
+    assert decision.action == "wait" and "measurement-only mode" in decision.reason
+
+
+def test_a_mode_set_while_the_advice_is_prepared_stops_it(advisor, monkeypatch):
+    """The mode cannot change between the rule's check and the advice (#83's lock)."""
+    advisor.modes.set_measurement_only(True, at=NOW - timedelta(seconds=1))
+    real, seen = advisor.modes.measurement_only, []
+
+    def off_at_the_start():
+        seen.append(None)
+        return False if len(seen) == 1 else real()
+
+    monkeypatch.setattr(advisor.modes, "measurement_only", off_at_the_start)
+    advisor.readings(NOW, DRY, DRY)
+    advisor.tick()
+    assert len(seen) > 1
+    assert [d.action for d in rule_decisions(advisor)] == ["wait"]
+    assert "measurement-only mode" in advisor.last().decision.reason
+
+
+def test_the_backup_dose_is_advised_at_a_slot(advisor):
+    suspect_for_a_day(advisor, AT_0805)
+    advisor.tick(AT_0805)
+    advisor.tick(AT_0805 + timedelta(minutes=10))
+    backup, = backup_decisions(advisor)
+    assert (backup.action, backup.dose_mm) == ("advise", 1.0)
+    assert backup.inputs["ml"] == pytest.approx(170.0)
+    assert advisor.bridge.calls == [] and advisor.commands.read() == []
+
+
+def test_the_advised_backup_dose_keeps_to_the_window_of_pours(advisor):
+    # Poured before the period: on 22 Dec 08:05 the limit is ≈ 10.4 mm, so 9.5 mm
+    # leaves no room for the 1 mm backup dose (as for pumped water above).
+    advisor.pour(datetime(2026, 12, 20, 23, 0, tzinfo=TURKEY), 9.5 * 170)
+    suspect_for_a_day(advisor, AT_0805)
+    advisor.tick(AT_0805)
+    backup, = backup_decisions(advisor)
+    assert backup.action == "wait" and "72-hour window" in backup.reason
+
+
+def test_the_advice_does_not_depend_on_the_removed_pumps_flow(tmp_path):
+    setup = Setup(tmp_path / "suiz.sqlite", advisory=True, hydraulics=SLOW_B)
+    setup.readings(NOW, DRY, DRY)
+    setup.tick()
+    assert setup.last().decision.action == "advise"
+
+
+def test_advisory_mode_needs_no_sender_an_advisory_backup_and_real_pours(tmp_path):
+    setup = Setup(tmp_path / "suiz.sqlite")
+    sender = CommandSender(setup.bridge, setup.commands, is_synthetic=False)
+
+    def backup(advisory):
+        return BedTimer(bed="B", schedule=TimerSchedule(), hydraulics=HYDRAULICS_B,
+                        sender=None if advisory else sender, decisions=setup.decisions,
+                        events=setup.events, modes=setup.modes, policy="backup_dose",
+                        is_synthetic=False, advisory=advisory)
+
+    common = dict(config=config(), hydraulics=HYDRAULICS_B, store=setup.store,
+                  events=setup.events, commands=setup.commands, decisions=setup.decisions,
+                  modes=setup.modes, is_synthetic=False)
+    BedBRule(sender=None, backup=backup(True), manual=setup.manual, advisory=True, **common)
+    for wrong, message in (
+        (dict(sender=sender, backup=backup(True), manual=setup.manual, advisory=True),
+         "must have no sender"),
+        (dict(sender=None, backup=backup(False), manual=setup.manual, advisory=True),
+         "same mode"),
+        (dict(sender=None, backup=backup(True), manual=None, advisory=True),
+         "needs the manual watering log"),
+        (dict(sender=None, backup=backup(True), manual=setup.store, advisory=True),
+         "must be the manual watering log"),
+        (dict(sender=sender, backup=backup(True), manual=setup.manual, advisory=False),
+         "same mode"),
+        (dict(sender=None, backup=backup(True), manual=setup.manual, advisory=1),
+         "advisory must be a boolean"),
+    ):
+        with pytest.raises(ValueError, match=message):
+            BedBRule(**wrong, **common)
+    with pytest.raises(ValueError, match="real"):
+        BedBRule(**{**common, "is_synthetic": True}, sender=None, backup=backup(True),
+                 manual=setup.manual, advisory=True)

@@ -156,6 +156,10 @@ class BedTimer:
     def dose_mm(self) -> float:
         return self._schedule.dose_mm
 
+    @property
+    def advisory(self) -> bool:
+        return self._advisory
+
     def tick(self, now: datetime, *, held_back: str | None = None) -> CommandOutcome | None:
         """Handle the latest slot if it is still open. Call every decision period.
 
@@ -221,6 +225,10 @@ class BedTimer:
                 ))
         except MeasurementOnlyActive:  # maintenance since the check in tick
             return self._skip_for_measurement_only(now, slot)
+        # A warning, so the advice stands out among the measurement lines of the log.
+        logger.warning("Bed %s advice: pour %.0f mL (%s mm) by hand, then record it with "
+                       "app.record_watering (%s, slot %s)", self._bed, self._ml,
+                       self._schedule.dose_mm, self._policy, f"{slot:%H:%M}")
         return None
 
     def _skip_for_measurement_only(self, now: datetime, slot: datetime) -> None:

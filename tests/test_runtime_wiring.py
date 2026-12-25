@@ -21,6 +21,7 @@ from app.settings import DEFAULT_SETTINGS, load_settings
 from app.storage.commands import SQLiteCommandLog
 from app.storage.decisions import SQLiteDecisionLog
 from app.storage.events import SQLiteEventLog
+from app.storage.manual_watering import SQLiteManualWateringLog
 from app.storage.mode import SQLiteModeLog
 from app.storage.sqlite import SQLiteMeasurementStore
 
@@ -304,6 +305,90 @@ def test_advisory_mode_advises_bed_a_once_per_slot_across_a_restart(database):
     assert advice.decision.inputs["ml"] == pytest.approx(170.0)
     assert advice.req_ids == ()
     assert SQLiteCommandLog(database).read() == []
+
+
+@pytest.mark.parametrize("streams", [(), ("A", "B")])
+def test_advisory_mode_advises_bed_a_without_fresh_data(database, caplog, streams):
+    """B2 (#103): the readiness gate keeps requests from the MCU; advice needs none.
+
+    No data at all, or the DHT22 (ENV) silent: bed A's 08:00 advice still comes on time,
+    and the team sees it in the log.
+    """
+    database.parent.mkdir(parents=True)
+    SQLiteDecisionLog(database).initialize()
+    bridge = FakeBridge(streams=streams)
+    with caplog.at_level("INFO"):
+        stop, thread = run_in_background(database, bridge, AT_0805_TRT,
+                                         load_settings(DEFAULT_SETTINGS))
+        try:
+            wait_for(lambda: SQLiteDecisionLog(database).read(bed="A"))
+            assert not bridge.called.wait(0.3)
+        finally:
+            finish(stop, thread)
+    assert bridge.calls == []
+    advice, = SQLiteDecisionLog(database).read(bed="A")
+    assert advice.decision.action == "advise"
+    assert "Bed A advice: pour 170 mL" in caplog.text
+    assert "not ready" not in caplog.text
+
+
+def seed_bed_b(database, adc, now):
+    """Ten minutes of bed B readings, so the rule decides on its first tick."""
+    database.parent.mkdir(parents=True, exist_ok=True)
+    store = SQLiteMeasurementStore(database)
+    store.initialize()
+    for minute in range(10):
+        sample = Reading(1, "B", minute, minute * 60_000, adc, adc, 0, 0, 0, 1, 0)
+        at = now - timedelta(minutes=minute)
+        store.save(v1_to_measurement(
+            {"name": SUIZ_READING, "args": sample, "timestamp": at.isoformat(),
+             "is_synthetic": False}, source="uno-q-bridge"))
+
+
+def test_advisory_mode_advises_dry_bed_b_and_counts_the_recorded_pour(database):
+    """B2 (#103): one advice, no repeat after a restart, and the pour starts the settle time."""
+    seed_bed_b(database, 2700, AT_1300_TRT)
+    log = SQLiteDecisionLog(database)
+    log.initialize()
+    for run_number in (1, 2, 3):
+        if run_number == 3:
+            SQLiteManualWateringLog(database).record("B", 340.0, at=AT_1300_TRT)
+        bridge = FakeBridge(bed_b_adc=2700)
+        stop, thread = run_in_background(database, bridge, AT_1300_TRT,
+                                         load_settings(DEFAULT_SETTINGS))
+        try:
+            wait_for(lambda: len(log.read(bed="B")) == run_number)
+            assert not bridge.called.wait(0.3)
+        finally:
+            finish(stop, thread)
+        assert bridge.calls == []
+    advice, waiting, settling = (item.decision for item in log.read(bed="B"))
+    assert (advice.policy, advice.action, advice.state) == ("rules", "advise", "sulama")
+    assert advice.dose_mm == 2.0
+    assert advice.inputs["ml"] == pytest.approx(340.0)
+    assert (waiting.action, waiting.state) == ("wait", "sulama")
+    assert "waiting for a recorded pour" in waiting.reason
+    assert (settling.action, settling.state) == ("wait", "izleme")
+    assert settling.inputs["window_mm"] == pytest.approx(2.0)
+    assert SQLiteCommandLog(database).read() == []
+
+
+def test_normal_mode_counts_a_recorded_pour_as_bed_b_water(database):
+    """B2 (#103): a pour by hand before the switch back still holds the settle time."""
+    seed_bed_b(database, 2700, AT_1300_TRT)
+    log = SQLiteDecisionLog(database)
+    log.initialize()
+    SQLiteManualWateringLog(database).record("B", 340.0, at=AT_1300_TRT - timedelta(minutes=15))
+    bridge = FakeBridge(bed_b_adc=2700)
+    stop, thread = run_in_background(database, bridge, AT_1300_TRT)
+    try:
+        wait_for(lambda: log.read(bed="B"))
+        assert not bridge.called.wait(0.3)
+    finally:
+        finish(stop, thread)
+    assert bridge.calls == []
+    settling, = log.read(bed="B")
+    assert (settling.decision.action, settling.decision.state) == ("wait", "izleme")
 
 
 def test_return_to_normal_mode_does_not_send_the_skipped_slot(database):

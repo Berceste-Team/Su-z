@@ -5,7 +5,8 @@ safety events, sends the heartbeat, and runs the decision loop: bed A's
 timer and bed B's rule with its sensor-fault backup dose (#34). In
 measurement-only mode (app/mode.py, #81) the loop asks for no irrigation.
 In advisory mode (settings [control], B2, #103) the policies get no sender,
-so no irrigation request can reach the MCU; bed A's slots are advised.
+so no irrigation request can reach the MCU: bed A's slots and bed B's rule
+advise a dose to pour by hand, and recorded pours count as bed B's water.
 """
 
 import argparse
@@ -37,6 +38,7 @@ from app.storage.backup import run_daily_backup
 from app.storage.commands import SQLiteCommandLog
 from app.storage.decisions import SQLiteDecisionLog
 from app.storage.events import SQLiteEventLog
+from app.storage.manual_watering import SQLiteManualWateringLog
 from app.storage.measurement import Measurement
 from app.storage.mode import SQLiteModeLog
 from app.storage.export_csv import run_nightly_export
@@ -58,6 +60,11 @@ def _utc_now() -> datetime:
 def ready_to_irrigate(recorder: BridgeRecorder, heartbeat: HeartbeatSender) -> bool:
     """Fresh writes from A, B and ENV, and a heartbeat sent in the last two periods."""
     return recorder.healthy() and heartbeat.sent_within(READY_HEARTBEAT_S)
+
+
+def always_ready() -> bool:
+    """Advisory mode (B2, #103): no request can be sent, so no gate holds an advice."""
+    return True
 
 
 def run(
@@ -117,60 +124,55 @@ def run(
                 stale_after_s, ambient_stale_after_s)
     event_recorder = BridgeEventRecorder(bridge, events, utcnow=utcnow)
     heartbeat = HeartbeatSender(recorder, healthy=recorder.healthy)
-    if settings.advisory:
+    advisory = settings.advisory
+    if advisory:
         # B2 (#103): there are no pumps and no sender, so nothing can ask the MCU to water.
-        # Bed A's slots are advised; bed B's rule follows with its manual-watering history.
-        policies = (BedTimer(
-            bed=settings.timer_bed,
-            schedule=settings.timer,
-            hydraulics=settings.hydraulics[settings.timer_bed],
-            sender=None,
-            decisions=decisions,
-            events=events,
-            modes=modes,
-            is_synthetic=False,
-            advisory=True,
-        ),)
+        sender = None
         logger.warning("Settings: advisory mode (B2, #103); no irrigation request is sent "
                        "to the MCU, water is poured by hand and recorded")
     else:
         sender = CommandSender(bridge, commands, is_synthetic=False, clock=utcnow)
-        timer = BedTimer(
-            bed=settings.timer_bed,
+    timer = BedTimer(
+        bed=settings.timer_bed,
+        schedule=settings.timer,
+        hydraulics=settings.hydraulics[settings.timer_bed],
+        sender=sender,
+        decisions=decisions,
+        events=events,
+        modes=modes,
+        is_synthetic=False,
+        advisory=advisory,
+    )
+    bed_b = BedBRule(
+        config=settings.bed_b,
+        hydraulics=settings.hydraulics["B"],
+        store=store,
+        events=events,
+        commands=commands,
+        decisions=decisions,
+        modes=modes,
+        sender=sender,
+        backup=BedTimer(
+            bed="B",
             schedule=settings.timer,
-            hydraulics=settings.hydraulics[settings.timer_bed],
-            sender=sender,
-            decisions=decisions,
-            events=events,
-            modes=modes,
-            is_synthetic=False,
-        )
-        bed_b = BedBRule(
-            config=settings.bed_b,
             hydraulics=settings.hydraulics["B"],
-            store=store,
-            events=events,
-            commands=commands,
-            decisions=decisions,
-            modes=modes,
             sender=sender,
-            backup=BedTimer(
-                bed="B",
-                schedule=settings.timer,
-                hydraulics=settings.hydraulics["B"],
-                sender=sender,
-                decisions=decisions,
-                events=events,
-                modes=modes,
-                policy="backup_dose",
-                is_synthetic=False,
-            ),
+            decisions=decisions,
+            events=events,
+            modes=modes,
+            policy="backup_dose",
             is_synthetic=False,
-        )
-        policies = (timer, bed_b)
-        if settings.bed_b.threshold_pct is None:
-            logger.warning("Bed B has no moisture threshold yet (E1 pending); "
-                           "its rule will not water")
+            advisory=advisory,
+        ),
+        is_synthetic=False,
+        # Recorded pours are bed B's water in both modes (B2, #103).
+        manual=SQLiteManualWateringLog(database),
+        advisory=advisory,
+    )
+    policies = (timer, bed_b)
+    if settings.bed_b.threshold_pct is None:
+        logger.warning("Bed B has no moisture threshold yet (E1 pending); "
+                       "its rule gives no water and no advice")
     decision_stop = Event()
     decision_loop = Thread(
         target=run_policies,
@@ -179,7 +181,11 @@ def run(
             "stop": decision_stop,
             "period_s": settings.decision_period_s,
             "utcnow": utcnow,
-            "ready": partial(ready_to_irrigate, recorder, heartbeat),
+            # The gate keeps requests from the MCU while Python is unhealthy (#68 review).
+            # Advisory mode sends none, so an advice never waits for the DHT22 or the
+            # link: bed A's comes at its slot, and bed B's rule checks its own readings.
+            "ready": (always_ready if advisory
+                      else partial(ready_to_irrigate, recorder, heartbeat)),
         },
         name="decision-loop",
         daemon=True,
