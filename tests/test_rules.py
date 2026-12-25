@@ -1030,6 +1030,19 @@ def test_a_pour_closes_the_advice_even_without_a_tick_before_the_settle_time_end
     assert [d.action for d in rule_decisions(advisor)] == ["advise", "advise"]
 
 
+def test_maintenance_between_two_ticks_ends_the_advice(advisor):
+    """The screen no longer shows it, so the rule must not wait for its pour (#111)."""
+    advisor.readings(NOW + timedelta(minutes=20), DRY, DRY, span=timedelta(minutes=30))
+    advisor.tick(NOW)
+    advisor.modes.set_measurement_only(True, at=NOW + timedelta(minutes=2))
+    advisor.modes.set_measurement_only(False, at=NOW + timedelta(minutes=3))
+    advisor.tick(NOW + timedelta(minutes=10))
+    advisor.tick(NOW + timedelta(minutes=20))  # the new advice waits as usual
+    first, second, waiting = rule_decisions(advisor)
+    assert (first.action, second.action, waiting.action) == ("advise", "advise", "wait")
+    assert waiting.inputs["advised_at"] == second.decided_at.isoformat()
+
+
 def test_a_pour_before_the_advice_does_not_close_it(advisor):
     advisor.pour(NOW - timedelta(minutes=61), 340.0)  # settled before the advice
     advisor.readings(NOW + timedelta(minutes=20), DRY, DRY, span=timedelta(minutes=30))
