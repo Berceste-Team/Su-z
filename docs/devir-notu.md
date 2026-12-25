@@ -43,10 +43,10 @@ silinir ve kalıcı bilgiler siteye, README'ye ve donanım planına taşınır.
    2. Logda `Settings: advisory mode (B2, #103)` satırı görülür. **Bu satır görülmeden mod değiştirilmez:** karttaki
       eski sürüm (`b3aadd0`) `normal` modda MCU'dan pompa ister.
    3. Mod `normal` yapılır (aşağıdaki komut). Kart şu an `measurement-only` modunda; **`normal`'e geçilmezse hiç
-      öneri çıkmaz.** Geçiş saat 08:00'den (ya da 18:00'den) **önce** bitmelidir; o anda ölçüm modundaysa Yatak
+      öneri çıkmaz.** Geçiş saat 07:00'den (ya da 18:00'den) **önce** bitmelidir; o anda ölçüm modundaysa Yatak
       A'nın o saatteki dozu önerilmez.
    4. Prova: Yatak A'nın önerisi çıkınca `plan_status` → mezürle dökme → `record_watering` → `plan_status`.
-      Yatak A'nın dozu en geç 10:00'a (akşam 20:00'ye) kadar dökülür. Yatak B'nin nemi `%40`'ın üstündeyse B için öneri çıkmaması beklenen davranıştır.
+      Yatak A'nın dozu en geç 09:00'a (akşam 20:00'ye) kadar dökülür. Yatak B'nin nemi `%40`'ın üstündeyse B için öneri çıkmaması beklenen davranıştır.
    5. Prova geçince kod etiketlenir (`v1.0-freeze`) ve 11 günlük E5 sürer. Günlük kullanım ve kurallar:
       [yazılım planı §3.6](yazilim-plani.md).
 

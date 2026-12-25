@@ -1,7 +1,7 @@
 """The runtime wires bed A's timer, bed B's rule and the MCU's result and safety messages."""
 
 from dataclasses import replace
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone, time as clock_time
 from threading import Event, Thread
 import time
 
@@ -86,7 +86,10 @@ class FakeBridge:
 def normal_settings():
     """The packaged settings with pump requests on: the tests below check normal mode."""
     settings = load_settings(DEFAULT_SETTINGS)
-    return replace(settings, advisory=False, timer=replace(settings.timer, slot_doses=()))
+    # Plain slots at 08:00 and 18:00, so the clock times below do not follow the settings file.
+    slots = (clock_time(8), clock_time(18))
+    return replace(settings, advisory=False,
+                   timer=replace(settings.timer, times=slots, slot_doses=()))
 
 
 def run_in_background(database, bridge, now, settings=None):

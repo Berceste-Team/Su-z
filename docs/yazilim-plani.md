@@ -112,7 +112,7 @@ Tüm ekip üyeleri verinin tamamına aynı yollardan erişir.
   2. `~/ArduinoApps/suiz/data/` içinde `suiz.sqlite` dosyasını silmeyin, adını değiştirin (ör. `suiz.sqlite.eski-2026-12-22`). Yanında `suiz.sqlite-journal` varsa onu da aynı adla saklayın.
   3. Yedeği kopyalayın: `cp backup/suiz-YYYY-MM-DD.sqlite suiz.sqlite`. Sahibi ve izinleri eski dosyayla aynı olmalı (`ls -l` ile karşılaştırın).
   4. Program açılmadan ölçüm modunu açın (#81): `cd ~/ArduinoApps/suiz/python`, sonra `python3 -m app.mode measurement-only --database ~/ArduinoApps/suiz/data/suiz.sqlite`. Yedekteki mod, yedeğin alındığı andaki moddur; bu yüzden geri yüklemeden sonra açılır. `suiz.sqlite.mode-lock` dosyasına dokunmayın.
-  5. Programı başlatın, loglarda ölçümlerin kaydedildiğini görün. Bir sonraki sulama saatinin tolerans süresi (08:00–10:00 veya 18:00–20:00) geçince, 6. maddeyi de yaptıktan sonra aynı komutu `normal` ile çalıştırıp normale dönün.
+  5. Programı başlatın, loglarda ölçümlerin kaydedildiğini görün. Bir sonraki sulama saatinin tolerans süresi (07:00–09:00 veya 18:00–20:00) geçince, 6. maddeyi de yaptıktan sonra aynı komutu `normal` ile çalıştırıp normale dönün.
   6. **Elle dökülen suları tamamlayın (B2, #103).** Yedekten sonra dökülen sular yeni dosyada yoktur; girilmezse Yatak B'nin bütçesi olduğundan dolu görünür ve gereksiz öneri çıkabilir. `normal`'e dönmeden önce her birini `record_watering` ile yeniden girin (miktarlar eski dosyadadır; iptal edilmiş kayıtları girmeyin). Komut, kaydı girildiği saatle yazar: toplam bütçe doğru olur, 72 saatlik pencere ve 60 dakikalık bekleme geç başlar. Analizde gerçek saatler için eski dosya kullanılır.
   7. Eski dosyayı analiz için saklayın; yedekten sonraki kayıtlar yalnızca orada vardır.
 - Kart internete doğrudan açılmaz (port yönlendirme yok); erişim yalnızca Tailscale'deki ekip üyelerine açıktır.
@@ -133,7 +133,7 @@ Pompalar söküldüğü için kart MCU'ya sulama isteği göndermez; ne kadar su
 
 | Yatak | Öneri |
 | --- | --- |
-| A (sabit takvim) | Her gün 08:00 ve 18:00'den sonraki ilk kararda (en geç 10 dakika içinde) 170 mL (1 mm). Nem değerine bakmaz |
+| A (sabit takvim) | Her gün 07:00 ve 18:00'den sonraki ilk kararda (en geç 10 dakika içinde) 170 mL (1 mm). Nem değerine bakmaz |
 | B (Suİz kuralı) | Nem ortalaması `%40` veya altındaysa 340 mL (2 mm); toplam bütçe ve 72 saatlik üst sınır izin veriyorsa |
 | B (yedek doz) | İki nem sensörü de **24 saatten uzun** süre şüpheliyse A'nın saatlerinde 170 mL (1 mm); aynı bütçeye tabi (#105) |
 
@@ -141,7 +141,7 @@ Pompalar söküldüğü için kart MCU'ya sulama isteği göndermez; ne kadar su
 
 - **Yalnızca en son öneri dökülür.** `plan_status` yatak başına en fazla bir öneri gösterir. Öneri, su kaydedilene kadar bütçeden düşmez.
 - Yatak B'de su kaydedildikten sonra 60 dakika (`settle_min`) yeni öneri çıkmaz; yedek doz da bekler (Hilal'in #110 incelemesi).
-- Yatak A'da öneri çıkmadan su dökülmez: 07:58'de dökülen su 08:00 önerisini kapatmaz. 08:00 ile önerinin çıkışı arasında kaydedilen su o saatin önerisini kapatır; kayıt 2 saatlik süre içinde iptal edilirse öneri sonraki kararda (en geç 10 dakika) çıkar (#113).
+- Yatak A'da öneri çıkmadan su dökülmez: 06:58'de dökülen su 07:00 önerisini kapatmaz. 07:00 ile önerinin çıkışı arasında kaydedilen su o saatin önerisini kapatır; kayıt 2 saatlik süre içinde iptal edilirse o karar da süre içindeyse öneri sonraki kararda (en geç 10 dakika) çıkar (#113).
 - Tek kayıt en fazla 1000 mL olabilir (`[control] max_manual_ml`, #113); fazlası hatalı giriş sayılıp reddedilir.
 - Kaydedilen miktar önerilenden az olsa da öneri kapanır. Suyun tamamını döktükten sonra tek kayıt girin.
 - **Yanlış kayıt düzeltilir, ikinci bir kayıtla dengelenmez.** Komutlar yalnızca o yatağın **son** kaydını değiştirir:
@@ -149,12 +149,12 @@ Pompalar söküldüğü için kart MCU'ya sulama isteği göndermez; ne kadar su
   - Kayıt iki kez ya da yanlış yatağa girildiyse: `app.record_watering --bed B --cancel-last`; yanlış yataksa sonra doğru yatağa yeniden kaydedin.
   - Komutun yazdığı saate bakın: bugünkü suyu hiç kaydetmediyseniz son kayıt dünküdür ve o değişir.
   - Yanlış kayıt silinmez; veritabanında iptal edilmiş olarak (`manual_watering_cancellations`) durur, bütçeye ve bekleme süresine girmez. Analizde de yalnızca iptal edilmemiş kayıtlar kullanılır.
-- **Ölçüm modunda (`measurement-only`) öneri çıkmaz.** Mod 08:00 ya da 18:00'de ölçüm modundaysa, sonradan `normal`'e dönülse bile Yatak A'nın o saatteki dozu önerilmez.
+- **Ölçüm modunda (`measurement-only`) öneri çıkmaz.** Mod 07:00 ya da 18:00'de ölçüm modundaysa, sonradan `normal`'e dönülse bile Yatak A'nın o saatteki dozu önerilmez.
 - **Öneri çıktıysa önce suyu döküp kaydedin, sonra bakıma geçin.** Su kaydedilmeden ölçüm moduna geçilirse, kısa süreli de olsa bekleyen öneri iptal olur (Hilal'in #111 incelemesi). Yatak A'nın o dozu yeniden önerilmez; Yatak B hâlâ kuruysa bir sonraki kararda yeni öneri çıkar.
-- **İlk hafta sonu (26–27 Aralık 2026) dozlar iki saatte toplanır.** Süleyman cumartesi öğleden sonra yola çıkıp pazar akşamı döndüğü için Yatak A yalnızca **cumartesi 08:00** ve **pazar 18:00**'de sulanır, her birinde 340 mL (2 mm). Cumartesi 18:00 ve pazar 08:00 için öneri çıkmaz. İki günün toplamı değişmez (680 mL = 4 mm); 28 Aralık'tan itibaren normal düzen (2 × 170 mL) sürer. Ayar: `[[timer.slot_doses]]`. Yatak B'nin kuralı ve bütçesi aynıdır; bu arada B için öneri çıkarsa pazar akşamı dökülür. Sonuçlarda "sabit takvimden önceden planlanmış sapma" olarak raporlanır.
+- **İlk hafta sonu (26–27 Aralık 2026) dozlar iki saatte toplanır.** Süleyman cumartesi öğleden sonra yola çıkıp pazar akşamı döndüğü için Yatak A yalnızca **cumartesi 07:00** ve **pazar 18:00**'de sulanır, her birinde 340 mL (2 mm). Cumartesi 18:00 ve pazar 07:00 için öneri çıkmaz. İki günün toplamı değişmez (680 mL = 4 mm); 28 Aralık'tan itibaren normal düzen (2 × 170 mL) sürer. Ayar: `[[timer.slot_doses]]`. Yatak B'nin kuralı ve bütçesi aynıdır; bu arada B için öneri çıkarsa pazar akşamı dökülür. Sonuçlarda "sabit takvimden önceden planlanmış sapma" olarak raporlanır.
 - **Deney bitince öneri durur:** Yatak A'nın son dozu 5 Ocak 18:00'dir; `[timer] end` (6 Ocak 00:00) sonrasında öneri çıkmaz, hasat sabahı su dökülmez. Yatak B'nin bütçe dönemi de aynı anda biter. Ölçüm ve kayıt sürer.
 - Uygulama sulama saatinden sonraki 2 saat (`grace_min`) boyunca kapalı kalırsa A'nın o dozu kaçırılmış sayılır, sonradan önerilmez.
-- **Yatak A'nın dozu en geç 2 saat gecikmeyle dökülür (25 Aralık 2026):** 08:00 dozu 10:00'a, 18:00 dozu 20:00'ye kadar. Sonrasında `plan_status` dozu göstermez, atlandığını yazar; o doz dökülmez ve sonraki dozla birleştirilmez. Gerekçe: kaçırılan sulama saatleri için kodda zaten aynı sınır var (`grace_min`, #55). Yatak B'nin önerisinde bu sınır yoktur; ölçülen neme dayanır ve kural değiştirene kadar geçerlidir.
+- **Yatak A'nın dozu en geç 2 saat gecikmeyle dökülür (25 Aralık 2026):** 07:00 dozu 09:00'a, 18:00 dozu 20:00'ye kadar. Sonrasında `plan_status` dozu göstermez, atlandığını yazar; o doz dökülmez ve sonraki dozla birleştirilmez. Gerekçe: kaçırılan sulama saatleri için kodda zaten aynı sınır var (`grace_min`, #55). Yatak B'nin önerisinde bu sınır yoktur; ölçülen neme dayanır ve kural değiştirene kadar geçerlidir.
 
 **Sağlık kontrolü.** Normal modda MCU'ya istek göndermeden önce taze veri ve heartbeat aranır (#68). Öneri modunda istek gönderilmediği için bu kontrol atlanır; yalnızca DHT22'nin susması önerileri durdurmaz. Yatak B'nin kuralı kendi nem verisinin tazeliğine yine bakar: hiç nem verisi gelmezse B için öneri çıkmaz. Karar 30 dakikadan uzun süre gelmezse `plan_status` uyarı yazar.
 
@@ -256,7 +256,7 @@ Bu bölüm donanımcı ile yazılım ekibinin ortak referansıdır. **Sketch ve 
 3. Kilit yalnızca `suiz_reset_lock` ile açılır. Kullanıcı arızayı (hortum, pompa) giderdikten sonra çağırır; MCU arızanın giderildiğini doğrulayamaz, bu yüzden isteği her zaman uygular. Arıza sürüyorsa sonraki 2 sulamada kilit yeniden devreye girer.
 4. Depo boşken (`tank_ok = 0`) pompa çalıştırılmaz (README §8'deki şamandıra kilidi) ama yatak `LOCKED` durumuna geçmez: istekler `TANK_LOW` ile reddedilir, kova doldurulunca `suiz_reset_lock` gerekmeden yeniden kabul edilir.
 
-**Yatak A'nın zamanlayıcısı (15 Aralık 2026, yazılım).** Python, `policy/timer.py` üzerinden her gün **08:00 ve 18:00'de (Türkiye saati, UTC+3)** yaklaşık **1 mm** için `suiz_irrigate` isteği gönderir. Saatler gün ortası buharlaşmasından kaçınmak için seçildi ve ayarlardan değiştirilebilir. Gündüz iki doz arasında 10 saat vardır. Yatak B'nin yedek dozu da devreye girdiğinde aynı saatleri kullanır (#34, §4.6). İki yatak aynı MCU güvenlik kurallarına tabidir ve istekler aynı biçimde kaydedilir. [Yazılım kararı](https://github.com/Berceste-Team/Su-z/issues/55#issuecomment-7742920067)
+**Yatak A'nın zamanlayıcısı (15 Aralık 2026, yazılım).** Python, `policy/timer.py` üzerinden her gün **08:00 ve 18:00'de (Türkiye saati, UTC+3)** yaklaşık **1 mm** için `suiz_irrigate` isteği gönderir. Saatler gün ortası buharlaşmasından kaçınmak için seçildi ve ayarlardan değiştirilebilir. Gündüz iki doz arasında 10 saat vardır. Yatak B'nin yedek dozu da devreye girdiğinde aynı saatleri kullanır (#34, §4.6). İki yatak aynı MCU güvenlik kurallarına tabidir ve istekler aynı biçimde kaydedilir. [Yazılım kararı](https://github.com/Berceste-Team/Su-z/issues/55#issuecomment-7742920067) *(Sabah saati 26 Aralık 2026'da, E5 başlamadan 07:00'ye alındı; B2'de istek yerine öneri çıkar, §3.6.)*
 
 ### 4.5 Kodlar
 

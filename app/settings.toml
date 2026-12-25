@@ -32,11 +32,12 @@ area_m2 = 0.17
 pulses_per_liter = 1896
 flow_l_per_min = 0.41
 
-# Bed A timer (15 Dec 2026, software decision, #55): 08:00 and 18:00 Turkey time, ≈ 1 mm.
+# Bed A timer (#55): 07:00 and 18:00 Turkey time, ≈ 1 mm. The morning slot was 08:00
+# until 26 Dec 2026; Süleyman moved it before E5 began.
 # A slot missed by more than grace_min (Python not running) is recorded and not watered.
 [timer]
 bed = "A"
-times = ["08:00", "18:00"]
+times = ["07:00", "18:00"]
 dose_mm = 1.0
 grace_min = 120
 # No slot from here on: E5 ends on 5 Jan and the harvest is on 6 Jan (same as budget_end).
@@ -45,13 +46,13 @@ end = 2027-01-06T00:00:00+03:00
 # First weekend (Süleyman, 26 Dec 2026): away from Saturday afternoon to Sunday evening.
 # The 4 mm of these four slots go into the two that can be poured; 0 = no advice.
 [[timer.slot_doses]]
-slot = 2026-12-26T08:00:00+03:00
+slot = 2026-12-26T07:00:00+03:00
 dose_mm = 2.0
 [[timer.slot_doses]]
 slot = 2026-12-26T18:00:00+03:00
 dose_mm = 0.0
 [[timer.slot_doses]]
-slot = 2026-12-27T08:00:00+03:00
+slot = 2026-12-27T07:00:00+03:00
 dose_mm = 0.0
 [[timer.slot_doses]]
 slot = 2026-12-27T18:00:00+03:00
