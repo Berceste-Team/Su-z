@@ -173,19 +173,19 @@ def run(database, *arguments, at=NOW):
 def test_correcting_the_last_pour_keeps_its_time(database, capsys):
     log = SQLiteManualWateringLog(database)
     log.record("B", 85, at=NOW - timedelta(hours=5))
-    run(database, "--bed", "B", "--ml", "3400")
+    run(database, "--bed", "B", "--ml", "34")
     assert "--correct-last" in capsys.readouterr().out  # the way out is shown at once
     assert run(database, "--bed", "B", "--ml", "340", "--correct-last",
                at=NOW + timedelta(minutes=5)) == 0
     assert [(pour.ml, pour.at) for pour in log.read("B")] == [
         (85, NOW - timedelta(hours=5)), (340, NOW)]
     output = capsys.readouterr().out
-    assert "3400 mL" in output and "340 mL" in output and "2026-12-27 08:00:00 UTC" in output
+    assert "(was 34 mL)" in output and "340 mL" in output and "2026-12-27 08:00:00 UTC" in output
 
 
 def test_a_correction_can_be_corrected_again(database):
-    run(database, "--bed", "B", "--ml", "3400")
-    run(database, "--bed", "B", "--ml", "34", "--correct-last")
+    run(database, "--bed", "B", "--ml", "34")
+    run(database, "--bed", "B", "--ml", "43", "--correct-last")
     run(database, "--bed", "B", "--ml", "340", "--correct-last")
     pour, = SQLiteManualWateringLog(database).read("B")
     assert (pour.ml, pour.at) == (340, NOW)
@@ -215,13 +215,13 @@ def test_a_cancelled_pour_leaves_the_budget_and_settle(database):
 
 
 def test_the_wrong_entries_stay_in_the_database_and_its_backup(database, tmp_path):
-    run(database, "--bed", "B", "--ml", "3400")
+    run(database, "--bed", "B", "--ml", "34")
     run(database, "--bed", "B", "--ml", "340", "--correct-last", at=NOW + timedelta(minutes=5))
     run(database, "--bed", "B", "--cancel-last", at=NOW + timedelta(minutes=6))
     copy = backup_database(database, tmp_path / "backup", NOW.date())
     assert SQLiteManualWateringLog(copy).read("B") == []
     with closing(sqlite3.connect(copy)) as connection:
-        assert connection.execute("SELECT ml FROM manual_waterings").fetchall() == [(3400,), (340,)]
+        assert connection.execute("SELECT ml FROM manual_waterings").fetchall() == [(34,), (340,)]
         assert connection.execute(
             "SELECT watering_id, cancelled_at_utc FROM manual_watering_cancellations"
         ).fetchall() == [(1, "2026-12-27T08:05:00.000000+00:00"),

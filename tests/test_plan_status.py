@@ -158,7 +158,7 @@ def test_bed_b_advice_has_no_such_limit(board, show):
 
 def test_a_cancelled_pour_brings_the_advice_back(board, show):
     board.timer.tick(SLOT_A)
-    board.pour("A", 1700, SLOT_A + MINUTE)
+    board.pour("A", 17, SLOT_A + MINUTE)
     assert "POUR" not in show(SLOT_A + 2 * MINUTE)["A"]
     board.manual.cancel_last("A", at=SLOT_A + 3 * MINUTE)
     assert "POUR 170 mL" in show(SLOT_A + 4 * MINUTE)["A"]
@@ -166,8 +166,8 @@ def test_a_cancelled_pour_brings_the_advice_back(board, show):
 
 def test_a_corrected_pour_corrects_the_budget(board, show):
     board.decide_b(NOON, DRY)
-    board.pour("B", 3400, NOON + MINUTE)
-    assert "3.4 of 23.4 mm left" in show(NOON + 2 * MINUTE)["B"]
+    board.pour("B", 680, NOON + MINUTE)
+    assert "19.4 of 23.4 mm left" in show(NOON + 2 * MINUTE)["B"]
     board.manual.correct_last("B", 340, at=NOON + 3 * MINUTE)
     bed = show(NOON + 4 * MINUTE)["B"]
     assert "21.4 of 23.4 mm left" in bed and "340 mL at 27 Dec 13:01" in bed
@@ -241,7 +241,8 @@ def test_a_recovered_wet_bed_drops_the_backup_advice(board, show):
 
 
 def test_a_held_back_backup_dose_is_not_advised(board, show):
-    board.pour("B", 9.5 * 170, SLOT_A - timedelta(hours=30))
+    board.pour("B", 850, SLOT_A - timedelta(hours=30))
+    board.pour("B", 765, SLOT_A - timedelta(hours=30) + MINUTE)  # 9.5 mm in all
     board.suspect_for_a_day(SLOT_A)
     board.rule.tick(SLOT_A)
     assert "POUR" not in show(SLOT_A + MINUTE)["B"]
