@@ -11,6 +11,9 @@ from app.settings import DEFAULT_SETTINGS, load_settings
 VALID = """
 decision_period_s = 600
 
+[control]
+advisory = false
+
 [beds.A]
 area_m2 = 0.17
 pulses_per_liter = 1971
@@ -72,10 +75,45 @@ def test_packaged_settings_hold_the_measured_and_decided_values():
     assert bed_b.settle == timedelta(minutes=60)
     assert bed_b.window == timedelta(minutes=10)
     assert bed_b.backup_after == timedelta(hours=24)
+    # #104 (25 Dec 2026): 23.4 mm for the 11-day E5, 26 Dec - 5 Jan (34 mm × 11 / 16)
     assert bed_b.budget == WaterBudget(
-        bed="B", total_mm=34.0,
-        start=datetime(2026, 12, 21, tzinfo=TURKEY), end=datetime(2027, 1, 6, tzinfo=TURKEY),
+        bed="B", total_mm=23.4,
+        start=datetime(2026, 12, 26, tzinfo=TURKEY), end=datetime(2027, 1, 6, tzinfo=TURKEY),
     )
+
+
+def test_packaged_settings_turn_on_advisory_mode_for_b2():
+    """B2 (#103, 25 Dec 2026): no pumps, so the board never asks the MCU to water."""
+    assert load_settings(DEFAULT_SETTINGS).advisory is True
+
+
+def test_normal_mode_is_read(tmp_path):
+    assert load_settings(write(tmp_path, VALID)).advisory is False
+
+
+@pytest.mark.parametrize("control", [
+    "",                                    # missing table: the mode must be chosen explicitly
+    "[control]\n",                         # missing key
+    '[control]\nadvisory = "true"\n',
+    "[control]\nadvisory = 1\n",
+    "[control]\nadvisory = 0\n",
+    "[control]\nadvisory = true\nadvise = true\n",
+])
+def test_an_unclear_control_mode_is_rejected(tmp_path, control):
+    text = VALID.replace("[control]\nadvisory = false\n", control, 1)
+    assert "advisory = false" not in text
+    with pytest.raises(ValueError, match="control"):
+        load_settings(write(tmp_path, text))
+
+
+@pytest.mark.parametrize("old, new", [
+    ("flow_l_per_min = 0.41", "flow_l_per_min = 0.135"),
+    ("flow_l_per_min = 0.40\n", "flow_l_per_min = 0.135\n"),
+])
+def test_in_advisory_mode_the_pump_flow_does_not_limit_the_dose(tmp_path, old, new):
+    """Water is poured by hand, so the flow of a removed pump must not stop the runtime."""
+    text = VALID.replace("advisory = false", "advisory = true").replace(old, new)
+    assert load_settings(write(tmp_path, text)).advisory is True
 
 
 def test_packaged_settings_include_measured_e1_for_both_beds():

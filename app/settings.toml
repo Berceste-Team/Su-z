@@ -10,8 +10,16 @@ decision_period_s = 600
 bed_stale_after_s = 90
 ambient_stale_after_s = 150
 
+# B2 (25 Dec 2026, #103): the flow sensors could not count at low flow, so the buckets,
+# pumps, MOSFETs and flow sensors were removed. Water is poured by hand with a measuring
+# cup and recorded with app.record_watering. advisory = true: the runtime never asks the
+# MCU to water. The team chose this file over a third app.mode mode (25 Dec 2026), so a
+# restart or a mode change can never turn pump requests back on.
+[control]
+advisory = true
+
 # Bed area 0.17 m² (28 Nov 2026). YF-S401 calibration and pump flow (10 Dec 2026,
-# docs/donanim-plani.md §6.2).
+# docs/donanim-plani.md §6.2). In advisory mode only area_m2 is used.
 [beds.A]
 area_m2 = 0.17
 pulses_per_liter = 1971
@@ -34,20 +42,22 @@ grace_min = 120
 # 0.41 L/min (#11). After an accepted request, wait settle_min for the soil to respond.
 # Moisture is the mean over the last window_min. Both probes suspect for backup_after_h:
 # backup dose at the timer slots (#14; Süleyman, 7 Dec 2026).
-# Budget: Normal scenario, 34 mm for 21 Dec – 5 Jan (README §4.3, 14 Dec 2026). Before
-# 21 Dec the same rate (34 mm / 16 days) limits the 72-hour window.
+# Budget: 23.4 mm for the 11-day E5, 26 Dec – 5 Jan (#104, 25 Dec 2026): the Normal
+# scenario's 34 mm for 16 days at the same daily rate, 34 × 11 / 16. Before 26 Dec the
+# same rate limits the 72-hour window.
 [bed_b]
 dose_mm = 2.0
 settle_min = 60
 window_min = 10
 backup_after_h = 24
-budget_mm = 34.0
-budget_start = 2026-12-21T00:00:00+03:00
+budget_mm = 23.4
+budget_start = 2026-12-26T00:00:00+03:00
 budget_end = 2027-01-06T00:00:00+03:00
 
 # E1 (measurements supplied by Süleyman): 12-bit ADC, 3.3 V, median of 9 samples.
 # Relative moisture scale: measured dry = 0%, saturated = 100%.
-# Initial bed B threshold; review the first 24 hours of real data before freeze.
+# Bed B threshold for E5 (#105, 25 Dec 2026): stays at 40 %; change it only after seeing
+# the drying curve. Healthy probes above it get no water, even after 72 hours.
 threshold_pct = 40.0
 
 # S7 (A2)

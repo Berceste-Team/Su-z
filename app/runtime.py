@@ -4,6 +4,8 @@ The runtime records real measurements and the MCU's irrigation results and
 safety events, sends the heartbeat, and runs the decision loop: bed A's
 timer and bed B's rule with its sensor-fault backup dose (#34). In
 measurement-only mode (app/mode.py, #81) the loop asks for no irrigation.
+In advisory mode (settings [control], B2, #103) the policies are not even
+built, so no irrigation request can reach the MCU.
 """
 
 import argparse
@@ -115,45 +117,53 @@ def run(
                 stale_after_s, ambient_stale_after_s)
     event_recorder = BridgeEventRecorder(bridge, events, utcnow=utcnow)
     heartbeat = HeartbeatSender(recorder, healthy=recorder.healthy)
-    sender = CommandSender(bridge, commands, is_synthetic=False, clock=utcnow)
-    timer = BedTimer(
-        bed=settings.timer_bed,
-        schedule=settings.timer,
-        hydraulics=settings.hydraulics[settings.timer_bed],
-        sender=sender,
-        decisions=decisions,
-        events=events,
-        modes=modes,
-        is_synthetic=False,
-    )
-    bed_b = BedBRule(
-        config=settings.bed_b,
-        hydraulics=settings.hydraulics["B"],
-        store=store,
-        events=events,
-        commands=commands,
-        decisions=decisions,
-        modes=modes,
-        sender=sender,
-        backup=BedTimer(
-            bed="B",
+    if settings.advisory:
+        # B2 (#103): there are no pumps, so nothing that could ask the MCU to water is built.
+        policies = ()
+        logger.warning("Settings: advisory mode (B2, #103); no irrigation request is sent "
+                       "to the MCU, water is poured by hand and recorded")
+    else:
+        sender = CommandSender(bridge, commands, is_synthetic=False, clock=utcnow)
+        timer = BedTimer(
+            bed=settings.timer_bed,
             schedule=settings.timer,
-            hydraulics=settings.hydraulics["B"],
+            hydraulics=settings.hydraulics[settings.timer_bed],
             sender=sender,
             decisions=decisions,
             events=events,
             modes=modes,
-            policy="backup_dose",
             is_synthetic=False,
-        ),
-        is_synthetic=False,
-    )
-    if settings.bed_b.threshold_pct is None:
-        logger.warning("Bed B has no moisture threshold yet (E1 pending); its rule will not water")
+        )
+        bed_b = BedBRule(
+            config=settings.bed_b,
+            hydraulics=settings.hydraulics["B"],
+            store=store,
+            events=events,
+            commands=commands,
+            decisions=decisions,
+            modes=modes,
+            sender=sender,
+            backup=BedTimer(
+                bed="B",
+                schedule=settings.timer,
+                hydraulics=settings.hydraulics["B"],
+                sender=sender,
+                decisions=decisions,
+                events=events,
+                modes=modes,
+                policy="backup_dose",
+                is_synthetic=False,
+            ),
+            is_synthetic=False,
+        )
+        policies = (timer, bed_b)
+        if settings.bed_b.threshold_pct is None:
+            logger.warning("Bed B has no moisture threshold yet (E1 pending); "
+                           "its rule will not water")
     decision_stop = Event()
     decision_loop = Thread(
         target=run_policies,
-        args=((timer, bed_b),),
+        args=(policies,),
         kwargs={
             "stop": decision_stop,
             "period_s": settings.decision_period_s,
