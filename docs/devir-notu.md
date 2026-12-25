@@ -1,80 +1,44 @@
-# Devir notu (24 Aralık 2026)
+# Devir notu (25 Aralık 2026 — B2 sadeleştirmesi)
 
-Kullanıcı "devam edelim" dediğinde buradan başlanır. Bu not 23 Aralık akşamı duran donanım
-testlerinin kaldığı yeri anlatır. İş ilerledikçe güncellenir; E5 başlayınca silinir ve kalıcı
-bilgiler siteye, README'ye ve donanım planına taşınır. AGENTS.md'deki "Güncel durum" #96 birleşene
-kadar eskidir; kart ve test durumu için bu not geçerlidir.
+Kullanıcı "devam edelim" dediğinde buradan başlanır. İş ilerledikçe güncellenir; E5 başlayınca
+silinir ve kalıcı bilgiler siteye, README'ye ve donanım planına taşınır.
 
-**Hedef:** Donanım tarafının 25 Aralık Cuma'ya kadar bitmesi (M2/E3), ardından E5.
+**Hedef:** B2 sadeleştirmesini tamamlayıp **26 Aralık – 5 Ocak (11 gün)** E5 deneyine başlamak.
 
-## Çalışma şekli
+## 24–25 Aralık özeti
 
-- Donanımı Süleyman yapar ve balkondan gözler. Kart işlerini (yükleme, başlatma, ölçüm okuma)
-  agent SSH ile yapar ve süreci takip eder.
-- Agent her adımda kısa bir durum hatırlatması yapar ve neyin izleneceğini söyler.
-- Pompa yalnızca kullanıcı "hazır, başlat" dediğinde çalıştırılır.
-- Gözetimli testlerde 20 dakikalık beklemeyi sıfırlamak için uygulama sormadan yeniden
-  başlatılabilir. E5 sırasında bu yapılmaz.
+- **Kart:** `b3aadd0` (`#91`, `#92`, `#101`, `#102`) yüklü, `keepalive` kurulu, mod **`measurement-only`**,
+  **5 V adaptör fişten çekili**, UNO Q kesintisiz açık ve veri yazıyor.
+- **24 Aralık saha teşhisleri:** `D10` jumper'ı yenilendi; MOSFET A multimetreyle sağlam doğrulandı
+  (`5,10 V` giriş, `4,82 V` çıkış); arızalı Pompa A yedek pompayla değiştirilip su alındı; `Orta 12'li`
+  GND temassızlığı giderilince `ENV` ve nem sensörleri normale döndü. Ancak iki YF-S401 de düşük
+  debide (`~0,14–0,21 L/dk`) ve `3,3 V`'ta tutarsız darbe saydı (`A`: 5 sn'de 1–4 darbe → `NO_FLOW`;
+  `B`: 23 Aralık `~700 darbe/L`, 24 Aralık `26,3 sn / 60 mL / 30 darbe ≈ 500 darbe/L` → `NO_FLOW`).
+- **24→25 Aralık kesintisiz izleme (22:20 – 19:28 TR, 21,1 saat kesintisiz):** **3830 ölçüm, 0 reset, 0 kopma**
+  (`max_gap = 60,1 sn`), `soil_st != 0: 0`, `dht_st != 0: 3` (tekil). Son okumalar (19:27 TR): `A` (`5 cm = 2357 / %44,8`,
+  `10 cm = 1414 / %100`), `B` (`5 cm = 2106 / %71,6`, `10 cm = 2138 / %68,0` — kırpılmasız, temiz kuruma eğrisi),
+  `ENV` (`17,5 °C`, `dht_st = 0`). `10:13:45 TR`'de 1 tekil `HEARTBEAT_LOST` kaydı düştü ancak veri kaybı/reset olmadı.
+  `00:00 UTC`'de `export/2026-12-24.csv` (`144 KB`) ve `backup/suiz-2026-12-25.sqlite` (`668 KB`) otomatik oluştu;
+  `suiz-2026-12-24.sqlite` bilgisayara indirilip `PRAGMA integrity_check → ok` doğrulandı.
+- **B2 kararı (25 Aralık):** Kovalar, pompalar, MOSFET'ler, 5 V adaptör, şamandıralar ve akış sensörleri
+  tamamen iptal edildi. UNO Q + Ada 2 (4× v1.2 nem sensörü + DHT22) 7/24 ölçüm ve karar motorunu
+  çalıştırır; sulama mezürle elle yapılıp sisteme kaydedilir. `sketch.ino` değiştirilmez.
 
-## Neredeyiz
+## Sıradaki adımlar (2 günlük B2 planı)
 
-| Konu | Durum |
-| --- | --- |
-| Kart | 23 Aralık 22.00'de uygulama durduruldu, kart ve adaptör kapatıldı. Mod: **yalnızca ölçüm** |
-| Karttaki sürüm | `0786b66`. Sonradan gelen #91 (ENV için 150 sn), #92 (günlük yedek) ve #101 (uygulamayı ayakta tutma) **karta yüklenmedi**. Sketch bu sürümden sonra değişmedi |
-| Ölçümler | A, B ve ENV kesintisiz geldi, iki şamandıra da `tank_ok = 1` |
-| A hattı | ❌ İki denemede de su gelmedi, 0 darbe, 3 sn sonra `NO_FLOW`. İkincide MOSFET A ışığı ve pompa yalnızca yaklaşık 0,5 sn çalıştı; oysa MCU 3 sn komut verdi. İlk şüphe temassızlık |
-| B hattı | ⚠️ 60 sn'de 210–220 mL (yaklaşık 0,21 L/dk), `MAX_RUNTIME` ile durdu. Yalnızca 150 darbe: yaklaşık 700 darbe/L, ayardaki değer 1896 |
-| Süre sınırı | ✅ 60,0 sn'de durdu |
-| Akış yokken durma | ✅ A'da gerçek durumda çalıştı. Hortum sıkma denemesi yapılmadı |
-| Parazit süzgeci | ✅ B 60 sn çalışırken A'nın sayacı artmadı |
-| Çalışırken şamandıra | ⏳ Yapılmadı |
-| Watchdog | Kartta kanıtlanmadı, yalnızca 15 dakika sorunsuz çalıştı |
-
-İki kova da masanın üstünde ve yaklaşık 4 L dolu; iki A denemesinde de böyleydi. Kova A, pompası ve
-akış sensörü A temizlendi. Yedek akış sensörü bulunamadı. B'nin çekvalfi çalışıyor, değişmeyecek.
-
-## Sıradaki adımlar
-
-1. **Süleyman, UNO ve adaptör fişten çekiliyken:** UNO `D10` → MOSFET A PWM jumper'ını ve MOSFET A
-   sinyal GND jumper'ını değiştirir. MOSFET A'nın 5 V besleme ve pompa klemenslerini sıkar. B'ye
-   dokunmaz. Yalnızca UNO'nun USB-C'sini takar, "UNO açık" der.
-2. **Agent, adaptör çekiliyken:** güncel main'i yükler, modu ve ölçümleri kontrol eder, korumayı kurar
-   (aşağıdaki komutlar). `data/backup/` içinde yedeğin oluştuğuna, süresine ve indirilebildiğine bakar.
-3. **A dozu.** Boş mezür, adaptör takılı. İzlenecekler: MOSFET A ışığı, pompanın çalışma süresi,
-   hortumdaki su. Yine yaklaşık 0,5 sn'de kesilirse çapraz deneme:
-   her şey fişten çekilir, MOSFET B çıkışından pompa B'nin uçları çıkarılıp pompa A bağlanır ve doz
-   **`--bed B`** ile verilir. Su sensör A'dan geçtiği, MCU ise sensör B'yi saydığı için 3 sn sonra
-   `NO_FLOW` **beklenir**; ölçüt pompanın 3 sn kesintisiz dönmesidir. Dönerse sorun A'nın MOSFET'i ya da
-   kablosudur, dönmezse pompadır. Bir kez yapılır (iki `NO_FLOW` B'yi kilitler), kablolar eski yerine
-   alınır ve uygulama yeniden başlatılır.
-4. **B dozu tekrarı.** Boş mezürle. Darbe/L yine yaklaşık 700 ise #95'e bu değer yazılır; tutarsızsa
-   akış sensörü B temizlenir.
-5. **Çalışırken şamandıra** (`TANK_LOW` beklenir) ve **hortum sıkma** (`NO_FLOW` beklenir).
-6. **[#95](https://github.com/Berceste-Team/Su-z/pull/95) (taslak):** iki yatağın ölçülen
-   `flow_l_per_min` ve `pulses_per_liter` değerleri girilir. Debi yazılmazsa süre sınırı yanlış
-   hesaplanır ve doz yarıda kesilir. `budget_start` ve `budget_mm` gerçek başlangıca göre ayarlanır.
-   Bu PR B'nin dozunu da 2,0 mm'den 1,0 mm'ye indirir. 1 mm 50 sn'ye sığmalıdır: iki yataktan birinin
-   debisi 0,204 L/dk'nın altındaysa uygulama açılmaz (B yaklaşık 0,21, sınıra çok yakın). Eski
-   değerleri sabitleyen testler de güncellenir.
-7. **[#96](https://github.com/Berceste-Team/Su-z/pull/96):** tarihleri eskidi (M2/E3 23 Aralık'ta,
-   E5 24 Aralık'ta yazıyor). Gerçek tarihlerle düzeltilir, sonra merge edilir.
-8. **E5'ten önce:** 40 % eşiği kararı (aşağıda), #95'in kurulması, kilitlerin kontrolü, sonra
-   modun `normal` yapılması. A'nın iki `NO_FLOW` kaydı yatağı kilitlemiş olabilir; gerekirse
-   arıza giderildikten sonra `app.unlock` çalıştırılır. **`normal` modda pompalar komut beklemeden
-   çalışabilir:** B yaklaşık 10 dakika içinde, A sonraki 08.00 ya da 18.00'de. Bu yüzden moda yalnızca
-   hatlar hazırken ve Süleyman'ın açık onayıyla geçilir.
-9. E5 boyunca her gün yeni ölçüm gelip gelmediğine bakılır.
-
-## Kararlar
-
-- Süleyman, #91, #92 ve #96'nın Hilal ve Aysima beklenmeden kontrol edilip geçirilmesini istedi
-  (23 Aralık). #91 ve #92 böyle birleştirildi.
-- Şu ikisi Süleyman'a önerildi, itiraz gelmedi ama **açık bir "evet" de yok**; #95 ve #96 merge
-  edilmeden önce tek cümleyle doğrulanır: 24 saatlik kararlılık testi E5'in ilk günü sayılır; B bütçesi
-  aynı günlük hızla hesaplanır (34 × gün / 16; 13 gün için 27,6 mm).
-- **Açık karar:** B'nin 40 % eşiği. 5 cm sensörü S7 doygun ucun ötesinde kalıp %100'e kırpılırsa
-  ortalama %50'nin altına inmez ve B hiç su almaz. E5'ten önce ham ADC değerlerine bakılıp karar verilir.
+1. **Donanım (Süleyman, ~15 dk):** Balkondan 5 V adaptörü, kovaları, pompaları, hortumları ve akış
+   sensörlerini söküp kaldırır. UNO Q + Ada 2 kablolamasına dokunulmaz, kart açık kalır.
+2. **Yazılım ([#103](https://github.com/Berceste-Team/Su-z/issues/103), [#108](https://github.com/Berceste-Team/Su-z/issues/108)):**
+   - ✅ Elle sulama kaydı (`app.record_watering` + `manual_waterings`, 32 test) **[PR #107](https://github.com/Berceste-Team/Su-z/pull/107)** ile `main`'e merge edildi.
+   - ⏳ Kalan (#103): karar-destek modu (otomatik pompa komutu yerine bekleyen sulama önerisi), durum/öneri ekranı ve karar motorunun `manual_waterings` okuması.
+   - ⏳ Ayar güncellemesi (#108): `app/settings.toml` içinde `budget_mm = 23.4`, `budget_start = 2026-12-26T00:00:00+03:00`.
+3. **Ekip kararları ve belge PR'ı:**
+   - ✅ [#104](https://github.com/Berceste-Team/Su-z/issues/104) (kapatıldı, 3/3 onay): 11 günlük E5 (`26 Aralık – 5 Ocak`) için Yatak B su bütçesi **`23,4 mm ≈ 4,0 L`**.
+   - ✅ [#105](https://github.com/Berceste-Team/Su-z/issues/105) (kapatıldı, 3/3 onay): Yatak B nem eşiği **`%40`**; 72 saat yalnızca üst sınır, yedek doz yalnızca iki sensör >24 saat şüpheliyse.
+   - ✅ Eski `#90`, `#88` ve taslak PR `#95` (ile `#96`) kapatıldı.
+   - ⏳ [PR #106](https://github.com/Berceste-Team/Su-z/pull/106): 23–25 Aralık belge/site güncellemesi (`@hilal2301`, `@Aysimacil` reviewer).
+4. **Kurulum ve E5 başlangıcı (26 Aralık):** `#103` ve `#108` merge edilip `deploy.sh` ile karta yüklenir;
+   1 tam karar + elle kayıt provası yapılır ve 11 günlük E5 başlar.
 
 ## Komutlar
 
@@ -82,35 +46,20 @@ Kart `ssh arduino@berceste` ile açılır (§3.3, [yazılım planı](yazilim-pla
 Türkiye saati UTC + 3.
 
 ```bash
-# Son ölçümler, komutlar, sonuçlar, alarmlar (bilgisayarda, güncel depo kökünden, Git Bash ile)
+# Son ölçümler, komutlar, sonuçlar, alarmlar (bilgisayarda, güncel depo kökünden)
 ssh arduino@berceste "date; python3 -" < tools/kart-durumu.py
 
 # Kartta: güncel sürümü yükle ve başlat
 cd ~/Su-z && git pull --ff-only && bash scripts/deploy.sh
 
-# Kartta: mod (status | measurement-only | normal)
+# Kartta: mod durumu
 cd ~/ArduinoApps/suiz/python
 python3 -m app.mode status --database ~/ArduinoApps/suiz/data/suiz.sqlite
 
-# Kartta: açılışta başlatma ve 2 dakikalık denetim (bir kez)
-cd ~/Su-z && bash scripts/install-keepalive.sh
-
-# Kartta: gözetimli doz, yalnızca ölçüm modunda
-docker exec -w /app/python suiz-main-1 python -m app.pump_check --bed A --ml 170
-
-# Kartta: uygulama ve kilit
+# Kartta: uygulama yeniden başlat / durdur
 arduino-app-cli app restart user:suiz      # start | stop
-docker exec -w /app/python suiz-main-1 python -m app.unlock --bed A
 ```
 
 ## Dikkat
 
-- Yeni açılan uygulama ilk ölçümleri kaydedip heartbeat gönderene kadar doz isteği `BUSY` alır.
-- Watchdog MCU'yu yeniden başlatırsa sketch, uygulama yeniden açılana kadar bekler. Koruma bunun içindir.
-- Koruma ölçüm modunda hiçbir şey yapmaz. Normal modda elle durdurulan uygulamayı yaklaşık 10
-  dakika sonra açar; bu yüzden kabloya dokunmadan önce ölçüm moduna geçilir.
-- Adaptör takılırken ve kablolara dokunulurken iki akış sayacı da birkaç darbe arttı; dozdan önceki ve
-  sonraki sayaç farkına bakılır.
 - 23 Aralık öncesinin karttaki yedeği: `~/yedek-20261223`.
-- Süleyman'ın bilgisayarındaki ana klasörde beş belgede commit edilmemiş 21 Aralık metni var. Yeni
-  hâli #96'da. Kullanıcıya söylenmeden silinmez; `git pull` öncesinde sorulur.
