@@ -65,7 +65,7 @@ def test_packaged_settings_hold_the_measured_and_decided_values():
         "B": BedHydraulics(area_m2=0.17, pulses_per_liter=1896, flow_l_per_min=0.41),
     }
     assert settings.timer_bed == "A"
-    assert settings.timer.times == (time(8, 0), time(18, 0))
+    assert settings.timer.times == (time(7, 0), time(18, 0))
     assert settings.timer.dose_mm == 1.0
     assert settings.timer.grace == timedelta(hours=2)
     assert settings.timer.tz is TURKEY
@@ -314,7 +314,7 @@ def test_the_first_weekend_keeps_bed_a_water_unchanged():
     """The four slots of 26-27 Dec hold 4 mm in all, like any other two days."""
     settings = load_settings(DEFAULT_SETTINGS)
     doses = {at.strftime("%d %H"): mm for at, mm in settings.timer.slot_doses}
-    assert doses == {"26 08": 2.0, "26 18": 0.0, "27 08": 0.0, "27 18": 2.0}
+    assert doses == {"26 07": 2.0, "26 18": 0.0, "27 07": 0.0, "27 18": 2.0}
     assert sum(doses.values()) == 2 * len(settings.timer.times) * settings.timer.dose_mm
     assert settings.schedule_for("A") is settings.timer
     backup = settings.schedule_for("B")

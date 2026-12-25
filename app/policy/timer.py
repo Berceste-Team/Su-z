@@ -1,9 +1,10 @@
 """Fixed-time irrigation: bed A's timer and bed B's sensor-fault backup dose.
 
 Bed A is watered twice a day with about 1 mm, without looking at moisture or
-budget (README §4.3–4.4). Decision (15 Dec 2026, software): at 08:00 and
-18:00 Turkey time, away from the midday heat. Bed B's backup dose reuses the
-same schedule while both of its moisture sensors are suspect (#14, #34).
+budget (README §4.3–4.4). Decision (15 Dec 2026, software; the morning
+slot moved from 08:00 to 07:00 on 26 Dec): at 07:00 and 18:00 Turkey time,
+away from the midday heat. Bed B's backup dose reuses the same schedule while
+both of its moisture sensors are suspect (#14, #34).
 
 Each slot gets one decision in the decision log, recorded and linked to its
 command before the request goes to the MCU. So a restart never sends a slot

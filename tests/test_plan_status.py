@@ -2,7 +2,7 @@
 
 from contextlib import closing
 from dataclasses import replace
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, time, timedelta, timezone
 import sqlite3
 
 import pytest
@@ -31,8 +31,9 @@ from app.storage.sqlite import SQLiteMeasurementStore
 
 
 PACKAGED = load_settings(DEFAULT_SETTINGS)
-# The plain daily slots; the first weekend has its own doses and its own tests below.
-SETTINGS = replace(PACKAGED, timer=replace(PACKAGED.timer, slot_doses=()))
+# Plain daily slots at 08:00 and 18:00; the packaged times and weekend are tested below.
+SETTINGS = replace(PACKAGED, timer=replace(
+    PACKAGED.timer, times=(time(8), time(18)), slot_doses=()))
 SLOT_A = datetime(2026, 12, 27, 8, 5, tzinfo=TURKEY)
 NOON = datetime(2026, 12, 27, 13, 0, tzinfo=TURKEY)
 DRY, WET = 2570, 2030  # 20 % and 80 % with the E1 endpoints of bed B
@@ -538,12 +539,12 @@ def test_an_unpoured_bed_b_advice_ends_with_the_experiment(board, show, backup):
 
 
 def test_the_first_weekend_is_shown_with_its_own_doses(board, show):
-    """Süleyman, 26 Dec 2026: only Saturday 08:00 and Sunday 18:00 can be poured."""
+    """Süleyman, 26 Dec 2026: only Saturday 07:00 and Sunday 18:00 can be poured."""
     board.__init__(board.path, PACKAGED)
-    saturday = datetime(2026, 12, 26, 8, 5, tzinfo=TURKEY)
+    saturday = datetime(2026, 12, 26, 7, 5, tzinfo=TURKEY)
     board.timer.tick(saturday)
     bed = show(saturday + MINUTE, PACKAGED)["A"]
-    assert "POUR 340 mL (2.0 mm)" in bed and "pour it by 10:00" in bed
+    assert "POUR 340 mL (2.0 mm)" in bed and "pour it by 09:00" in bed
     board.pour("A", 340, saturday + 2 * MINUTE)
     for later in (3 * MINUTE, timedelta(hours=10), timedelta(hours=24)):
         board.timer.tick(saturday + later)
