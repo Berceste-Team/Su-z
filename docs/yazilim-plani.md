@@ -1,6 +1,6 @@
 # Suİz — Yazılım Planı ve Durum Raporu
 
-23 Kasım 2026 · @Aysima · Durum bilgisi 20 Aralık 2026 · Plan revizyonu 15 Aralık 2026
+23 Kasım 2026 · @Aysima · Durum bilgisi 25 Aralık 2026 · Plan revizyonu 25 Aralık 2026 (B2 sadeleştirmesi)
 
 ## 1. Amaç ve kapsam
 
@@ -426,15 +426,14 @@ flowchart LR
 
 Faz 0–2 bağımlılık sırasını izler. Tek ekimde takvime sığmak için **Faz 3, 7–20 Aralık arasında Faz 2 ile paralel yürür** ve öncelik Faz 2'dedir (28 Kasım 2026 kararı, #17). Güncel görevler GitHub Issues üzerinden takip edilir (bkz. §11).
 
-**14 Aralık 2026 takvim revizyonu.** Yeni v1.2 nem sensörlerinin teslimatı 17 Aralık'ta bekleniyor. 14–16 Aralık kalıcı tesisat, sızdırmazlık testi ve MCU güvenlik yazılımına ayrıldı. Gerçek veri kaydı ve sulama doğrulaması sensör testlerinden sonra yapılacak. [PR #52](https://github.com/Berceste-Team/Su-z/pull/52)
+**25 Aralık 2026 — B2 sadeleştirme revizyonu.** 23–24 Aralık saha testlerinde iki YF-S401 akış sensörü de düşük debide (`~0,14–0,21 L/dk`) ve `3,3 V`'ta tutarsız darbe saydı (`NO_FLOW`). 24→25 Aralık 9,8 saatlik gece izlemesinde (`measurement-only`, 5 V adaptör çekili) 4× v1.2 nem sensörü, DHT22 ve UNO Q **1784 ölçüm, 0 kopma, 0 reset** ile çalıştı; otomatik CSV ve SQLite yedeği doğrulandı. Bu nedenle kovalar, pompalar, MOSFET'ler, 5 V adaptör ve akış sensörleri deney dışı bırakıldı; mevcut kararlı `sketch.ino` değiştirilmeden yalnızca ölçüm gönderir. Python tarafında karar-destek modu (otomatik `suiz_irrigate` yerine bekleyen sulama önerisi), durum/öneri ekranı ve mezürle elle sulama kayıt komutu ([#103](https://github.com/Berceste-Team/Su-z/issues/103)) eklenir; 11 günlük B bütçesi ([#104](https://github.com/Berceste-Team/Su-z/issues/104)) ve B nem eşiği ([#105](https://github.com/Berceste-Team/Su-z/issues/105)) kararlarıyla **26 Aralık – 5 Ocak (11 gün)** E5 deneyine geçilir.
 
-- **Faz 0 — Sözleşme, altyapı, PoC:** bu rapor ve sözleşme v1 onaylanır, test hattı ve Tailscale kurulur, Bridge PoC çalışır.
-- **Faz 1 — Gerçek veri hattı.** 17 Aralık'ta yeni v1.2 sensörler test edilir ve nem kalibrasyonu (E1) yapılır. **18 Aralık'ta (M1)** dört özdeş sensör toprağa yerleştirilir ve gerçek ölçümler SQLite'a kaydedilmeye başlanır. Kalibrasyon ve CSV dışa aktarımı bu fazın çıktılarıdır. Bu aşamada kaydedilen ölçümler deneme verisidir.
-- **Faz 2 — Kural tabanlı sulama (MVP):** zamanlayıcı (Yatak A) ve eşik kuralı (Yatak B) gerçek pompayı sürer; komutlar, heartbeat, karar kaydı, bütçe ve kalite kontrolleri çalışır (Yatak B'nin sensör arızası kuralı bunlara dayanır: tek sensör şüpheliyse karar diğerine göre verilir, ikisi birden şüpheliyse sulama yapılmaz; §4.6). E3 test planı yazılır. **18 Aralık'ta (M2)** iki yatakta kural tabanlı sulama uçtan uca doğrulanır ve E3 güvenlik testleri yapılır.
-- **Faz 3 — Model ve pano (Faz 2 ile paralel):** nem tahmini (önce gölge modda: karar üretir ama pompayı sürmez), pano, senaryo motoru ve E4 test planı. Roka eşikleri deneme verisiyle ayarlanır.
-- **Kod ve donanım dondurma (M4).** 24 saatlik kararlılık testinden sonra **20 Aralık'ta** kod etiketlenir ve donanım sabitlenir. Sonrasında yalnızca güvenlik düzeltmeleri yapılır.
-- **Faz 4 — A/B tam veri (E5).** **21 Aralık – 5 Ocak (16 gün)** boyunca aynı bitkiler Yatak A'da zamanlayıcıyla, Yatak B'de Suİz ile sulanır. Yayımlanacak sonuçlar yalnızca bu dönemin verisinden çıkar.
-- **Faz 5 — Analiz ve yayın.** Hasat 6 Ocak'ta yapılır. Hasat ölçümleri ve su kullanımı karşılaştırması 7–10 Ocak'ta analiz edilip yayımlanır. Yayın dönemi 17 Ocak'ta biter.
+- **Faz 0–1 — Sözleşme, altyapı, PoC ve gerçek veri hattı (tamamlandı, 7–20 Aralık):** M0 (7 Aralık), E1 gravimetrik kalibrasyon (19 Aralık), M1 canlı veri (20 Aralık), `measurement-only` (#83), `keepalive` (#101), günlük SQLite yedeği (#92) ve 9,8 saat gece kararlılığı (24→25 Aralık) tamamlandı.
+- **Faz 2 — Karar-destek modu ve elle ölçülü sulama (B2 MVP, 25–26 Aralık, #103):** Zamanlayıcı (Yatak A) ve bütçe/eşik kuralı (Yatak B) öneri üretir; mezürle yapılan elle sulamalar UTC zaman damgasıyla kaydedilir ve bütçe/72 saat penceresine işlenir.
+- **Faz 3 — Model ve pano (paralel / analiz dönemi):** Nem tahmini, anomali kontrolü, senaryo motoru ve analiz çıktıları.
+- **Kod ve donanım dondurma (M4, 26 Aralık hedefi):** #103, #104 ve #105 karta yüklenip 1 tam karar+kayıt provası yapıldıktan sonra kod etiketlenir (`v1.0-freeze`); UNO Q + Ada 2 sabit kalır.
+- **Faz 4 — A/B tam veri (E5 — B2):** **26 Aralık – 5 Ocak (11 gün)** boyunca Yatak A sabit zamanlayıcı önerisiyle, Yatak B Suİz kural önerisiyle mezürle elle sulanır ve kaydedilir.
+- **Faz 5 — Analiz ve yayın:** Hasat 6 Ocak'ta yapılır. Hasat ölçümleri ve su kullanımı karşılaştırması 7–10 Ocak'ta analiz edilip yayımlanır. Yayın dönemi 17 Ocak 2027'de biter.
 
 **Risk:** deneme dönemi uzarsa tam veri dönemi kısalır. Bu yüzden Faz 1–2 önceliklidir; Faz 3 gerekirse kapsam kesme sırasına göre kısaltılır. **Kapsam kesme sırası** (README §11; 28 Kasım 2026 kararı, #17): Yatak C → yük hücresi → Isolation Forest karşılaştırması → E6 (senaryo motoru en son kesilir). Kapalı döngü (MVP), güvenlik katmanı ve E5 asla kesilmez. Güncel takvim proje sitesinde ve README §11'de yer alır.
 

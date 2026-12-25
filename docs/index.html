@@ -135,8 +135,8 @@ footer p{max-width:80ch}
   <div class="wrap">
     <p class="kicker">Arduino UNO Q Türkiye İnovasyon Proje Yarışması · Yapay Zekâ kategorisi</p>
     <h1>Toprak kuru mu diye değil, <em>su yetecek mi</em> diye sorar.</h1>
-    <p class="lead">Suİz, Arduino UNO Q üzerinde çalışan kapalı döngülü bir sulama sistemidir. Sulama kararını kalan su bütçesine göre verir, pompayı kendisi çalıştırır ve suyun gerçekten gidip gitmediğini sensörlerle kontrol eder.</p>
-    <div class="status"><b>Durum</b><span id="durum-ozet">M1 geçti. Akış ölçümü ve debi doğrulanana kadar M2/E3 bekliyor. 20 Aralık’ta DHT22 bağlandı ve damlatma delikleri açıldı.</span></div>
+    <p class="lead">Suİz, Arduino UNO Q üzerinde çalışan, su bütçesi kısıtlı akıllı sulama karar sistemidir. Tam mimarisi kapalı döngülü otomatik pompa kontrolü için tasarlandı; 25 Aralık 2026 B2 sadeleştirme kararıyla balkon E5 deneyinde kart 7/24 ölçüm ve karar motorunu çalıştırır, önerilen dozlar mezürle elle uygulanıp sisteme kaydedilir.</p>
+    <div class="status"><b>Durum</b><span id="durum-ozet">25 Aralık 2026: B2 sadeleştirme kararı alındı. 9,8 saatlik gece izlemesinde 4 nem sensörü, DHT22 ve UNO Q 0 hatayla çalıştı (1784 ölçüm). Akış sensörü tutarsızlığı nedeniyle kovalar, pompalar ve akış sensörleri deney dışı bırakıldı; karar-destek yazılımı (#103) sonrası E5 26 Aralık – 5 Ocak (11 gün) hedefleniyor.</span></div>
   </div>
 </header>
 
@@ -149,8 +149,8 @@ footer p{max-width:80ch}
       <li><b>Doğrula</b><span>Sensör verisi tutarlı mı, yoksa şüpheli mi?</span></li>
       <li><b>Tahmin et</b><span>Toprak nemi önümüzdeki saatlerde nereye gidiyor?</span></li>
       <li><b>Karar ver</b><span>Tahmin, eşik ve kalan su bütçesi birlikte</span></li>
-      <li><b>Uygula</b><span>Pompa, güvenlik sınırları içinde çalışır</span></li>
-      <li><b>Sonucu doğrula</b><span>Su aktı mı, toprak tepki verdi mi?</span></li>
+      <li><b>Uygula</b><span>Tam mimaride pompa; E5 (B2) deneyinde önerilen doz mezürle elle verilir</span></li>
+      <li><b>Sonucu doğrula</b><span>Verilen mL kaydedilir, toprak nemi tepkisi sensörlerle izlenir</span></li>
     </ol>
     <p class="rule">Bütçe litre değil <b>mm</b> cinsinden tutulur (1 mm = 1 L/m²). Böylece balkondaki kasa ile bir dekarlık tarla aynı mantıkla ele alınır; büyüdükçe yalnızca pompa ve boru değişir.</p>
   </div>
@@ -204,16 +204,16 @@ footer p{max-width:80ch}
       </div>
     </div>
     <div class="grid3">
-      <div class="card"><span class="tag">HER YATAKTA</span><ul>
-        <li>2 kapasitif nem sensörü (≈ 5 cm ve ≈ 10 cm)</li>
-        <li>Mini dalgıç pompa + MOSFET sürücü</li>
-        <li>Akış sensörü (YF-S401)</li>
-        <li>Şamandıra ve ayrı su kovası</li></ul></div>
+      <div class="card"><span class="tag">HER YATAKTA (B2 AKTİF)</span><ul>
+        <li>2 kapasitif nem sensörü (≈ 5 cm ve ≈ 10 cm, v1.2)</li>
+        <li><s>Mini dalgıç pompa + MOSFET sürücü</s> <i>(25 Aralık B2: deney dışı)</i></li>
+        <li><s>Akış sensörü (YF-S401)</s> <i>(25 Aralık B2: deney dışı)</i></li>
+        <li><s>Şamandıra ve ayrı su kovası</s> <i>(25 Aralık B2: deney dışı)</i></li></ul></div>
       <div class="card"><span class="tag">ORTAK</span><ul>
-        <li>Arduino UNO Q</li>
-        <li>DHT22 sıcaklık / nem</li>
-        <li>5 V 2 A adaptör (pompa hattı)</li>
-        <li>Şeffaf kapaklı buat (elektronik kutusu)</li></ul></div>
+        <li>Arduino UNO Q (USB-C besleme)</li>
+        <li>DHT22 sıcaklık / nem (gölgelikli)</li>
+        <li>Şeffaf kapaklı buat (aktif: yalnızca Ada 2)</li>
+        <li><s>5 V 2 A adaptör (pompa hattı)</s> <i>(25 Aralık B2: söküldü)</i></li></ul></div>
       <div class="card"><span class="tag">NEDEN İKİ DERİNLİK?</span>
         <p style="font-size:.95rem;margin-top:6px">Sulamadan sonra üst sensör alttakinden önce tepki vermelidir. Bu sıra bozulursa sensörlerden biri şüpheli sayılır.</p></div>
     </div>
@@ -228,9 +228,8 @@ footer p{max-width:80ch}
     <a class="btn" href="sema/buat.html">Şemayı tam sayfa aç</a>
     <a class="btn ghost" href="sema/index.html">29 Kasım breadboard taslağı (arşiv)</a>
     <a class="btn ghost" href="sema/plan.svg">Masa ve 5 V planını aç</a>
-    <p class="rule">20 Aralık 2026 · Ekip, yayın döneminin bitişini 17 Ocak 2027 olarak güncelledi. Düşük debiyi artırmak için iki kovanın masa üstünde denenmesi planlandı. En dolu su yüzeyi en alçak damlatma deliğinin altında kalmalı. Hedef her hat için 0,50–0,70 L/dk. YF-S401 için satıcının alt sınırı 5 V olduğundan 3,3 V beslemeden 5 V’a geçilecek. D2/D3 girişleri için 3,3 V sinyal dönüşümü gerekiyor. Önce eldeki 6 × 10 kΩ ve 4 × 20 kΩ dirençle iki bağımsız kanal denenecek. Amaç yeni parça almadan sinyal seviyesini uyarlamak. Pompa paraziti altında doğrulama bekleniyor.</p>
-    <p>Kova A başlangıçta yaklaşık 4 L, son ölçümde 4 L çizgisinin biraz altındaydı. İlk 10 mL de kovaya geri döndü. Kova çizgilerinden Kasa A’ya giden test suyu hesaplanamıyor. Kasa B’ye su ulaşmadı. Yaklaşık 4 L’de iki kovada da ekler suyun üstünde kaldı.</p>
-    <p>Deney bütçesini korumak için B’nin yedek dozu da toplam bütçeye ve 72 saatlik sınıra tabi olacak. Biri aşılacaksa istek gönderilmeyecek ve uyarı kaydedilecek. Zorunlu elle sulama deney sapması olarak kaydedilecek. Bu ön kontrol kodda var (PR #85, 21 Aralık 2026).</p>
+    <p class="rule"><b>25 Aralık 2026 · B2 sadeleştirme kararı:</b> 23–24 Aralık saha testlerinde MOSFET A sağlam doğrulandı (<code>4,82 V</code>), arızalı Pompa A yedek pompayla değiştirilip su alındı; ancak iki YF-S401 akış sensörü de bu debide (<code>~0,14–0,21 L/dk</code>, sensör alt sınırı <code>0,30 L/dk</code>) ve <code>3,3 V</code> beslemede tutarlı darbe sayamadı (<code>A</code>: 5 sn'de 1–4 darbe → <code>NO_FLOW</code>; <code>B</code>: 23 Aralık'ta ~700 darbe/L, 24 Aralık'ta <code>26,3 sn / 60 mL</code> için <code>30 darbe ≈ 500 darbe/L</code> → <code>NO_FLOW</code>). 5 V + gerilim bölücü ve hidrolik yenileme için takvimde yeterli süre kalmadığından, 24→25 Aralık 9,8 saatlik gece izlemesinin 0 hatayla geçmesi üzerine <b>B2 kurulumuna</b> geçildi: 5 V adaptör, Ada 1 (MOSFET'ler), kovalar, pompalar, şamandıralar ve YF-S401'ler tamamen devre dışı bırakılır; sahada yalnızca <b>UNO Q + Ada 2 (4× v1.2 nem sensörü + DHT22)</b> kalır. Üçüncü sekmedeki 5 V akış planı uygulanmadı ve arşiv niteliğindedir.</p>
+    <p><b>Önceki plan (20 Aralık 2026):</b> Ekip, yayın döneminin bitişini 17 Ocak 2027 olarak güncelledi. Düşük debiyi artırmak için iki kova masa üstüne alındı ve YF-S401'lerin 5 V'a geçirilmesi planlandı; 25 Aralık B2 kararıyla bu değişiklikten vazgeçildi.</p>
   </div>
 </section>
 
@@ -240,14 +239,14 @@ footer p{max-width:80ch}
     <div class="tw"><table>
       <thead><tr><th>İŞ</th><th>YATAK A</th><th>YATAK B</th><th>NOT</th></tr></thead>
       <tbody>
-        <tr><td>Toprak nemi (üst / alt)</td><td class="m">A0 · A1</td><td class="m">A2 · A3</td><td>4 özdeş v1.2 sensör (S2, S3, S7, S8); UNO Q 3,3 V ile beslenir, çıkış 0,91–2,15 V (16 Aralık'ta multimetreyle doğrulandı)</td></tr>
-        <tr><td>Akış sensörü darbesi</td><td class="m">D2</td><td class="m">D3</td><td>Mevcut besleme 3,3 V. Planlanan besleme 5 V, sinyal 3,3 V. Eski 2 ms filtre paraziti engellemedi.</td></tr>
-        <tr><td>Şamandıra</td><td class="m">D4</td><td class="m">D5</td><td>Dahili pull-up; şamandıra GND'ye kapatır. Su varken kontak kapalı: tel koparsa pompa kilitlenir</td></tr>
-        <tr><td>Pompa (MOSFET sürücü)</td><td class="m">D10</td><td class="m">D11</td><td>Açılışta LOW: pompa kapalı başlar. Pompa kartın + ve LOAD klemensleri arasındadır</td></tr>
-        <tr><td>DHT22</td><td class="m" colspan="2">D12 (ortak)</td><td>Modül tipi, pull-up kartın üzerinde; 20 Aralık’ta gölgelikle bağlandı</td></tr>
+        <tr><td>Toprak nemi (üst / alt)</td><td class="m">A0 · A1</td><td class="m">A2 · A3</td><td><b>Aktif (B2):</b> 4 özdeş v1.2 sensör (S2, S3, S7, S8); UNO Q 3,3 V ile beslenir, 24→25 Aralık 9,8 saat gece izlemesinde 0 hata</td></tr>
+        <tr><td>Akış sensörü darbesi</td><td class="m">D2</td><td class="m">D3</td><td><i>25 Aralık B2: deney dışı.</i> 3,3 V ve ~0,14–0,21 L/dk debide tutarsız sayım nedeniyle kullanılmıyor</td></tr>
+        <tr><td>Şamandıra</td><td class="m">D4</td><td class="m">D5</td><td><i>25 Aralık B2: deney dışı.</i> Kovalar kaldırıldığı için kullanılmıyor (20–24 Aralık'ta <code>TANK_LOW</code> doğrulandı)</td></tr>
+        <tr><td>Pompa (MOSFET sürücü)</td><td class="m">D10</td><td class="m">D11</td><td><i>25 Aralık B2: deney dışı.</i> 5 V adaptör ve pompalar söküldüğü için kullanılmıyor</td></tr>
+        <tr><td>DHT22</td><td class="m" colspan="2">D12 (ortak)</td><td><b>Aktif (B2):</b> Modül tipi, gölgelikli; 24→25 Aralık 9,8 saat gece izlemesinde 586 okuma (yalnızca 2 tekil <code>dht_st!=0</code>)</td></tr>
       </tbody>
     </table></div>
-    <p style="margin-top:16px">Güç iki ayrı kaynaktan gelir: UNO Q ile tüm sensörler (4× v1.2 nem, DHT22, 2× YF-S401) USB-C 3,3 V hattından, yalnızca pompalar ayrı 5 V adaptörden. LR7843 MOSFET kartları opto-izoleli olduğundan pompa güç hattı ile UNO Q arasında ortak GND gerekmez (tam galvanik yalıtım). Buat içinde iki ayrı pertinaks kartı vardır: <b>Ada 1</b> (5 V güç + 2× 1000 µF + MOSFET çıkışları) ve <b>Ada 2</b> (soldan sağa Sol 6'lı = <code>NEM_VCC</code>, Orta 12'li = <code>UNO_GND</code>, Sağ 6'lı = <code>UNO 3,3 V</code>).</p>
+    <p style="margin-top:16px">25 Aralık 2026 B2 kurulumunda güç tek kaynaktan (UNO Q USB-C) gelir; yalnızca <b>Ada 2</b> (Sol 6'lı = <code>NEM_VCC</code>, Orta 12'li = <code>UNO_GND</code>, Sağ 6'lı = <code>UNO 3,3 V</code>) üzerindeki 4× v1.2 nem sensörü ve DHT22 aktiftir. 5 V pompa adaptörü ve <b>Ada 1</b> (MOSFET sürücüleri) fiziksel olarak ayrılmıştır.</p>
   </div>
 </section>
 
@@ -266,7 +265,7 @@ footer p{max-width:80ch}
         <tr><td>Sensör saçmalar</td><td>Şüpheli sensör karara alınmaz; Yatak B'de karar diğer sensöre göre verilir. İki sensör birden şüpheliyse sulama yapılmaz ve uyarı verilir; bu 24 saatten uzun sürerse Yatak A'nın zamanlayıcı dozu uygulanır ve sonuçlarda işaretlenir</td></tr>
       </tbody>
     </table></div>
-    <p style="margin-top:16px">Python, su bütçesini mm cinsinden ayrı bir 72 saatlik kayan pencerede izler. Büyük dozları ölçülen debiye (0,40–0,41 L/dk) göre yaklaşık 50 saniyeye sığan parçalara (≈ 335 mL, ≈ 2,0 mm) böler, parçalar arasında aynı yatakta en az 20 dakika bekler ve hepsini tek karar olarak kaydeder. Ayrıntılar <a href="https://github.com/Berceste-Team/Su-z/blob/main/docs/yazilim-plani.md#47-donanım-tarafının-kararını-bekleyenler">yazılım planı §4.7</a> bölümünde.</p>
+    <p style="margin-top:16px"><b>25 Aralık 2026 B2 notu:</b> Yukarıdaki MCU pompa güvenlikleri (<code>MAX_RUNTIME</code> 60 sn, <code>NO_FLOW</code> 3 sn, <code>TANK_LOW</code>, parazit süzgeci, watchdog) koda işlendi ve 20–24 Aralık'ta sahada sınandı. B2 sadeleştirmesiyle 5 V adaptör ve pompalar fiziksel olarak ayrıldığı için otomatik pompa komutu gönderilmez; Python tarafındaki sensör kalite elemesi, su bütçesi ve 72 saatlik pencere koruması (yedek doz dahil, PR #85), günlük CSV dışa aktarma, günlük SQLite yedeği (PR #92) ve <code>keepalive</code> (PR #101) aktif olarak çalışmaya devam eder.</p>
   </div>
 </section>
 
@@ -308,8 +307,9 @@ footer p{max-width:80ch}
         <tr data-s="2026-11-24" data-e="2026-11-30"><td class="m">En geç 30 Kasım</td><td>Ekim (roka): 29 Kasım'da yapıldı. Sistem kurulana kadar iki kasaya ölçülü, eşit elle sulama</td></tr>
         <tr data-s="2026-12-01" data-e="2026-12-16"><td class="m">1–16 Aralık</td><td>Tezgâh testleri (7 Aralık), çekirdek (9 Aralık) ve akış kalibrasyonu (10 Aralık) bitti; 14–16 Aralık'ta kalıcı tesisat/buat, sızdırmazlık testi ve tam MCU güvenlik sketch'i tamamlanır</td></tr>
         <tr data-s="2026-12-17" data-e="2026-12-19"><td class="m">17–19 Aralık</td><td>18 Aralık: v1.2 sensör kenar oje yalıtımı. 19 Aralık: E1 gravimetrik nem kalibrasyonu (S2/S3/S7/S8, eşik %40), Adım 5A (kovalar yerde, şamandıralar, su hattı), buat dış kablolaması (DHT22 hariç); yazılımda PR #60, #65, #67, #68, #69 ve #70 merge edildi</td></tr>
-        <tr data-s="2026-12-20" data-e="2026-12-20"><td class="m">20 Aralık</td><td>DHT22 bağlantısı, hortum delikleri, App Lab sketch teyidi, M1 (gerçek veri) + M2/E3 (pompa, akış, şamandıra, sızdırmazlık) doğrulaması ve kod/donanım dondurma</td></tr>
-        <tr data-s="2026-12-21" data-e="2027-01-05"><td class="m">21 Aralık – 5 Ocak</td><td>A/B karşılaştırması, 16 gün: Yatak A zamanlayıcı, Yatak B Suİz</td></tr>
+        <tr data-s="2026-12-20" data-e="2026-12-24"><td class="m">20–24 Aralık</td><td>20 Aralık: M1 canlı veri doğrulaması, DHT22 bağlantısı ve damlatma delikleri. 21–24 Aralık: güvenlik/yedekleme/<code>keepalive</code> PR'ları (#82–#102) merge edildi; 23–24 Aralık saha testlerinde MOSFET A sağlam doğrulandı, arızalı Pompa A yedeğiyle değişti, ancak iki YF-S401 de düşük debide tutarsız saydı (<code>NO_FLOW</code>). 24→25 Aralık 9,8 saat gece izlemesi (1784 ölçüm, 0 hata) geçti</td></tr>
+        <tr data-s="2026-12-25" data-e="2026-12-25"><td class="m">25 Aralık</td><td><b>B2 sadeleştirme kararı:</b> kovalar, pompalar, 5 V adaptör ve akış sensörleri iptal edilir; karar-destek modu ve elle ölçülü sulama kaydı (#103) + 11 günlük bütçe (#104) ve B eşiği (#105) kararları</td></tr>
+        <tr data-s="2026-12-26" data-e="2027-01-05"><td class="m">26 Aralık – 5 Ocak</td><td>A/B karşılaştırması, <b>11 gün hedefi (B2)</b>: Yatak A sabit takvim önerisi, Yatak B Suİz kural önerisi; mezürle elle ölçülü sulama ve kayıt</td></tr>
         <tr data-s="2027-01-06" data-e="2027-01-06"><td class="m">6 Ocak</td><td>Hasat, iki yatakta aynı gün</td></tr>
         <tr data-s="2027-01-07" data-e="2027-01-10"><td class="m">7–10 Ocak</td><td>Analiz ve sonuçların yayını</td></tr>
         <tr data-s="2027-01-11" data-e="2027-01-17"><td class="m">17 Ocak</td><td>Ekip takviminde yayın döneminin sonu</td></tr>
@@ -321,7 +321,7 @@ footer p{max-width:80ch}
 <section id="durum">
   <div class="wrap">
     <h2><small>09 · DURUM</small>Şu an neredeyiz</h2>
-    <p class="sub">Son güncelleme: 20 Aralık 2026.</p>
+    <p class="sub">Son güncelleme: 25 Aralık 2026.</p>
     <div class="grid2">
       <div>
         <h3>Tamam</h3>
@@ -344,22 +344,25 @@ footer p{max-width:80ch}
           <li>8× yeni v1.2 kapasitif nem sensörü teslim alındı ve 3,3 V testi geçti (16 Aralık 2026): 8/8 sağlam (hava 2,13–2,15 V, su 0,87–0,95 V); 4 özdeş sensör seçildi (A0: S2, A1: S3, A2: S7, A3: S8); kasalar etiketlendi (Yatak A = Özçiçek 15 cm, Yatak B = Can Ticaret 15 cm) ve bantlı karton DHT22 gölgeliği hazırlandı</li>
           <li>Adım 5A, E1 kalibrasyonu ve buat dış kablolaması tamamlandı (19 Aralık 2026): kovalar masanın altında yerde, şamandıralar ~2–3 cm, ekler ~10 cm (su max 7–8 cm), teflonlu çekvalf + YF-S401 + iki kasada özdeş tam ortadan damlatma hortumu; 4 sensörün kenarları 18 Aralık'ta oje ile yalıtılıp toprağa simetrik yerleştirildi; E1 12-bit ADC: S2 (A0) 2760/1860, S3 (A1) 2750/1830, S7 (A2) 2750/1850, S8 (A3) 2750/1850 (başlangıç eşiği %40); Ada 1 ve Ada 2 kablolandı ve 3,3 V jumper köprüsü takıldı (DHT22 hariç); as-built şema siteye gömüldü (<code>docs/sema/buat.html</code>)</li>
           <li>Çekirdek yazılım hattı main dalına alındı (17–19 Aralık 2026): PR #60 (Yatak A zamanlayıcı), #65 (sensör kalite filtresi: st=1 ve pump_on=1), #67 (kalibrasyon, gece CSV, deploy.sh), #68 (runtime bağlantısı ve sağlık kapısı), #69 (Yatak B kuralı + güvenlik düzeltmeleri) ve #70 (E1 kalibrasyonunun runtime'a işlenmesi)</li>
-          <li>M1 canlı veri doğrulaması, DHT22 ve hortum delikleri tamamlandı (20 Aralık 2026, öğleden sonra): DHT22 gölgeliğiyle sera tavanına bağlandı (D12, 3,3 V, UNO_GND), hortum delikleri açıldı, 2 bozuk jumper değiştirildi, <code>~/Su-z</code> karta klonlanıp <code>deploy.sh</code> ile çalıştırıldı (SQLite + CSV aktif); <code>TANK_LOW</code> ve 4 L ile iki hatta kalıcı <code>tank=1</code> doğrulandı; 3–6 µs parazite karşı geçici <code>1 kHz / N=8</code> entegratör testinde sahte darbe görülmedi; kovalar 47–48 cm yükseltildi (A: 100 mL/20 sn = 0,30 L/dk; B: 97 darbe ≈ 51 mL / ~45 mL mezür, çapraz 0)</li>
+          <li>M1 canlı veri doğrulaması, DHT22 ve hortum delikleri tamamlandı (20 Aralık 2026): DHT22 gölgeliğiyle sera tavanına bağlandı (D12, 3,3 V, UNO_GND), hortum delikleri açıldı, 2 bozuk jumper değiştirildi, <code>~/Su-z</code> karta klonlanıp <code>deploy.sh</code> ile çalıştırıldı (SQLite + CSV aktif); <code>TANK_LOW</code> ve 4 L ile iki hatta kalıcı <code>tank=1</code> doğrulandı</li>
+          <li>Güvenlik, yedekleme ve kararlılık iyileştirmeleri main'e alınıp karta yüklendi (21–24 Aralık 2026, <code>b3aadd0</code>): <code>measurement-only</code> modu (#83), pompa sırasında nem elemesi (#84), yedek doz bütçesi (#85), deploy öncesi sketch kontrolü (#86), 200 µs akış parazit süzgeci (#93), yeniden başlatma kilitleri (#94), MCU kontrol iş parçacığı ve watchdog (#97–#99), saat geri sıçraması (#100), <code>ENV</code> 150 sn tazelik (#91), günlük SQLite yedeği (#92) ve <code>keepalive</code> (#101)</li>
+          <li>23–24 Aralık saha testleri ve 24→25 Aralık gece izlemesi tamamlandı: 60 sn <code>MAX_RUNTIME</code>, 3 sn <code>NO_FLOW</code> ve parazit süzgeci (B çalışırken A=0 darbe) doğrulandı; D10 jumper'ı değişti, MOSFET A sağlam çıktı (<code>5,10 V</code> giriş / <code>4,82 V</code> çıkış), arızalı Pompa A yedeğiyle değiştirilip su alındı. Ancak iki YF-S401 de düşük debide (<code>~0,14–0,21 L/dk</code>) ve <code>3,3 V</code>'ta tutarsız darbe saydı (A: 1–4 darbe → <code>NO_FLOW</code>; B: 23 Aralık ~700 darbe/L, 24 Aralık 26,3 sn / 60 mL / 30 darbe ≈ 500 darbe/L → <code>NO_FLOW</code>). 24 Aralık 22.20 – 25 Aralık 08.05 TR arasındaki <b>9,8 saatlik gece izlemesinde</b> <code>measurement-only</code> modunda <b>1784 ölçüm, 0 reset, 0 kopma</b> (<code>max_gap=60,1 sn</code>), <code>soil_st!=0: 0</code>, B'de kırpılmasız temiz nem aralığı (<code>5 cm %84–89</code>, <code>10 cm %70–73</code>) ve <code>00:00 UTC</code> otomatik CSV (144 KB) + SQLite yedeği (668 KB) doğrulandı</li>
+          <li><b>B2 sadeleştirme kararı alındı (25 Aralık 2026):</b> Sensör ve yazılım hattı tam kararlılık gösterdiğinden, takvimi riske atan akış sensörü/pompa/kova tesisatı deney dışı bırakıldı; karar-destek modu ve elle ölçülü sulama kaydı için yazılım görevi (#103) ile bütçe (#104) ve nem eşiği (#105) karar konuları açıldı</li>
         </ul>
         <h3 style="margin-top:22px">Sırada</h3>
         <ul class="check todo">
-          <li>Kova A suyunu değiştirme (hafif toprak kaçtı) ve <code>YF-S401 A</code> temizlik/değişim (100 mL'de 3 darbe verdi)</li>
-          <li>B hattı debisini düzeltme (çekvalf/hortum/teflon/yedek pompa; şu an ≈ 0,135 L/dk, 60 sn sınırını aşar)</li>
-          <li>İki hattı <code>1 kHz / N=8</code> filtreyle mezürde doğrulayıp onay sonrası <code>uno-q-app/sketch/sketch.ino</code>, <code>app/settings.toml</code> ve şemayı (<code>docs/sema/buat.html</code>) güncelleme (#27, #71)</li>
-          <li><code>suiz-main-1</code>'i yeniden başlatma, dondurma öncesi açık yazılım kararlarını (#71, #72, #64) netleştirme ve E5 A/B başlangıcı</li>
+          <li>Balkondan 5 V adaptör, kovalar, pompalar, hortumlar ve akış sensörlerini söküp kaldırma (UNO Q + Ada 2 çalışır durumda kalır)</li>
+          <li>Yazılım: karar-destek modu, durum/öneri ekranı ve elle ölçülü sulama kayıt komutu (<a href="https://github.com/Berceste-Team/Su-z/issues/103">#103</a>)</li>
+          <li>Ekip kararları: 11 günlük B su bütçesi (<a href="https://github.com/Berceste-Team/Su-z/issues/104">#104</a>) ve Yatak B nem eşiği (<a href="https://github.com/Berceste-Team/Su-z/issues/105">#105</a>)</li>
+          <li>#103'ü karta yükleyip 1 tam karar + elle kayıt provasını yapma ve <b>26 Aralık'ta E5 (11 gün)</b> deneyini başlatma</li>
         </ul>
       </div>
       <div>
         <h3>Henüz doğrulanmadı</h3>
         <ul class="check no">
-          <li><code>YF-S401 A</code> değişim/temizlik sonrası gerçek darbe doğruluğu ve B hattı debi iyileşmesi</li>
-          <li>Kalıcı <code>1 kHz / N=8</code> filtre + <code>NO_FLOW</code> (boş vs dolu hortum) ile tam M2/E3 testi ve sızdırmazlık</li>
-          <li><code>DHT22</code> sera tavanında öğle ısısı etkisi (12:55 UTC 27,7 °C, 14:12 UTC 17,5 °C; ara sıra tekil <code>dht_st=1</code>)</li>
+          <li>B2 karar-destek modu ve <code>record_watering</code> elle sulama akışının kart üzerinde uçtan uca provası (#103)</li>
+          <li>11 günlük E5 bütçesi (#104) ve Yatak B nem eşiği (#105) nihai değerleri</li>
+          <li><code>DHT22</code> sera tavanında öğle güneşi etkisi (gece 16,6–18,2 °C kararlı; gündüz tepe değerleri E5 boyunca izlenecek)</li>
         </ul>
       </div>
     </div>
