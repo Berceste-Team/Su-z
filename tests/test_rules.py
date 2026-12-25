@@ -1143,6 +1143,63 @@ def test_the_backup_dose_is_advised_at_a_slot(advisor):
     assert advisor.bridge.calls == [] and advisor.commands.read() == []
 
 
+@pytest.mark.parametrize("minutes, held", [(5, True), (59, True), (60, False)])
+def test_the_backup_dose_waits_for_the_soil_after_a_pour(advisor, minutes, held):
+    """Hilal's review of #110: a pour at 08:00 must not bring 170 mL more at 08:05."""
+    at = datetime(2026, 12, 22, 8, 0, tzinfo=TURKEY)
+    now = at + timedelta(minutes=minutes)
+    advisor.pour(at, 170.0)
+    suspect_for_a_day(advisor, now)
+    advisor.tick(now)
+    assert [d.action for d in backup_decisions(advisor)] == ([] if held else ["advise"])
+    if held:  # the reason is in the log and the slot stays open
+        wait = advisor.last().decision
+        assert (wait.policy, wait.action, wait.state) == ("rules", "wait", "guvenli_bekleme")
+        assert "last water at 05:00 UTC" in wait.reason
+
+
+def test_a_slot_held_by_a_pour_is_advised_once_the_soil_had_its_time(advisor):
+    at = datetime(2026, 12, 22, 8, 0, tzinfo=TURKEY)
+    advisor.pour(at, 170.0)
+    suspect_for_a_day(advisor, at + timedelta(minutes=65))
+    for minutes in (5, 55, 65):
+        advisor.tick(at + timedelta(minutes=minutes))
+    backup, = backup_decisions(advisor)
+    assert (backup.action, backup.decided_at) == ("advise", at + timedelta(minutes=65))
+
+
+def test_the_backup_dose_waits_after_a_pour_in_normal_mode_too(setup):
+    setup.pour(AT_0805 - timedelta(minutes=5), 170.0)
+    suspect_for_a_day(setup, AT_0805)
+    setup.tick(AT_0805)
+    assert setup.bridge.calls == [] and backup_decisions(setup) == []
+
+
+DAY = timedelta(hours=24)
+
+
+@pytest.mark.parametrize("suspect_for, advised", [
+    (DAY - timedelta(minutes=1), False), (DAY, False), (DAY + timedelta(seconds=1), True)])
+@pytest.mark.parametrize("healthy_before", [False, True])
+def test_the_backup_dose_needs_more_than_24_suspect_hours(
+        advisor, suspect_for, advised, healthy_before):
+    """#105: only when both probes are suspect for more than 24 hours.
+
+    The time runs from the first suspect reading, not from a healthy one before it.
+    """
+    start = AT_0805 - suspect_for
+    if healthy_before:
+        advisor.reading(start - timedelta(minutes=10), DRY, DRY)
+    at = start
+    while at <= AT_0805:
+        advisor.reading(at, DRY, DRY, st5=1, st10=1)
+        at += timedelta(minutes=10)
+    if at - timedelta(minutes=10) != AT_0805:
+        advisor.reading(AT_0805, DRY, DRY, st5=1, st10=1)
+    advisor.tick(AT_0805)
+    assert [d.action for d in backup_decisions(advisor)] == (["advise"] if advised else [])
+
+
 def test_the_advised_backup_dose_keeps_to_the_window_of_pours(advisor):
     # Poured before the period: on 22 Dec 08:05 the limit is ≈ 10.4 mm, so 9.5 mm
     # leaves no room for the 1 mm backup dose (as for pumped water above).

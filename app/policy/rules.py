@@ -11,10 +11,12 @@ Every decision period:
    and is no sensor fault. Runs come from the command log and the MCU results,
    since pump_on shows only the reading's own bed.
    - One probe suspect: decide with the healthy one.
-   - Both suspect: Güvenli Bekleme, no irrigation. If no healthy reading came
-     for backup_after (24 h), the backup dose is given at bed A's timer slots
-     (#14, #34) if it fits the budget and the 72-hour window like any other
-     dose (team decision, 20 Dec 2026); if not, the slot is skipped with a warning.
+   - Both suspect: Güvenli Bekleme, no irrigation. Once more than backup_after
+     (24 h, #105) has passed since the first suspect reading, the backup dose is
+     given at bed A's timer slots (#14, #34) if it fits the budget and the
+     72-hour window like any other dose (team decision, 20 Dec 2026); if not,
+     the slot is skipped with a warning. Within settle of the last water it
+     waits and the slot stays open (Hilal's review of #110).
 2. Moisture: the mean relative moisture of the healthy probes, from their
    measured dry/wet calibration (E1).
 3. At or below the threshold, one dose part is asked if
@@ -221,11 +223,9 @@ class BedBRule:
 
         if moisture > self._config.threshold_pct:
             return self._wait(now, "normal", inputs, f"{level}: above the threshold")
-        last = self._last_accepted(now)
-        if last is not None and now - last < self._config.settle:
-            return self._wait(now, "izleme", inputs, (
-                f"{level}: last water at {last:%H:%M} UTC, waiting {self._config.settle} "
-                "for the soil to respond"))
+        settling = self._settling(now)
+        if settling is not None:
+            return self._wait(now, "izleme", inputs, f"{level}: {settling}")
         over_budget = self._over_budget(self._config.dose_mm, now, deliveries)
         if over_budget is not None:
             state = "kritik_su" if self._config.dose_mm > inputs["remaining_mm"] else None
@@ -347,23 +347,35 @@ class BedBRule:
         return not (health.shallow_suspect if probe == "soil_5cm" else health.deep_suspect)
 
     def _standby(self, now: datetime) -> CommandOutcome | None:
-        limit = now - self._config.backup_after
-        history = self._readings(limit - timedelta(hours=1), now)
-        observed = any(m.timestamp <= limit for m in history)
-        healthy_since = any(
-            m.timestamp > limit and any(self._ok(m, probe) for probe in PROBES)
-            for m in self._pump_off(history, now))
-        if observed and not healthy_since:
-            over_budget = self._over_budget(self._backup.dose_mm, now, self._deliveries(now))
-            outcome = self._backup.tick(now, held_back=over_budget)
-            if outcome is not None:
-                return outcome
+        since = self._suspect_since(now)
+        if since is None or now - since <= self._config.backup_after:
             return self._wait(now, "guvenli_bekleme", {}, (
-                f"both moisture probes suspect for over {self._config.backup_after}: "
-                "no irrigation by the rule; backup dose at the timer slots (#14, #34)"
-                + (f", held back now: {over_budget}" if over_budget else "")))
+                "both moisture probes suspect or without fresh readings: no irrigation (#14)"))
+        level = f"both moisture probes suspect for over {self._config.backup_after}"
+        settling = self._settling(now)
+        if settling is not None:  # the slot stays open; the timer is asked again next tick
+            return self._wait(now, "guvenli_bekleme", {}, f"{level}: {settling}")
+        over_budget = self._over_budget(self._backup.dose_mm, now, self._deliveries(now))
+        outcome = self._backup.tick(now, held_back=over_budget)
+        if outcome is not None:
+            return outcome
         return self._wait(now, "guvenli_bekleme", {}, (
-            "both moisture probes suspect or without fresh readings: no irrigation (#14)"))
+            f"{level}: no irrigation by the rule; backup dose at the timer slots (#14, #34)"
+            + (f", held back now: {over_budget}" if over_budget else "")))
+
+    def _suspect_since(self, now: datetime) -> datetime | None:
+        """The first reading since which both probes have been suspect, if they are now.
+
+        Looks back one hour more than backup_after, enough to tell whether it passed.
+        """
+        since = None
+        start = now - self._config.backup_after - timedelta(hours=1)
+        for reading in self._pump_off(self._readings(start, now), now):
+            if any(self._ok(reading, probe) for probe in PROBES):
+                since = None
+            elif since is None:
+                since = reading.timestamp
+        return since
 
     # --- water budget --------------------------------------------------------
 
@@ -418,6 +430,14 @@ class BedBRule:
             record for record in self._commands.read(is_synthetic=self._is_synthetic)
             if record.bed == bed and record.sent_at <= now and may_have_watered(record)
         ]
+
+    def _settling(self, now: datetime) -> str | None:
+        """Why a new dose must wait for the soil to respond to the last water, if it must."""
+        last = self._last_accepted(now)
+        if last is None or now - last >= self._config.settle:
+            return None
+        return (f"last water at {last:%H:%M} UTC, waiting {self._config.settle} "
+                "for the soil to respond")
 
     def _last_accepted(self, now: datetime) -> datetime | None:
         """Latest bed B request that may have watered, or recorded pour."""
