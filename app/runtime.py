@@ -94,7 +94,11 @@ def run(
     modes = SQLiteModeLog(database)
     modes.initialize()
     if modes.measurement_only():
-        logger.warning("Mode: measurement-only; no automatic irrigation request is sent")
+        if settings.advisory:
+            logger.warning(
+                "Mode: measurement-only; B2 watering advice and keepalive restarts are paused")
+        else:
+            logger.warning("Mode: measurement-only; no automatic irrigation request is sent")
     else:
         logger.info("Mode: normal")
 

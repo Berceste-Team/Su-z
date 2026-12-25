@@ -30,15 +30,25 @@ silinir ve kalıcı bilgiler siteye, README'ye ve donanım planına taşınır.
    sensörlerini söküp kaldırır. UNO Q + Ada 2 kablolamasına dokunulmaz, kart açık kalır.
 2. **Yazılım ([#103](https://github.com/Berceste-Team/Su-z/issues/103), [#108](https://github.com/Berceste-Team/Su-z/issues/108)):**
    - ✅ Elle sulama kaydı (`app.record_watering` + `manual_waterings`, 32 test) **[PR #107](https://github.com/Berceste-Team/Su-z/pull/107)** ile `main`'e merge edildi.
-   - ⏳ Kalan (#103): karar-destek modu (otomatik pompa komutu yerine bekleyen sulama önerisi), durum/öneri ekranı ve karar motorunun `manual_waterings` okuması.
-   - ⏳ Ayar güncellemesi (#108): `app/settings.toml` içinde `budget_mm = 23.4`, `budget_start = 2026-12-26T00:00:00+03:00`.
+   - ✅ Ayarlar (#108): öneri modu, `budget_mm = 23.4`, `budget_start = 2026-12-26T00:00:00+03:00` **[PR #109](https://github.com/Berceste-Team/Su-z/pull/109)**.
+   - ✅ Yatak A ve B önerileri, elle dökülen suyun bütçede sayılması **[PR #110](https://github.com/Berceste-Team/Su-z/pull/110)**.
+   - ✅ Durum ekranı `app.plan_status` **[PR #111](https://github.com/Berceste-Team/Su-z/pull/111)**.
 3. **Ekip kararları ve belge PR'ı:**
    - ✅ [#104](https://github.com/Berceste-Team/Su-z/issues/104) (kapatıldı, 3/3 onay): 11 günlük E5 (`26 Aralık – 5 Ocak`) için Yatak B su bütçesi **`23,4 mm ≈ 4,0 L`**.
    - ✅ [#105](https://github.com/Berceste-Team/Su-z/issues/105) (kapatıldı, 3/3 onay): Yatak B nem eşiği **`%40`**; 72 saat yalnızca üst sınır, yedek doz yalnızca iki sensör >24 saat şüpheliyse.
    - ✅ Eski `#90`, `#88` ve taslak PR `#95` (ile `#96`) kapatıldı.
-   - ⏳ [PR #106](https://github.com/Berceste-Team/Su-z/pull/106): 23–25 Aralık belge/site güncellemesi (`@hilal2301`, `@Aysimacil` reviewer).
-4. **Kurulum ve E5 başlangıcı (26 Aralık):** `#103` ve `#108` merge edilip `deploy.sh` ile karta yüklenir;
-   1 tam karar + elle kayıt provası yapılır ve 11 günlük E5 başlar.
+   - ✅ [PR #106](https://github.com/Berceste-Team/Su-z/pull/106): 23–25 Aralık belge/site güncellemesi.
+4. **Kurulum ve E5 başlangıcı (26 Aralık).** Sıra önemlidir; hiçbiri kartta henüz denenmedi:
+   1. Güncel `main` karta yüklenir (aşağıdaki `deploy.sh` komutu).
+   2. Logda `Settings: advisory mode (B2, #103)` satırı görülür. **Bu satır görülmeden mod değiştirilmez:** karttaki
+      eski sürüm (`b3aadd0`) `normal` modda MCU'dan pompa ister.
+   3. Mod `normal` yapılır (aşağıdaki komut). Kart şu an `measurement-only` modunda; **`normal`'e geçilmezse hiç
+      öneri çıkmaz.** Geçiş saat 08:00'den (ya da 18:00'den) **önce** bitmelidir; o anda ölçüm modundaysa Yatak
+      A'nın o saatteki dozu önerilmez.
+   4. Prova: Yatak A'nın önerisi çıkınca `plan_status` → mezürle dökme → `record_watering` → `plan_status`.
+      Yatak A'nın dozu en geç 10:00'a (akşam 20:00'ye) kadar dökülür. Yatak B'nin nemi `%40`'ın üstündeyse B için öneri çıkmaması beklenen davranıştır.
+   5. Prova geçince kod etiketlenir (`v1.0-freeze`) ve 11 günlük E5 sürer. Günlük kullanım ve kurallar:
+      [yazılım planı §3.6](yazilim-plani.md).
 
 ## Komutlar
 
@@ -55,6 +65,17 @@ cd ~/Su-z && git pull --ff-only && bash scripts/deploy.sh
 # Kartta: mod durumu
 cd ~/ArduinoApps/suiz/python
 python3 -m app.mode status --database ~/ArduinoApps/suiz/data/suiz.sqlite
+
+# Kartta: önerilerin çıkması için normal mod (yalnızca öneri modlu sürüm yüklendikten sonra)
+python3 -m app.mode normal --database ~/ArduinoApps/suiz/data/suiz.sqlite
+
+# Kartta: ne dökülecek? / dökülen suyu kaydet
+docker exec -w /app/python suiz-main-1 python -m app.plan_status
+docker exec -w /app/python suiz-main-1 python -m app.record_watering --bed A --ml 170
+
+# Kartta: o yatağın son kaydı yanlışsa: miktarı düzelt / kaydı iptal et
+docker exec -w /app/python suiz-main-1 python -m app.record_watering --bed A --ml 170 --correct-last
+docker exec -w /app/python suiz-main-1 python -m app.record_watering --bed A --cancel-last
 
 # Kartta: uygulama yeniden başlat / durdur
 arduino-app-cli app restart user:suiz      # start | stop

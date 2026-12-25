@@ -94,26 +94,68 @@ Tüm ekip üyeleri verinin tamamına aynı yollardan erişir.
 | Tüm veritabanını almak | Aynı yoldan `~/ArduinoApps/suiz/data/backup/` altındaki en yeni `suiz-YYYY-MM-DD.sqlite` yedeğini indirmek. Program çalışırken `suiz.sqlite` dosyasının kendisi kopyalanmaz; kopya sırasında gelen bir yazma dosyayı bozabilir (§3.5) |
 | Canlı log izlemek | `ssh arduino@berceste` ile girip App loglarına bakmak |
 | Python kodunu güncellemek | Main'e merge → kartta `git pull` → `scripts/deploy.sh` kodu App klasörüne kopyalar ve App'i yeniden başlatır |
-| Bakımda otomatik sulamayı durdurmak (`#81`) | Kartta `cd ~/ArduinoApps/suiz/python`, sonra `python3 -m app.mode measurement-only --database ~/ArduinoApps/suiz/data/suiz.sqlite`. Ölçüm ve kayıt sürer. Bitince aynı komut `normal`, durumu görmek için `status` ile çalıştırılır. Çalışan pompayı durdurmaz; `data/suiz.sqlite.mode-lock` dosyası App çalışırken silinmez. Kartta henüz denenmedi |
-| Gözetimli tek doz (M2/E3) | Yalnızca ölçüm modu açıkken: `docker exec -w /app/python suiz-main-1 python -m app.pump_check --bed A --ml 170`. Süre sınırını denemek için `--max-run-s 10`. MCU güvenlik kuralları geçerlidir, istek ve sonuç kaydedilir. Kartta henüz denenmedi |
+| Ne döküleceğini görmek (B2, `#103`) | Kartta: `docker exec -w /app/python suiz-main-1 python -m app.plan_status`. Bekleyen öneri, nem, hava (sıcaklık, nem, VPD), son dökülen su ve Yatak B'nin kalan bütçesi. Yalnızca okur. Ayrıntı §3.6. Kartta henüz denenmedi |
+| Dökülen suyu kaydetmek (B2, `#103`) | Döktükten hemen sonra: `docker exec -w /app/python suiz-main-1 python -m app.record_watering --bed B --ml 340`. `--ml` önerilen değil, **gerçekten dökülen** miktardır. Yanlış kaydı düzeltmek için `--correct-last`, iptal etmek için `--cancel-last`. Ayrıntı §3.6. Kartta henüz denenmedi |
+| Bakımda otomatik sulamayı ve önerileri durdurmak (`#81`) | Kartta `cd ~/ArduinoApps/suiz/python`, sonra `python3 -m app.mode measurement-only --database ~/ArduinoApps/suiz/data/suiz.sqlite`. Ölçüm ve kayıt sürer. Bitince aynı komut `normal`, durumu görmek için `status` ile çalıştırılır. Çalışan pompayı durdurmaz; `data/suiz.sqlite.mode-lock` dosyası App çalışırken silinmez. Kartta henüz denenmedi |
+| Gözetimli tek doz (M2/E3) | *B2'de kullanılmaz: öneri modunda komut pompa isteği göndermez.* Yalnızca ölçüm modu açıkken: `docker exec -w /app/python suiz-main-1 python -m app.pump_check --bed A --ml 170`. Süre sınırını denemek için `--max-run-s 10`. MCU güvenlik kuralları geçerlidir, istek ve sonuç kaydedilir. Kartta henüz denenmedi |
 | Sketch'i güncellemek | App Lab ile, kartın bulunduğu yerel ağdan |
-| Yatak kilidini açmak (`#76`) | Arıza giderildikten sonra: `docker exec -w /app/python suiz-main-1 python -m app.unlock --bed A`. Hem MCU'daki hem Python'daki kilidi açar, pompa çalıştırmaz. Kartta henüz denenmedi |
+| Yatak kilidini açmak (`#76`) | *B2'de gerekmez: kilit önerileri engellemez.* Arıza giderildikten sonra: `docker exec -w /app/python suiz-main-1 python -m app.unlock --bed A`. Hem MCU'daki hem Python'daki kilidi açar, pompa çalıştırmaz. Kartta henüz denenmedi |
 | Uygulamayı ayakta tutmak | Kartta bir kez: `cd ~/Su-z && bash scripts/install-keepalive.sh`. Kart açılınca uygulama kendiliğinden başlar. 2 dakikada bir denetlenir; 10 dakika yeni gerçek ölçüm gelmezse uygulama kapatılıp açılır (20 dakika arayla 3 kez, sonra 2 saatte bir). **Ölçüm modundayken hiçbir şey yapmaz;** kablo ya da su hattında çalışmadan önce ölçüm moduna geçin. Kayıt: `journalctl --user -u suiz-keepalive.service`. Kartta henüz denenmedi |
 
 ### 3.5 Yedekleme ve güvenlik
 
 - Python uygulaması her gece bir önceki günün ölçümlerini `data/export/YYYY-MM-DD.csv` olarak yazar. CSV dosyaları ve klasörü, programdan farklı bir kullanıcının da indirebileceği izinlerle yazılır (#72). Ham veri git'e konmaz; yazılım ekibi haftalık olarak ortak bir klasöre (ör. Google Drive) kopyalar. Bu adım ileride otomatikleştirilebilir.
-- **Tam veritabanı yedeği (#72, 22 Aralık 2026).** Python uygulaması açılışta ve her UTC gece yarısından sonra (Türkiye saatiyle 03:00) tüm veritabanının yedeğini `data/backup/suiz-YYYY-MM-DD.sqlite` olarak alır. Yedekte ölçüm, komut, karar, sulama sonucu, güvenlik olayı ve mod geçmişi tabloları vardır. SQLite'ın yedekleme işlevi program yazarken de tutarlı bir kopya çıkarır. Yedek önce geçici dosyaya yazılır, `integrity_check` ve tablo kontrolünden geçerse adını alır. Günde bir yedek alınır; aynı gün program yeniden açılırsa o günün yedeğine dokunulmaz, böylece sonradan ortaya çıkan bir sorun sağlam kopyanın üzerine yazılmaz. Son 14 günün yedeği tutulur: 13 günlük E5'in tamamı ve bir gün pay kartta kalır, bir hafta önceki duruma da dönülebilir. Yedekler giderek büyür; kaba tahminle veritabanı günde 2 MB büyürse 14 yedek toplam birkaç yüz MB eder (kartta ölçülmedi). Diskte yedek ve 256 MiB pay için yer yoksa yedek alınmaz, eski yedekler silinmez ve hata loga yazılır; yedek bir saat sonra yeniden denenir. Yedek kartın içindedir, kart bozulursa onunla gider: E5 boyunca yazılım ekibi en yeni yedeği en az haftada iki kez (ör. pazartesi ve perşembe) bilgisayara indirir; kart bozulursa en fazla son indirmeden sonraki günler kaybolur. Kartta henüz denenmedi.
+- **Tam veritabanı yedeği (#72, 22 Aralık 2026).** Python uygulaması açılışta ve her UTC gece yarısından sonra (Türkiye saatiyle 03:00) tüm veritabanının yedeğini `data/backup/suiz-YYYY-MM-DD.sqlite` olarak alır. Yedekte ölçüm, komut, karar, sulama sonucu, güvenlik olayı, mod geçmişi ve elle dökülen su (`manual_waterings`, düzeltme yapıldıysa `manual_watering_cancellations`, #103) tabloları vardır. SQLite'ın yedekleme işlevi program yazarken de tutarlı bir kopya çıkarır. Yedek önce geçici dosyaya yazılır, `integrity_check` ve tablo kontrolünden geçerse adını alır. Günde bir yedek alınır; aynı gün program yeniden açılırsa o günün yedeğine dokunulmaz, böylece sonradan ortaya çıkan bir sorun sağlam kopyanın üzerine yazılmaz. Son 14 günün yedeği tutulur: 11 günlük E5'in tamamı ve üç gün pay kartta kalır, bir hafta önceki duruma da dönülebilir. Yedekler giderek büyür; kaba tahminle veritabanı günde 2 MB büyürse 14 yedek toplam birkaç yüz MB eder (kartta ölçülmedi). Diskte yedek ve 256 MiB pay için yer yoksa yedek alınmaz, eski yedekler silinmez ve hata loga yazılır; yedek bir saat sonra yeniden denenir. Yedek kartın içindedir, kart bozulursa onunla gider: E5 boyunca yazılım ekibi en yeni yedeği en az haftada iki kez (ör. pazartesi ve perşembe) bilgisayara indirir; kart bozulursa en fazla son indirmeden sonraki günler kaybolur. Kartta henüz denenmedi.
 - **Neden WAL yok (#72 ölçümü, 21 Aralık 2026).** Bilgisayarda kartın yaklaşık 300 katı sık yazmada da kilit hatası görülmedi. Kayıp yalnızca başka bir program 5 saniyeden uzun kilit tutunca oluştu. WAL bu durumun yalnızca bir kısmını çözüyor; program kapalıyken başka kullanıcının dosyayı okumasını engelliyor ve tek dosya kopyasında son kayıtları dışarıda bırakıyor. Bu yüzden WAL açılmadı. Runtime'ın tüm kayıtları (ölçüm, MCU olayı, komut, karar, mod değişikliği) kilit için 5 yerine 20 saniye bekler; yedek alınırken yazmalar birkaç saniye bekleyebilir ve bir komut yanıtı ya da bakım için ölçüm modu komutu bu yüzden düşmemelidir.
 - **Yedekten geri yükleme.** Yedek, alındığı andan sonraki kayıtları ve dozları bilmez: program yeniden açıldığında aynı zaman diliminin dozunu tekrar isteyebilir ve `req_id` değerleri tekrar eder. Bu yüzden:
   1. Programı durdurun: `arduino-app-cli app stop user:suiz`.
   2. `~/ArduinoApps/suiz/data/` içinde `suiz.sqlite` dosyasını silmeyin, adını değiştirin (ör. `suiz.sqlite.eski-2026-12-22`). Yanında `suiz.sqlite-journal` varsa onu da aynı adla saklayın.
   3. Yedeği kopyalayın: `cp backup/suiz-YYYY-MM-DD.sqlite suiz.sqlite`. Sahibi ve izinleri eski dosyayla aynı olmalı (`ls -l` ile karşılaştırın).
   4. Program açılmadan ölçüm modunu açın (#81): `cd ~/ArduinoApps/suiz/python`, sonra `python3 -m app.mode measurement-only --database ~/ArduinoApps/suiz/data/suiz.sqlite`. Yedekteki mod, yedeğin alındığı andaki moddur; bu yüzden geri yüklemeden sonra açılır. `suiz.sqlite.mode-lock` dosyasına dokunmayın.
-  5. Programı başlatın, loglarda ölçümlerin kaydedildiğini görün. Bir sonraki sulama saatinin tolerans süresi (08:00–10:00 veya 18:00–20:00) geçince aynı komutu `normal` ile çalıştırıp normale dönün.
-  6. Eski dosyayı analiz için saklayın; yedekten sonraki kayıtlar yalnızca orada vardır.
+  5. Programı başlatın, loglarda ölçümlerin kaydedildiğini görün. Bir sonraki sulama saatinin tolerans süresi (08:00–10:00 veya 18:00–20:00) geçince, 6. maddeyi de yaptıktan sonra aynı komutu `normal` ile çalıştırıp normale dönün.
+  6. **Elle dökülen suları tamamlayın (B2, #103).** Yedekten sonra dökülen sular yeni dosyada yoktur; girilmezse Yatak B'nin bütçesi olduğundan dolu görünür ve gereksiz öneri çıkabilir. `normal`'e dönmeden önce her birini `record_watering` ile yeniden girin (miktarlar eski dosyadadır; iptal edilmiş kayıtları girmeyin). Komut, kaydı girildiği saatle yazar: toplam bütçe doğru olur, 72 saatlik pencere ve 60 dakikalık bekleme geç başlar. Analizde gerçek saatler için eski dosya kullanılır.
+  7. Eski dosyayı analiz için saklayın; yedekten sonraki kayıtlar yalnızca orada vardır.
 - Kart internete doğrudan açılmaz (port yönlendirme yok); erişim yalnızca Tailscale'deki ekip üyelerine açıktır.
 - **Yedek plan:** Tailscale kurulamazsa donanımcı günlük CSV'leri ortak klasöre elle yükler; pano yalnızca onun evinden görülür.
+
+### 3.6 E5'te günlük sulama: öneri modu (B2, #103)
+
+Pompalar söküldüğü için kart MCU'ya sulama isteği göndermez; ne kadar su döküleceğini **önerir**, su mezürle elle dökülür ve kaydedilir. Mod `app/settings.toml` içindeki `[control] advisory = true` ayarıdır. Ekip `app.mode` komutuna üçüncü bir mod eklemek yerine bu dosyayı seçti (25 Aralık 2026): yeniden başlatma ya da mod değişikliği pompa isteklerini geri açamaz.
+
+**Her sulamada:**
+
+1. `app.plan_status` ile bakın. `POUR 340 mL` gibi bir satır varsa dökülecek su odur; `Nothing to pour now` yazıyorsa su dökülmez.
+2. Suyu mezürle ölçüp dökün.
+3. Hemen `app.record_watering` ile gerçekten dökülen miktarı kaydedin. Kayıt, komutun çalıştığı saatle yazılır.
+4. `app.plan_status` ile önerinin kalktığını görün.
+
+**Öneriler ne zaman çıkar?**
+
+| Yatak | Öneri |
+| --- | --- |
+| A (sabit takvim) | Her gün 08:00 ve 18:00'den sonraki ilk kararda (en geç 10 dakika içinde) 170 mL (1 mm). Nem değerine bakmaz |
+| B (Suİz kuralı) | Nem ortalaması `%40` veya altındaysa 340 mL (2 mm); toplam bütçe ve 72 saatlik üst sınır izin veriyorsa |
+| B (yedek doz) | İki nem sensörü de **24 saatten uzun** süre şüpheliyse A'nın saatlerinde 170 mL (1 mm); aynı bütçeye tabi (#105) |
+
+**Kurallar:**
+
+- **Yalnızca en son öneri dökülür.** `plan_status` yatak başına en fazla bir öneri gösterir. Öneri, su kaydedilene kadar bütçeden düşmez.
+- Yatak B'de su kaydedildikten sonra 60 dakika (`settle_min`) yeni öneri çıkmaz; yedek doz da bekler (Hilal'in #110 incelemesi).
+- Yatak A'da öneri çıkmadan su dökülmez: 07:58'de dökülen su 08:00 önerisini kapatmaz.
+- Kaydedilen miktar önerilenden az olsa da öneri kapanır. Suyun tamamını döktükten sonra tek kayıt girin.
+- **Yanlış kayıt düzeltilir, ikinci bir kayıtla dengelenmez.** Komutlar yalnızca o yatağın **son** kaydını değiştirir:
+  - Miktar yanlışsa: `app.record_watering --bed B --ml 340 --correct-last`. Dökme saati aynı kalır.
+  - Kayıt iki kez ya da yanlış yatağa girildiyse: `app.record_watering --bed B --cancel-last`; yanlış yataksa sonra doğru yatağa yeniden kaydedin.
+  - Komutun yazdığı saate bakın: bugünkü suyu hiç kaydetmediyseniz son kayıt dünküdür ve o değişir.
+  - Yanlış kayıt silinmez; veritabanında iptal edilmiş olarak (`manual_watering_cancellations`) durur, bütçeye ve bekleme süresine girmez. Analizde de yalnızca iptal edilmemiş kayıtlar kullanılır.
+- **Ölçüm modunda (`measurement-only`) öneri çıkmaz.** Mod 08:00 ya da 18:00'de ölçüm modundaysa, sonradan `normal`'e dönülse bile Yatak A'nın o saatteki dozu önerilmez.
+- **Öneri çıktıysa önce suyu döküp kaydedin, sonra bakıma geçin.** Su kaydedilmeden ölçüm moduna geçilirse, kısa süreli de olsa bekleyen öneri iptal olur (Hilal'in #111 incelemesi). Yatak A'nın o dozu yeniden önerilmez; Yatak B hâlâ kuruysa bir sonraki kararda yeni öneri çıkar.
+- Uygulama sulama saatinden sonraki 2 saat (`grace_min`) boyunca kapalı kalırsa A'nın o dozu kaçırılmış sayılır, sonradan önerilmez.
+- **Yatak A'nın dozu en geç 2 saat gecikmeyle dökülür (25 Aralık 2026):** 08:00 dozu 10:00'a, 18:00 dozu 20:00'ye kadar. Sonrasında `plan_status` dozu göstermez, atlandığını yazar; o doz dökülmez ve sonraki dozla birleştirilmez. Gerekçe: kaçırılan sulama saatleri için kodda zaten aynı sınır var (`grace_min`, #55). Yatak B'nin önerisinde bu sınır yoktur; ölçülen neme dayanır ve kural değiştirene kadar geçerlidir.
+
+**Sağlık kontrolü.** Normal modda MCU'ya istek göndermeden önce taze veri ve heartbeat aranır (#68). Öneri modunda istek gönderilmediği için bu kontrol atlanır; yalnızca DHT22'nin susması önerileri durdurmaz. Yatak B'nin kuralı kendi nem verisinin tazeliğine yine bakar: hiç nem verisi gelmezse B için öneri çıkmaz. Karar 30 dakikadan uzun süre gelmezse `plan_status` uyarı yazar.
+
+**VPD (buhar basıncı açığı).** Havanın ne kadar kuru olduğunu gösterir; DHT22'nin sıcaklık ve neminden hesaplanır (`app/climate.py`, FAO-56 denklem 11). Yalnızca bilgi amaçlıdır, Yatak B'nin kararına girmez (#105 kuralında yoktur). Ayrıca kaydedilmez; sıcaklık ve nem kaydından sonradan hesaplanabilir.
 
 ## 4. Veri sözleşmesi v1: mesaj adları ve alanlar
 
@@ -369,6 +411,7 @@ su-z/
 │   │   ├── decisions.py        ✅ karar kaydı ve komut bağlantısı
 │   │   ├── events.py           ✅ sulama sonucu ve güvenlik olayı kayıtları
 │   │   ├── export_csv.py       ✅ gece günlük measurements CSV dışa aktarım
+│   │   ├── manual_watering.py  ✅ elle dökülen suyun kaydı ve düzeltmesi (B2, #103)
 │   │   └── backup.py           ✅ günlük tam veritabanı yedeği (#72)
 │   ├── ingest/
 │   │   ├── mock_adapter.py     ✅ mock ve v1 mesajları → Measurement
@@ -389,6 +432,9 @@ su-z/
 │   ├── crops/roka.yaml         ürün profili: eşikler, Kc, Ky
 │   ├── scenario/engine.py      FAO-33 senaryo motoru
 │   ├── dashboard/              FastAPI pano (kartta ayrı servis, SQLite'ı okur, port 8000)
+│   ├── climate.py              ✅ sıcaklık ve nemden VPD (yalnızca bilgi, #103)
+│   ├── plan_status.py          ✅ durum ekranı: öneri, nem, hava, bütçe (#103)
+│   ├── record_watering.py      ✅ elle dökülen suyu kaydetme ve düzeltme komutu (#103)
 │   ├── settings.toml           ✅ yatak alanı, darbe/L, debi, zamanlayıcı, Yatak B kuralı ve E1 kalibrasyonu (deploy.sh yalnızca app/'i taşıdığı için burada)
 │   ├── settings.py             ✅ settings.toml'u okur ve doğrular
 │   └── runtime.py              ✅ ölçüm, MCU sonuç/güvenlik kaydı, heartbeat, karar döngüsü ve gece CSV giriş noktası
@@ -426,7 +472,7 @@ flowchart LR
 
 Faz 0–2 bağımlılık sırasını izler. Tek ekimde takvime sığmak için **Faz 3, 7–20 Aralık arasında Faz 2 ile paralel yürür** ve öncelik Faz 2'dedir (28 Kasım 2026 kararı, #17). Güncel görevler GitHub Issues üzerinden takip edilir (bkz. §11).
 
-**25 Aralık 2026 — B2 sadeleştirme revizyonu.** 23–24 Aralık saha testlerinde iki YF-S401 akış sensörü de düşük debide (`~0,14–0,21 L/dk`) ve `3,3 V`'ta tutarsız darbe saydı (`NO_FLOW`). 24→25 Aralık 9,8 saatlik gece izlemesinde (`measurement-only`, 5 V adaptör çekili) 4× v1.2 nem sensörü, DHT22 ve UNO Q **1784 ölçüm, 0 kopma, 0 reset** ile çalıştı; otomatik CSV ve SQLite yedeği doğrulandı. Bu nedenle kovalar, pompalar, MOSFET'ler, 5 V adaptör ve akış sensörleri deney dışı bırakıldı; mevcut kararlı `sketch.ino` değiştirilmeden yalnızca ölçüm gönderir. Python tarafında karar-destek modu (otomatik `suiz_irrigate` yerine bekleyen sulama önerisi), durum/öneri ekranı ve mezürle elle sulama kayıt komutu ([#103](https://github.com/Berceste-Team/Su-z/issues/103)) eklenir; 11 günlük B bütçesi ([#104](https://github.com/Berceste-Team/Su-z/issues/104)) ve B nem eşiği ([#105](https://github.com/Berceste-Team/Su-z/issues/105)) kararlarıyla **26 Aralık – 5 Ocak (11 gün)** E5 deneyine geçilir.
+**25 Aralık 2026 — B2 sadeleştirme revizyonu.** 23–24 Aralık saha testlerinde iki YF-S401 akış sensörü de düşük debide (`~0,14–0,21 L/dk`) ve `3,3 V`'ta tutarsız darbe saydı (`NO_FLOW`). 24→25 Aralık 9,8 saatlik gece izlemesinde (`measurement-only`, 5 V adaptör çekili) 4× v1.2 nem sensörü, DHT22 ve UNO Q **1784 ölçüm, 0 kopma, 0 reset** ile çalıştı; otomatik CSV ve SQLite yedeği doğrulandı. Bu nedenle kovalar, pompalar, MOSFET'ler, 5 V adaptör ve akış sensörleri deney dışı bırakıldı; mevcut kararlı `sketch.ino` değiştirilmeden yalnızca ölçüm gönderir. Python tarafında karar-destek modu (otomatik `suiz_irrigate` yerine bekleyen sulama önerisi), durum/öneri ekranı ve mezürle elle sulama kayıt komutu ([#103](https://github.com/Berceste-Team/Su-z/issues/103)) eklendi (PR #107, #109, #110, #111; kullanım §3.6); 11 günlük B bütçesi ([#104](https://github.com/Berceste-Team/Su-z/issues/104)) ve B nem eşiği ([#105](https://github.com/Berceste-Team/Su-z/issues/105)) kararlarıyla **26 Aralık – 5 Ocak (11 gün)** E5 deneyine geçilir.
 
 - **Faz 0–1 — Sözleşme, altyapı, PoC ve gerçek veri hattı (tamamlandı, 7–20 Aralık):** M0 (7 Aralık), E1 gravimetrik kalibrasyon (19 Aralık), M1 canlı veri (20 Aralık), `measurement-only` (#83), `keepalive` (#101), günlük SQLite yedeği (#92) ve 9,8 saat gece kararlılığı (24→25 Aralık) tamamlandı.
 - **Faz 2 — Karar-destek modu ve elle ölçülü sulama (B2 MVP, 25–26 Aralık, #103):** Zamanlayıcı (Yatak A) ve bütçe/eşik kuralı (Yatak B) öneri üretir; mezürle yapılan elle sulamalar UTC zaman damgasıyla kaydedilir ve bütçe/72 saat penceresine işlenir.

@@ -1030,6 +1030,19 @@ def test_a_pour_closes_the_advice_even_without_a_tick_before_the_settle_time_end
     assert [d.action for d in rule_decisions(advisor)] == ["advise", "advise"]
 
 
+def test_maintenance_between_two_ticks_ends_the_advice(advisor):
+    """The screen no longer shows it, so the rule must not wait for its pour (#111)."""
+    advisor.readings(NOW + timedelta(minutes=20), DRY, DRY, span=timedelta(minutes=30))
+    advisor.tick(NOW)
+    advisor.modes.set_measurement_only(True, at=NOW + timedelta(minutes=2))
+    advisor.modes.set_measurement_only(False, at=NOW + timedelta(minutes=3))
+    advisor.tick(NOW + timedelta(minutes=10))
+    advisor.tick(NOW + timedelta(minutes=20))  # the new advice waits as usual
+    first, second, waiting = rule_decisions(advisor)
+    assert (first.action, second.action, waiting.action) == ("advise", "advise", "wait")
+    assert waiting.inputs["advised_at"] == second.decided_at.isoformat()
+
+
 def test_a_pour_before_the_advice_does_not_close_it(advisor):
     advisor.pour(NOW - timedelta(minutes=61), 340.0)  # settled before the advice
     advisor.readings(NOW + timedelta(minutes=20), DRY, DRY, span=timedelta(minutes=30))
@@ -1215,6 +1228,39 @@ def test_the_advice_does_not_depend_on_the_removed_pumps_flow(tmp_path):
     setup.readings(NOW, DRY, DRY)
     setup.tick()
     assert setup.last().decision.action == "advise"
+
+
+def test_advisory_mode_ignores_past_pump_results_and_commands(advisor):
+    """#112: pre-B2 pump/cylinder tests in SQLite must not pollute window, budget or settle."""
+    advisor.events.save_result(
+        IrrigationResult(1, 101, "B", "aborted", "NO_FLOW", 26_291, 30),
+        received_at=NOW - timedelta(hours=12), is_synthetic=False,
+    )
+    req_id = advisor.commands.reserve(
+        kind="irrigate", bed="B", target_pulses=DOSE_PULSES, max_run_s=60,
+        sent_at=NOW - timedelta(minutes=30), is_synthetic=False,
+    )
+    advisor.commands.record_result(req_id, answer="OK", error=None)
+    advisor.readings(NOW, DRY, DRY)
+    advisor.tick(NOW)
+    advice = advisor.last().decision
+    assert (advice.policy, advice.action, advice.state) == ("rules", "advise", "sulama")
+    assert advice.inputs["window_mm"] == 0.0
+    assert advice.inputs["remaining_mm"] == pytest.approx(34.0)
+
+
+def test_backup_advice_is_not_overwritten_by_a_rules_wait_in_the_same_tick(advisor):
+    """#112: a backup_dose advice stays bed B's latest decision on the tick it is given."""
+    suspect_for_a_day(advisor, AT_0805)
+    advisor.tick(AT_0805)
+    latest = advisor.last().decision
+    assert (latest.policy, latest.action, latest.dose_mm) == ("backup_dose", "advise", 1.0)
+    assert rule_decisions(advisor) == []
+    # Next tick the slot is already closed, so the rule records standby wait without repeating advice.
+    advisor.tick(AT_0805 + timedelta(minutes=10))
+    assert len(backup_decisions(advisor)) == 1
+    assert advisor.last().decision.policy == "rules"
+    assert advisor.last().decision.state == "guvenli_bekleme"
 
 
 def test_advisory_mode_needs_no_sender_an_advisory_backup_and_real_pours(tmp_path):

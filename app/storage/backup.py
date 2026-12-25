@@ -27,7 +27,7 @@ import tempfile
 from app.control.heartbeat import StopSignal
 
 logger = logging.getLogger(__name__)
-KEEP_DAYS = 14  # E5 lasts 13 days (#90): the whole experiment stays on the board
+KEEP_DAYS = 14  # E5 lasts 11 days (#104): the whole experiment stays on the board
 FREE_RESERVE_BYTES = 256 * 1024 * 1024  # room left for the database and logs after a backup
 POLL_S = 60
 RETRY_AFTER = timedelta(hours=1)  # after a failure; a full disk must not flood the log
