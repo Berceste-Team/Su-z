@@ -11,7 +11,9 @@ from app.policy.timer import TURKEY, BedTimer, TimerSchedule
 from app.storage.commands import SQLiteCommandLog
 from app.storage.decisions import SQLiteDecisionLog
 from app.storage.events import SQLiteEventLog
+from app.storage.manual_watering import SQLiteManualWateringLog
 from app.storage.mode import SQLiteModeLog
+from app.storage.sqlite import SQLiteMeasurementStore
 
 
 BED_A = BedHydraulics(area_m2=0.17, pulses_per_liter=1971, flow_l_per_min=0.40)
@@ -626,11 +628,11 @@ def test_nothing_is_sent_when_the_mode_cannot_be_read(logs):
 SLOW = BedHydraulics(area_m2=0.17, pulses_per_liter=1971, flow_l_per_min=0.135)
 
 
-def make_advisor(logs, *, policy="timer", bed="A", synthetic=True, hydraulics=BED_A):
+def make_advisor(logs, *, policy="timer", bed="A", synthetic=True, hydraulics=BED_A, manual=None):
     return BedTimer(
         bed=bed, schedule=TimerSchedule(), hydraulics=hydraulics, sender=None,
         decisions=logs[1], events=events_of(logs), modes=modes_of(logs),
-        policy=policy, is_synthetic=synthetic, advisory=True,
+        policy=policy, is_synthetic=synthetic, advisory=True, manual=manual,
     )
 
 
@@ -747,3 +749,40 @@ def test_advisory_and_normal_mode_each_need_their_own_sender(logs):
         BedTimer(sender=None, **common)
     with pytest.raises(ValueError, match="advisory must be a boolean"):
         BedTimer(sender=None, advisory=1, **common)
+
+
+@pytest.fixture
+def manual(logs):
+    path = logs[1]._path
+    SQLiteMeasurementStore(path).initialize()
+    return SQLiteManualWateringLog(path)
+
+
+@pytest.mark.parametrize("minute", [0, 1, 5])
+def test_a_pour_in_the_slot_closes_it_once_across_restarts(logs, manual, minute):
+    manual.record("A", 170, at=at(18, 8, minute).astimezone(timezone.utc))
+    for now in (at(18, 8, 5), at(18, 8, 15)):
+        make_advisor(logs, synthetic=False, manual=manual).tick(now)
+    decision, = advice_of(logs, synthetic=False)
+    assert decision.action == "wait" and decision.dose_mm is None
+    assert decision.inputs["slot"] == at(18, 8).isoformat()
+    assert "already recorded" in decision.reason
+    assert logs[0].read() == []
+
+    make_advisor(logs, synthetic=False, manual=manual).tick(at(18, 18, 5))
+    assert [d.action for d in advice_of(logs, synthetic=False)] == ["wait", "advise"]
+
+
+@pytest.mark.parametrize("bed, when", [
+    ("B", at(18, 8, 1)), ("A", at(18, 7, 59)), ("A", at(18, 8, 6)),
+])
+def test_only_current_bed_and_slot_pours_suppress_advice(logs, manual, bed, when):
+    manual.record(bed, 170, at=when)
+    make_advisor(logs, synthetic=False, manual=manual).tick(at(18, 8, 5))
+    assert advice_of(logs, synthetic=False)[0].action == "advise"
+
+
+def test_real_pours_do_not_affect_synthetic_advice(logs, manual):
+    manual.record("A", 170, at=at(18, 8, 1))
+    make_advisor(logs, manual=manual).tick(at(18, 8, 5))
+    assert advice_of(logs)[0].action == "advise"

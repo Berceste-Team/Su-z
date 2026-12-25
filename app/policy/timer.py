@@ -26,6 +26,7 @@ In advisory mode (B2, #103) there is no sender: each slot gets one advise
 decision with the dose in mm and mL, to pour by hand and record with
 app.record_watering. The same rules close the slot (missed, held back,
 measurement-only, under the same mode lock), and nothing reaches the MCU.
+A recorded pour for bed A within its slot closes that slot before advice (#113).
 """
 
 from dataclasses import dataclass
@@ -40,6 +41,7 @@ from app.policy.budget import BedHydraulics
 from app.policy.run_limits import RunLimits
 from app.storage.decisions import Decision, SQLiteDecisionLog
 from app.storage.events import SQLiteEventLog
+from app.storage.manual_watering import SQLiteManualWateringLog
 from app.storage.mode import MeasurementOnlyActive, SQLiteModeLog
 
 logger = logging.getLogger(__name__)
@@ -115,6 +117,7 @@ class BedTimer:
         is_synthetic: bool,
         part_s: float = DEFAULT_PART_S,
         advisory: bool = False,
+        manual: SQLiteManualWateringLog | None = None,
     ) -> None:
         if bed not in BEDS:
             raise ValueError(f"bed must be one of {BEDS}")
@@ -127,6 +130,8 @@ class BedTimer:
         if type(is_synthetic) is not bool or (
                 sender is not None and sender.is_synthetic is not is_synthetic):
             raise ValueError("is_synthetic must be a boolean that matches the sender")
+        if manual is not None and not isinstance(manual, SQLiteManualWateringLog):
+            raise ValueError("manual must be the manual watering log")
         # The dose fits the pump flow only where a pump gives it; B2 pours by hand.
         if not advisory and not hydraulics.fits_part(schedule.dose_mm, part_s):
             raise ValueError("a timer dose must fit one dose part of the measured flow")
@@ -136,6 +141,7 @@ class BedTimer:
         self._decisions = decisions
         self._modes = modes
         self._advisory = advisory
+        self._manual = manual if advisory and bed == "A" and not is_synthetic else None
         self._limits = None if advisory else RunLimits(
             bed=bed, commands=sender.log, events=events, is_synthetic=is_synthetic)
         self._policy = policy
@@ -218,6 +224,13 @@ class BedTimer:
         """Record the dose to pour by hand; the mode cannot change meanwhile (#83's lock)."""
         try:
             with self._modes.sending(since=slot):
+                if self._manual is not None and any(
+                    slot <= pour.at <= now for pour in self._manual.read(self._bed)
+                ):
+                    self._record(now, slot, action="wait", reason=(
+                        f"slot {slot:%H:%M} already recorded as a manual pour; no further advice"
+                    ))
+                    return None
                 self._record(now, slot, action="advise", reason=(
                     f"{self._policy} dose for slot {slot:%H:%M} (≈ {self._schedule.dose_mm} mm, "
                     f"{self._ml:.0f} mL): advisory mode (B2), pour it by hand and record it "

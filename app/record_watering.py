@@ -9,6 +9,7 @@ import sqlite3
 import sys
 
 from app.ingest.contract import BEDS
+from app.settings import load_settings
 from app.storage.manual_watering import SQLiteManualWateringLog
 
 DEFAULT_DATABASE = Path("/app/data/suiz.sqlite")
@@ -18,6 +19,14 @@ def _milliliters(text: str) -> float:
     ml = float(text)
     if not isfinite(ml) or ml <= 0:
         raise argparse.ArgumentTypeError("ml must be positive and finite")
+    try:
+        limit = load_settings().max_manual_ml
+    except (OSError, ValueError) as error:
+        raise argparse.ArgumentTypeError(f"cannot read manual watering limit: {error}") from error
+    if limit is None:
+        raise argparse.ArgumentTypeError("missing [control] max_manual_ml in settings.toml")
+    if ml > limit:
+        raise argparse.ArgumentTypeError(f"ml must be at most {limit} mL")
     return ml
 
 

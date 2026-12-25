@@ -287,6 +287,26 @@ def test_advisory_mode_records_everything_and_never_asks_the_mcu_to_water(
     assert len(SQLiteEventLog(database).read_safety()) == 2
 
 
+def test_advisory_runtime_counts_a_pour_before_the_first_tick(database):
+    database.parent.mkdir(parents=True)
+    SQLiteMeasurementStore(database).initialize()
+    SQLiteDecisionLog(database).initialize()
+    SQLiteManualWateringLog(database).record("A", 170, at=AT_0805_TRT - timedelta(minutes=4))
+
+    bridge = FakeBridge()
+    stop, thread = run_in_background(database, bridge, AT_0805_TRT,
+                                     load_settings(DEFAULT_SETTINGS))
+    try:
+        wait_for(lambda: SQLiteDecisionLog(database).read(bed="A"))
+    finally:
+        finish(stop, thread)
+    decision, = SQLiteDecisionLog(database).read(bed="A")
+    assert decision.decision.action == "wait"
+    assert decision.decision.dose_mm is None
+    assert "already recorded" in decision.decision.reason
+    assert bridge.calls == [] and SQLiteCommandLog(database).read() == []
+
+
 def test_advisory_mode_advises_bed_a_once_per_slot_across_a_restart(database):
     """B2 (#103): bed A's 08:00 dose becomes one advice to pour, never a request."""
     for _ in range(2):
