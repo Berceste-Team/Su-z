@@ -347,21 +347,19 @@ footer p{max-width:80ch}
           <li>M1 canlı veri doğrulaması, DHT22 ve hortum delikleri tamamlandı (20 Aralık 2026): DHT22 gölgeliğiyle sera tavanına bağlandı (D12, 3,3 V, UNO_GND), hortum delikleri açıldı, 2 bozuk jumper değiştirildi, <code>~/Su-z</code> karta klonlanıp <code>deploy.sh</code> ile çalıştırıldı (SQLite + CSV aktif); <code>TANK_LOW</code> ve 4 L ile iki hatta kalıcı <code>tank=1</code> doğrulandı</li>
           <li>Güvenlik, yedekleme ve kararlılık iyileştirmeleri main'e alınıp karta yüklendi (21–24 Aralık 2026, <code>b3aadd0</code>): <code>measurement-only</code> modu (#83), pompa sırasında nem elemesi (#84), yedek doz bütçesi (#85), deploy öncesi sketch kontrolü (#86), 200 µs akış parazit süzgeci (#93), yeniden başlatma kilitleri (#94), MCU kontrol iş parçacığı ve watchdog (#97–#99), saat geri sıçraması (#100), <code>ENV</code> 150 sn tazelik (#91), günlük SQLite yedeği (#92) ve <code>keepalive</code> (#101)</li>
           <li>23–24 Aralık saha testleri ve 24→25 Aralık gece izlemesi tamamlandı: 60 sn <code>MAX_RUNTIME</code>, 3 sn <code>NO_FLOW</code> ve parazit süzgeci (B çalışırken A=0 darbe) doğrulandı; D10 jumper'ı değişti, MOSFET A sağlam çıktı (<code>5,10 V</code> giriş / <code>4,82 V</code> çıkış), arızalı Pompa A yedeğiyle değiştirilip su alındı. Ancak iki YF-S401 de düşük debide (<code>~0,14–0,21 L/dk</code>) ve <code>3,3 V</code>'ta tutarsız darbe saydı (A: 1–4 darbe → <code>NO_FLOW</code>; B: 23 Aralık ~700 darbe/L, 24 Aralık 26,3 sn / 60 mL / 30 darbe ≈ 500 darbe/L → <code>NO_FLOW</code>). 24 Aralık 22.20 – 25 Aralık 08.05 TR arasındaki <b>9,8 saatlik gece izlemesinde</b> <code>measurement-only</code> modunda <b>1784 ölçüm, 0 reset, 0 kopma</b> (<code>max_gap=60,1 sn</code>), <code>soil_st!=0: 0</code>, B'de kırpılmasız temiz nem aralığı (<code>5 cm %84–89</code>, <code>10 cm %70–73</code>) ve <code>00:00 UTC</code> otomatik CSV (144 KB) + SQLite yedeği (668 KB) doğrulandı</li>
-          <li><b>B2 sadeleştirme kararı alındı (25 Aralık 2026):</b> Sensör ve yazılım hattı tam kararlılık gösterdiğinden, takvimi riske atan akış sensörü/pompa/kova tesisatı deney dışı bırakıldı; karar-destek modu ve elle ölçülü sulama kaydı için yazılım görevi (#103) ile bütçe (#104) ve nem eşiği (#105) karar konuları açıldı</li>
+          <li><b>B2 sadeleştirme ve E5 parametre kararları alındı (25 Aralık 2026):</b> Sensör ve yazılım hattı tam kararlılık gösterdiğinden, takvimi riske atan akış sensörü/pompa/kova tesisatı deney dışı bırakıldı; karar-destek modu ve elle ölçülü sulama kaydı için yazılım görevi (#103; ilk parça <code>app.record_watering</code> PR #107 ile merge edildi) açıldı. 11 günlük E5 için Yatak B su bütçesi <b>23,4 mm (≈ 4,0 L)</b> (#104) ve nem eşiği <b>%40</b> (72 saat yalnızca üst sınır, yedek doz yalnızca iki sensör &gt;24 saat şüpheliyse; #105) 3/3 ekip onayıyla kesinleşti; ayar güncellemesi <a href="https://github.com/Berceste-Team/Su-z/issues/108">#108</a>'de</li>
         </ul>
         <h3 style="margin-top:22px">Sırada</h3>
         <ul class="check todo">
           <li>Balkondan 5 V adaptör, kovalar, pompalar, hortumlar ve akış sensörlerini söküp kaldırma (UNO Q + Ada 2 çalışır durumda kalır)</li>
-          <li>Yazılım: karar-destek modu, durum/öneri ekranı ve elle ölçülü sulama kayıt komutu (<a href="https://github.com/Berceste-Team/Su-z/issues/103">#103</a>)</li>
-          <li>Ekip kararları: 11 günlük B su bütçesi (<a href="https://github.com/Berceste-Team/Su-z/issues/104">#104</a>) ve Yatak B nem eşiği (<a href="https://github.com/Berceste-Team/Su-z/issues/105">#105</a>)</li>
-          <li>#103'ü karta yükleyip 1 tam karar + elle kayıt provasını yapma ve <b>26 Aralık'ta E5 (11 gün)</b> deneyini başlatma</li>
+          <li>Yazılım: karar-destek modu, durum/öneri ekranı (<a href="https://github.com/Berceste-Team/Su-z/issues/103">#103</a>) ve <code>app/settings.toml</code> 11 günlük bütçe güncellemesi (<a href="https://github.com/Berceste-Team/Su-z/issues/108">#108</a>)</li>
+          <li>#103 ve #108'i karta yükleyip 1 tam karar + elle kayıt provasını yapma ve <b>26 Aralık'ta E5 (11 gün)</b> deneyini başlatma</li>
         </ul>
       </div>
       <div>
         <h3>Henüz doğrulanmadı</h3>
         <ul class="check no">
           <li>B2 karar-destek modu ve <code>record_watering</code> elle sulama akışının kart üzerinde uçtan uca provası (#103)</li>
-          <li>11 günlük E5 bütçesi (#104) ve Yatak B nem eşiği (#105) nihai değerleri</li>
           <li><code>DHT22</code> sera tavanında öğle güneşi etkisi (gece 16,6–18,2 °C kararlı; gündüz tepe değerleri E5 boyunca izlenecek)</li>
         </ul>
       </div>
