@@ -356,9 +356,14 @@ class BedBRule:
         if settling is not None:  # the slot stays open; the timer is asked again next tick
             return self._wait(now, "guvenli_bekleme", {}, f"{level}: {settling}")
         over_budget = self._over_budget(self._backup.dose_mm, now, self._deliveries(now))
+        before = len(self._decisions.read(bed=BED, is_synthetic=self._is_synthetic))
         outcome = self._backup.tick(now, held_back=over_budget)
         if outcome is not None:
             return outcome
+        added = self._decisions.read(bed=BED, is_synthetic=self._is_synthetic)[before:]
+        if any(item.decision.policy == self._backup.policy and item.decision.action == "advise"
+               for item in added):
+            return None
         return self._wait(now, "guvenli_bekleme", {}, (
             f"{level}: no irrigation by the rule; backup dose at the timer slots (#14, #34)"
             + (f", held back now: {over_budget}" if over_budget else "")))
@@ -397,10 +402,17 @@ class BedBRule:
     def _deliveries(self, now: datetime) -> list[Delivery]:
         """Water bed B received (results), plus requests still waiting for a result.
 
-        A request that may have watered but has no result yet (late, lost, or not
-        stored) is counted at its full target, so the window cannot be overrun;
-        its result, once stored, replaces it with the measured pulses.
+        In B2 advisory mode (#103, #112), pumps and flow sensors are removed, so only
+        recorded manual pours count; pre-B2 pump tests in SQLite stay out of the budget.
+        In normal mode, a request that may have watered but has no result yet (late,
+        lost, or not stored) is counted at its full target, so the window cannot be
+        overrun; its result, once stored, replaces it with the measured pulses.
         """
+        if self._advisory:
+            if self._manual is None:
+                return []
+            return self._manual.history(
+                BED, area_m2=self._hydraulics.area_m2, now=now).deliveries
         results = {
             stored.result.req_id: stored
             for stored in self._events.read_results(is_synthetic=self._is_synthetic)
@@ -441,6 +453,8 @@ class BedBRule:
 
     def _last_accepted(self, now: datetime) -> datetime | None:
         """Latest bed B request that may have watered, or recorded pour."""
+        if self._advisory:
+            return max((pour.at for pour in self._pours(now)), default=None)
         return max([record.sent_at for record in self._may_have_watered(now, BED)]
                    + [pour.at for pour in self._pours(now)], default=None)
 
