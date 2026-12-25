@@ -142,14 +142,6 @@ def test_bed_a_dose_is_poured_up_to_two_hours_late(board, show, hour, minute, op
         assert "next advice at 27 Dec 18:00" in bed
 
 
-def test_the_next_slot_does_not_reopen_the_missed_dose(board, show):
-    """At 18:02 the timer may not have decided yet; the 08:00 dose stays skipped."""
-    board.timer.tick(SLOT_A)
-    bed = show(SLOT_A.replace(hour=18, minute=2))["A"]
-    assert "POUR" not in bed and "08:00 dose was not recorded by 10:00" in bed
-    assert "18:00 advice is not given yet" in bed
-
-
 def test_a_late_pour_that_was_recorded_is_not_called_skipped(board, show):
     board.timer.tick(SLOT_A)
     board.pour("A", 170, SLOT_A.replace(hour=10, minute=30))
@@ -355,9 +347,92 @@ def test_water_asked_from_the_mcu_counts_as_in_the_rule(board, show):
     assert f"{decision.inputs['remaining_mm']:.1f} of 23.4 mm left" in bed
 
 
-def test_normal_settings_give_no_advice_and_say_so(show):
-    screen = show(NOON, replace(SETTINGS, advisory=False))
+def test_normal_settings_give_no_advice_and_say_so(board, show):
+    """An advice from before the switch must not be poured on top of the pumps' water."""
+    board.timer.tick(SLOT_A)
+    board.decide_b(SLOT_A, DRY)
+    screen = show(SLOT_A + MINUTE, replace(SETTINGS, advisory=False))
     assert "pumps" in screen["head"]
+    for bed in ("A", "B"):
+        assert "POUR" not in screen[bed] and "record_watering" not in screen[bed]
+        assert "next advice" not in screen[bed]
+
+
+@pytest.mark.parametrize("hour, minute, begun", [(17, 59, False), (18, 0, True), (18, 1, True)])
+def test_the_next_slot_ends_the_dose_before_it(board, show, hour, minute, begun):
+    """Hilal's review of #111: the evening decision may come a few minutes after 18:00."""
+    board.timer.tick(SLOT_A)
+    bed = show(SLOT_A.replace(hour=hour, minute=minute))["A"]
+    assert "POUR" not in bed
+    assert ("18:00 advice is not given yet" in bed) is begun
+    assert ("08:00 dose was not recorded by 10:00" in bed) is not begun
+
+
+def test_the_evening_advice_replaces_the_morning_one(board, show):
+    board.timer.tick(SLOT_A)
+    evening = SLOT_A.replace(hour=18)
+    board.timer.tick(evening)
+    bed = show(evening + MINUTE)["A"]
+    assert bed.count("POUR") == 1 and "timer advice of 27 Dec 18:05" in bed
+
+
+@pytest.mark.parametrize("hour, minute, shown", [(17, 59, True), (18, 1, False)])
+def test_a_backup_dose_also_ends_at_the_next_slot(board, show, hour, minute, shown):
+    board.suspect_for_a_day(SLOT_A)
+    board.rule.tick(SLOT_A)
+    bed = show(SLOT_A.replace(hour=hour, minute=minute))["B"]
+    assert ("POUR 170 mL" in bed) is shown
+
+
+def test_maintenance_cancels_the_advice_from_before_it(board, show):
+    """Also when it began and ended between two decisions (Hilal's review of #111)."""
+    board.timer.tick(SLOT_A)
+    board.decide_b(SLOT_A, DRY)
+    board.modes.set_measurement_only(True, at=SLOT_A + MINUTE)
+    board.modes.set_measurement_only(False, at=SLOT_A + 2 * MINUTE)
+    screen = show(SLOT_A + 3 * MINUTE)
+    for bed in ("A", "B"):
+        assert "POUR" not in screen[bed]
+        assert ("advice of 27 Dec 08:05 (3 min ago) is cancelled: "
+                "measurement-only mode was on after it") in screen[bed]
+    assert "next advice at 27 Dec 18:00" in screen["A"]
+
+    board.rule.tick(SLOT_A + 5 * MINUTE)  # bed B is still dry: a new advice, not a wait
+    bed = show(SLOT_A + 6 * MINUTE)["B"]
+    assert "moisture rule advice of 27 Dec 08:10" in bed and "cancelled" not in bed
+
+
+def test_maintenance_after_a_waiting_decision_cancels_the_advice_too(board, show):
+    board.decide_b(NOON, DRY)
+    board.rule.tick(NOON + 5 * MINUTE)  # "waiting for a recorded pour"
+    board.modes.set_measurement_only(True, at=NOON + 6 * MINUTE)
+    board.modes.set_measurement_only(False, at=NOON + 7 * MINUTE)
+    bed = show(NOON + 8 * MINUTE)["B"]
+    assert "POUR" not in bed and "cancelled" in bed
+    assert "waiting for a recorded pour" not in bed
+
+
+def test_a_cancelled_dose_is_not_also_called_skipped(board, show):
+    board.timer.tick(SLOT_A)
+    board.modes.set_measurement_only(True, at=SLOT_A + MINUTE)
+    board.modes.set_measurement_only(False, at=SLOT_A + 2 * MINUTE)
+    bed = show(SLOT_A + timedelta(hours=3))["A"]
+    assert "cancelled" in bed and "skip it" not in bed
+
+
+def test_maintenance_before_the_advice_does_not_cancel_it(board, show):
+    board.modes.set_measurement_only(True, at=SLOT_A - 60 * MINUTE)
+    board.modes.set_measurement_only(False, at=SLOT_A - 30 * MINUTE)
+    board.timer.tick(SLOT_A)
+    assert "POUR 170 mL" in show(SLOT_A + MINUTE)["A"]
+
+
+def test_a_poured_advice_is_not_called_cancelled(board, show):
+    board.timer.tick(SLOT_A)
+    board.pour("A", 170, SLOT_A + MINUTE)
+    board.modes.set_measurement_only(True, at=SLOT_A + 2 * MINUTE)
+    board.modes.set_measurement_only(False, at=SLOT_A + 3 * MINUTE)
+    assert "cancelled" not in show(SLOT_A + 4 * MINUTE)["A"]
 
 
 def test_the_command_only_reads(board, show):

@@ -42,7 +42,8 @@ In advisory mode (B2, #103) there is no sender and no MCU limit to keep: where
 normal mode would ask, the rule records one advise decision with the dose in
 mm and mL, under #83's mode lock. Until a pour is recorded after it, later
 ticks record that the advice is still waiting instead of advising again; any
-other decision in between (wet soil, settle, budget) drops it. The backup dose
+other decision in between (wet soil, settle, budget) drops it, and so does
+measurement-only mode, also when it began and ended between two ticks. The backup dose
 is advised at the timer slots the same way. The two do not wait for each
 other: an advice holds no water until its pour is recorded, so only the
 latest open advice is to be poured.
@@ -325,7 +326,8 @@ class BedBRule:
         """When the advice still waiting for a pour was given, if there is one.
 
         Open: the latest rule decision is an advice, or a wait that kept one open,
-        and no bed B pour was recorded after it.
+        and since it was given no bed B pour was recorded and measurement-only mode
+        was not on, however briefly (Hilal's review of #111).
         """
         stored = [item.decision for item in self._decisions.read(
             bed=BED, is_synthetic=self._is_synthetic) if item.decision.policy == POLICY]
@@ -339,6 +341,8 @@ class BedBRule:
         else:
             return None
         if any(pour.at >= advised_at for pour in self._pours(now)):
+            return None
+        if self._modes.measurement_only_during(advised_at, now):
             return None
         return advised_at
 

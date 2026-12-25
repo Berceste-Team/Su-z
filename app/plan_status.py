@@ -5,7 +5,9 @@
 
 It only reads the runtime's database. An advice is shown until a pour of that
 bed is recorded (app.record_watering) or a later decision replaces it, so there
-is at most one per bed: the one to pour. The budget is computed at the time of
+is at most one per bed: the one to pour. A timer dose also ends when the next
+slot begins, and measurement-only mode cancels every advice from before it, also
+after a short maintenance (Hilal's review of #111). The budget is computed at the time of
 the command, with the rule's own water history, so a pour counts at once.
 
 The text is plain ASCII: a terminal inside the container may not show more.
@@ -84,7 +86,8 @@ class _Screen:
         self._tz = settings.timer.tz
         self._store = SQLiteMeasurementStore(database)
         self._manual = SQLiteManualWateringLog(database)
-        self._changes = SQLiteModeLog(database).read()
+        self._modes = SQLiteModeLog(database)
+        self._changes = self._modes.read()
         log = SQLiteDecisionLog(database)
         self._decisions = {
             bed: [item.decision for item in log.read(bed=bed) if item.decision.decided_at <= now]
@@ -132,18 +135,14 @@ class _Screen:
     def _advice(self, bed: str) -> list[str]:
         if self._measurement_only:
             return ["  Nothing to pour: measurement-only mode"]
+        if not self._settings.advisory:
+            return ["  Nothing to pour by hand: normal mode"]
         decisions, pours = self._decisions[bed], self._pours[bed]
         advice = open_advice(decisions, pours)
-        skipped = None
-        if advice is not None and advice.policy == "timer":
-            # Poured up to grace late, like the timer's own missed slots (25 Dec 2026).
-            slot = self._settings.timer.latest_slot(advice.decided_at)
-            deadline = slot + self._settings.timer.grace
-            if self._now > deadline:
-                skipped = (f"  The {slot:%H:%M} dose was not recorded by {deadline:%H:%M}: skip it "
-                           "(if you poured it in time, record it now)")
-                advice = None
-        if advice is not None:
+        if advice is not None and self._slot_is_over(advice):
+            advice = None
+        ended = None if advice is None else self._why_ended(advice)
+        if advice is not None and ended is None:
             ml = advice.inputs["ml"]
             kind = _KINDS[advice.policy]
             lines = [
@@ -153,7 +152,7 @@ class _Screen:
                 f"--bed {bed} --ml {ml:.0f}",
             ]
             if advice.policy == "timer":
-                lines[0] += f"; pour it by {deadline:%H:%M}"
+                lines[0] += f"; pour it by {self._deadline(advice):%H:%M}"
             # The rule's own waits only repeat its advice; a backup advice's say why.
             if advice.policy == "backup_dose" and decisions[-1] is not advice:
                 lines.append(f"  Last decision: {_ascii(decisions[-1].reason)}")
@@ -161,13 +160,36 @@ class _Screen:
         lines = ["  Nothing to pour now"]
         if bed == self._settings.timer_bed:
             lines[0] += f"; {self._next_advice(decisions)}"
-        if skipped is not None:
-            lines.append(skipped)
+        if ended is not None:
+            lines.append(ended)
+            return lines
         # A decision from before the latest pour no longer describes the bed.
         if decisions and not any(pour.at >= decisions[-1].decided_at for pour in pours):
             if decisions[-1].action != "advise":
                 lines.append(f"  Last decision: {_ascii(decisions[-1].reason)}")
         return lines
+
+    def _slot_is_over(self, advice: Decision) -> bool:
+        """A timer or backup dose is not made up once the next slot has begun."""
+        slot = advice.inputs.get("slot")
+        return slot is not None and (
+            datetime.fromisoformat(slot) != self._settings.timer.latest_slot(self._now))
+
+    def _deadline(self, advice: Decision) -> datetime:
+        """Bed A's dose is poured up to grace late, like the timer's slots (25 Dec 2026)."""
+        slot = datetime.fromisoformat(advice.inputs["slot"]).astimezone(self._tz)
+        return slot + self._settings.timer.grace
+
+    def _why_ended(self, advice: Decision) -> str | None:
+        """Why the advice must no longer be poured, or None if it still stands."""
+        if self._modes.measurement_only_during(advice.decided_at, self._now):
+            return (f"  The {_KINDS[advice.policy]} advice of {self._at(advice.decided_at)} "
+                    "is cancelled: measurement-only mode was on after it")
+        if advice.policy == "timer" and self._now > (deadline := self._deadline(advice)):
+            slot = deadline - self._settings.timer.grace
+            return (f"  The {slot:%H:%M} dose was not recorded by {deadline:%H:%M}: skip it "
+                    "(if you poured it in time, record it now)")
+        return None
 
     def _next_advice(self, decisions: Sequence[Decision]) -> str:
         schedule = self._settings.timer

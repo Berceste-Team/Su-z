@@ -149,6 +149,7 @@ Pompalar söküldüğü için kart MCU'ya sulama isteği göndermez; ne kadar su
   - Komutun yazdığı saate bakın: bugünkü suyu hiç kaydetmediyseniz son kayıt dünküdür ve o değişir.
   - Yanlış kayıt silinmez; veritabanında iptal edilmiş olarak (`manual_watering_cancellations`) durur, bütçeye ve bekleme süresine girmez. Analizde de yalnızca iptal edilmemiş kayıtlar kullanılır.
 - **Ölçüm modunda (`measurement-only`) öneri çıkmaz.** Mod 08:00 ya da 18:00'de ölçüm modundaysa, sonradan `normal`'e dönülse bile Yatak A'nın o saatteki dozu önerilmez.
+- **Öneri çıktıysa önce suyu döküp kaydedin, sonra bakıma geçin.** Su kaydedilmeden ölçüm moduna geçilirse, kısa süreli de olsa bekleyen öneri iptal olur (Hilal'in #111 incelemesi). Yatak A'nın o dozu yeniden önerilmez; Yatak B hâlâ kuruysa bir sonraki kararda yeni öneri çıkar.
 - Uygulama sulama saatinden sonraki 2 saat (`grace_min`) boyunca kapalı kalırsa A'nın o dozu kaçırılmış sayılır, sonradan önerilmez.
 - **Yatak A'nın dozu en geç 2 saat gecikmeyle dökülür (25 Aralık 2026):** 08:00 dozu 10:00'a, 18:00 dozu 20:00'ye kadar. Sonrasında `plan_status` dozu göstermez, atlandığını yazar; o doz dökülmez ve sonraki dozla birleştirilmez. Gerekçe: kaçırılan sulama saatleri için kodda zaten aynı sınır var (`grace_min`, #55). Yatak B'nin önerisinde bu sınır yoktur; ölçülen neme dayanır ve kural değiştirene kadar geçerlidir.
 
