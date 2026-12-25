@@ -61,6 +61,3 @@ arduino-app-cli app restart user:suiz      # start | stop
 ## Dikkat
 
 - 23 Aralık öncesinin karttaki yedeği: `~/yedek-20261223`.
-- Bilgisayardaki 21 Aralık'tan kalma 5 dosyalık eski taslak `git stash` altında
-  (`21-aralik-belge-taslagi-yedek`) saklandı; içeriği 23 Aralık `#96` ve 25 Aralık B2 belgeleriyle
-  güncellendi.
