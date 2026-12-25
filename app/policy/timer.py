@@ -81,10 +81,14 @@ class TimerSchedule:
     dose_mm: float = 1.0
     grace: timedelta = timedelta(hours=2)
     tz: tzinfo = TURKEY
+    end: datetime | None = None  # no slot from here on (E5 ends before the harvest)
 
     def __post_init__(self) -> None:
         if not isinstance(self.tz, tzinfo):
             raise ValueError("tz must be a tzinfo")
+        if self.end is not None and (
+                not isinstance(self.end, datetime) or self.end.utcoffset() is None):
+            raise ValueError("end must be a timezone-aware datetime")
         times = self.times
         if (not isinstance(times, tuple) or not times
                 or any(not isinstance(t, time) or t.tzinfo is not None for t in times)):
@@ -103,14 +107,15 @@ class TimerSchedule:
         object.__setattr__(self, "times", tuple(ordered))
 
     def latest_slot(self, now: datetime) -> datetime | None:
-        """The most recent slot at or before now, in the schedule's time zone."""
+        """The most recent slot at or before now and before the end, in the schedule's zone."""
         local = now.astimezone(self.tz)
         candidates = [
             datetime.combine(day, slot, tzinfo=self.tz)
             for day in (local.date() - timedelta(days=1), local.date())
             for slot in self.times
         ]
-        past = [slot for slot in candidates if slot <= local]
+        past = [slot for slot in candidates
+                if slot <= local and (self.end is None or slot < self.end)]
         return max(past) if past else None
 
 

@@ -67,14 +67,15 @@ def _keeps_open(decision: Decision, advice: Decision) -> bool:
     return decision.state == "guvenli_bekleme"
 
 
-def next_slot(schedule: TimerSchedule, now: datetime) -> datetime:
-    """The first timer slot after now."""
+def next_slot(schedule: TimerSchedule, now: datetime) -> datetime | None:
+    """The first timer slot after now, or None once the schedule has ended."""
     local = now.astimezone(schedule.tz)
-    return min(
+    slot = min(
         slot for day in (local.date(), local.date() + timedelta(days=1))
         for slot in (datetime.combine(day, at, tzinfo=schedule.tz) for at in schedule.times)
         if slot > local
     )
+    return slot if schedule.end is None or slot < schedule.end else None
 
 
 class _Screen:
@@ -146,7 +147,9 @@ class _Screen:
             return ["  Nothing to pour by hand: normal mode"]
         decisions, pours = self._decisions[bed], self._pours[bed]
         advice = open_advice(decisions, pours)
-        if advice is not None and self._slot_is_over(advice):
+        end = self._settings.timer.end  # bed B's budget ends at the same time
+        if advice is not None and (
+                self._slot_is_over(advice) or (end is not None and self._now >= end)):
             advice = None
         ended = None if advice is None else self._why_ended(advice)
         if advice is not None and ended is None:
@@ -201,10 +204,15 @@ class _Screen:
     def _next_advice(self, decisions: Sequence[Decision]) -> str:
         schedule = self._settings.timer
         slot = schedule.latest_slot(self._now)
-        decided = bool(decisions) and decisions[-1].decided_at >= slot
-        if not decided and self._now - slot <= schedule.grace:  # the loop's next tick gives it
+        waiting = slot is not None and not (
+            decisions and decisions[-1].decided_at >= slot)
+        if waiting and self._now - slot <= schedule.grace:  # the loop's next tick gives it
             return f"the {slot:%H:%M} advice is not given yet, look again in a few minutes"
-        return f"next advice at {next_slot(schedule, self._now):%d %b %H:%M}"
+        upcoming = next_slot(schedule, self._now)
+        if upcoming is None:
+            return ("no more advice: the schedule ends at "
+                    f"{schedule.end.astimezone(self._tz):%d %b %H:%M}")
+        return f"next advice at {upcoming:%d %b %H:%M}"
 
     def _recent(self, bed: str) -> list[Measurement]:
         return [

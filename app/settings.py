@@ -131,7 +131,7 @@ def load_settings(path: Path = DEFAULT_SETTINGS) -> Settings:
         bed: BedHydraulics(**_table(beds[bed], _BED_KEYS, f"[beds.{bed}]")) for bed in BEDS
     }
 
-    timer = _table(data["timer"], _TIMER_KEYS, "[timer]")
+    timer = _table(data["timer"], _TIMER_KEYS, "[timer]", optional={"end"})
     if timer["bed"] not in BEDS:
         raise ValueError(f"[timer] bed must be one of {BEDS}")
     if not isinstance(timer["times"], list):
@@ -140,6 +140,7 @@ def load_settings(path: Path = DEFAULT_SETTINGS) -> Settings:
         times=tuple(_clock_time(value) for value in timer["times"]),
         dose_mm=timer["dose_mm"],
         grace=timedelta(minutes=_whole(timer["grace_min"], "[timer] grace_min")),
+        end=timer.get("end"),  # TimerSchedule requires a UTC offset
     )
     # A dose part must fit the pump flow only when a pump gives it (B2: poured by hand).
     if not advisory and not hydraulics[timer["bed"]].fits_part(schedule.dose_mm, DEFAULT_PART_S):

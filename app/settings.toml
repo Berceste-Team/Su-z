@@ -39,6 +39,8 @@ bed = "A"
 times = ["08:00", "18:00"]
 dose_mm = 1.0
 grace_min = 120
+# No slot from here on: E5 ends on 5 Jan and the harvest is on 6 Jan (same as budget_end).
+end = 2027-01-06T00:00:00+03:00
 
 # Bed B rule (#34, README §7.5). One dose part per request: 2.0 mm ≈ 340 mL ≈ 50 s at
 # 0.41 L/min (#11). After an accepted request, wait settle_min for the soil to respond.
