@@ -62,7 +62,7 @@ class Board:
         return BedTimer(
             bed=bed, schedule=SETTINGS.timer, hydraulics=SETTINGS.hydraulics[bed], sender=None,
             decisions=self.decisions, events=self.events, modes=self.modes, policy=policy,
-            is_synthetic=False, advisory=True)
+            is_synthetic=False, advisory=True, manual=self.manual)
 
     def read(self, bed, at, adc, *, status=0, is_synthetic=False):
         self.seq += 1
@@ -162,6 +162,19 @@ def test_a_cancelled_pour_brings_the_advice_back(board, show):
     assert "POUR" not in show(SLOT_A + 2 * MINUTE)["A"]
     board.manual.cancel_last("A", at=SLOT_A + 3 * MINUTE)
     assert "POUR 170 mL" in show(SLOT_A + 4 * MINUTE)["A"]
+
+
+def test_cancelling_an_early_pour_says_the_advice_is_coming(board, show):
+    """The wait written for the wrong entry must not point to the evening dose."""
+    board.pour("A", 170, SLOT_A - 4 * MINUTE)
+    board.timer.tick(SLOT_A)
+    bed = show(SLOT_A + MINUTE)["A"]
+    assert "already recorded" in bed and "next advice at 27 Dec 18:00" in bed
+    board.manual.cancel_last("A", at=SLOT_A + 2 * MINUTE)
+    bed = show(SLOT_A + 3 * MINUTE)["A"]
+    assert "already recorded" not in bed and "08:00 advice is not given yet" in bed
+    board.timer.tick(SLOT_A + 10 * MINUTE)
+    assert "POUR 170 mL" in show(SLOT_A + 11 * MINUTE)["A"]
 
 
 def test_a_corrected_pour_corrects_the_budget(board, show):

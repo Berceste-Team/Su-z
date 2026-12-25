@@ -786,3 +786,49 @@ def test_real_pours_do_not_affect_synthetic_advice(logs, manual):
     manual.record("A", 170, at=at(18, 8, 1))
     make_advisor(logs, manual=manual).tick(at(18, 8, 5))
     assert advice_of(logs)[0].action == "advise"
+
+
+def test_a_cancelled_early_pour_reopens_its_slot(logs, manual):
+    """Wrong entry at 08:01, wait at 08:05, cancelled at 08:07: advised at 08:15, once."""
+    manual.record("A", 170, at=at(18, 8, 1))
+    make_advisor(logs, synthetic=False, manual=manual).tick(at(18, 8, 5))
+    manual.cancel_last("A", at=at(18, 8, 7))
+    for minute in (15, 25):
+        make_advisor(logs, synthetic=False, manual=manual).tick(at(18, 8, minute))
+    assert [d.action for d in advice_of(logs, synthetic=False)] == ["wait", "advise"]
+
+
+def test_a_corrected_or_replaced_early_pour_keeps_its_slot_closed(logs, manual):
+    manual.record("A", 17, at=at(18, 8, 1))
+    advisor = make_advisor(logs, synthetic=False, manual=manual)
+    advisor.tick(at(18, 8, 5))
+    manual.correct_last("A", 170, at=at(18, 8, 7))
+    advisor.tick(at(18, 8, 15))
+    manual.cancel_last("A", at=at(18, 8, 16))
+    manual.record("A", 170, at=at(18, 8, 17))
+    advisor.tick(at(18, 8, 25))
+    assert [d.action for d in advice_of(logs, synthetic=False)] == ["wait"]
+
+
+def test_an_early_pour_cancelled_after_grace_is_a_missed_slot(logs, manual):
+    manual.record("A", 170, at=at(18, 8, 1))
+    advisor = make_advisor(logs, synthetic=False, manual=manual)
+    advisor.tick(at(18, 8, 5))
+    manual.cancel_last("A", at=at(18, 10, 5))
+    for minute in (15, 25):
+        advisor.tick(at(18, 10, minute))
+    decisions = advice_of(logs, synthetic=False)
+    assert [d.action for d in decisions] == ["wait", "wait"]
+    assert "missed slot 08:00: its manual pour was cancelled" in decisions[-1].reason
+
+
+def test_measurement_only_still_skips_a_reopened_slot(logs, manual):
+    manual.record("A", 170, at=at(18, 8, 1))
+    advisor = make_advisor(logs, synthetic=False, manual=manual)
+    advisor.tick(at(18, 8, 5))
+    manual.cancel_last("A", at=at(18, 8, 7))
+    modes_of(logs).set_measurement_only(True, at=at(18, 8, 8))
+    advisor.tick(at(18, 8, 15))
+    decisions = advice_of(logs, synthetic=False)
+    assert [d.action for d in decisions] == ["wait", "wait"]
+    assert "measurement-only" in decisions[-1].reason
