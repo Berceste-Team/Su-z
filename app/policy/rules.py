@@ -138,14 +138,22 @@ def bed_b_water(
     events: SQLiteEventLog,
     manual: SQLiteManualWateringLog | None,
     is_synthetic: bool,
+    advisory: bool = False,
 ) -> list[Delivery]:
     """Water bed B received (results, pours), plus requests still waiting for a result.
 
-    A request that may have watered but has no result yet (late, lost, or not
-    stored) is counted at its full target, so the window cannot be overrun;
-    its result, once stored, replaces it with the measured pulses. The rule and
-    the status command (app.plan_status) share this, so they show one budget.
+    In B2 advisory mode (#103, #112), pumps and flow sensors are removed, so only
+    recorded manual pours count; pre-B2 pump tests in SQLite stay out of the budget.
+    In normal mode, a request that may have watered but has no result yet (late,
+    lost, or not stored) is counted at its full target, so the window cannot be
+    overrun; its result, once stored, replaces it with the measured pulses. The
+    rule and the status command (app.plan_status) share this, so they show one budget.
     """
+    if advisory:
+        if manual is None:
+            return []
+        return manual.history(BED, area_m2=hydraulics.area_m2, now=now).deliveries
+
     def delivery(at: datetime, pulses: int) -> Delivery:
         return Delivery(at=at, bed=BED, mm=hydraulics.pulses_to_mm(pulses),
                         backup=False, is_synthetic=is_synthetic)
@@ -408,9 +416,14 @@ class BedBRule:
         if settling is not None:  # the slot stays open; the timer is asked again next tick
             return self._wait(now, "guvenli_bekleme", {}, f"{level}: {settling}")
         over_budget = self._over_budget(self._backup.dose_mm, now, self._deliveries(now))
+        before = len(self._decisions.read(bed=BED, is_synthetic=self._is_synthetic))
         outcome = self._backup.tick(now, held_back=over_budget)
         if outcome is not None:
             return outcome
+        added = self._decisions.read(bed=BED, is_synthetic=self._is_synthetic)[before:]
+        if any(item.decision.policy == self._backup.policy and item.decision.action == "advise"
+               for item in added):
+            return None
         return self._wait(now, "guvenli_bekleme", {}, (
             f"{level}: no irrigation by the rule; backup dose at the timer slots (#14, #34)"
             + (f", held back now: {over_budget}" if over_budget else "")))
@@ -449,7 +462,7 @@ class BedBRule:
     def _deliveries(self, now: datetime) -> list[Delivery]:
         return bed_b_water(now, hydraulics=self._hydraulics, commands=self._commands,
                            events=self._events, manual=self._manual,
-                           is_synthetic=self._is_synthetic)
+                           is_synthetic=self._is_synthetic, advisory=self._advisory)
 
     def _may_have_watered(self, now: datetime, bed: str) -> list[CommandRecord]:
         return _requests_that_may_have_watered(self._commands, now, bed, self._is_synthetic)
@@ -464,6 +477,8 @@ class BedBRule:
 
     def _last_accepted(self, now: datetime) -> datetime | None:
         """Latest bed B request that may have watered, or recorded pour."""
+        if self._advisory:
+            return max((pour.at for pour in self._pours(now)), default=None)
         return max([record.sent_at for record in self._may_have_watered(now, BED)]
                    + [pour.at for pour in self._pours(now)], default=None)
 
