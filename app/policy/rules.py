@@ -42,7 +42,8 @@ In advisory mode (B2, #103) there is no sender and no MCU limit to keep: where
 normal mode would ask, the rule records one advise decision with the dose in
 mm and mL, under #83's mode lock. Until a pour is recorded after it, later
 ticks record that the advice is still waiting instead of advising again; any
-other decision in between (wet soil, settle, budget) drops it. The backup dose
+other decision in between (wet soil, settle, budget) drops it, and so does
+measurement-only mode, also when it began and ended between two ticks. The backup dose
 is advised at the timer slots the same way. The two do not wait for each
 other: an advice holds no water until its pour is recorded, so only the
 latest open advice is to be poured.
@@ -117,6 +118,54 @@ class BedBConfig:
             _positive(name, getattr(self, name))
         if not isinstance(self.budget, WaterBudget) or self.budget.bed != BED:
             raise ValueError("budget must be bed B's WaterBudget")
+
+
+def _requests_that_may_have_watered(
+    commands: SQLiteCommandLog, now: datetime, bed: str, is_synthetic: bool,
+) -> list[CommandRecord]:
+    """A bed's irrigate requests sent by now that were not rejected or left unsent."""
+    return [
+        record for record in commands.read(is_synthetic=is_synthetic)
+        if record.bed == bed and record.sent_at <= now and may_have_watered(record)
+    ]
+
+
+def bed_b_water(
+    now: datetime,
+    *,
+    hydraulics: BedHydraulics,
+    commands: SQLiteCommandLog,
+    events: SQLiteEventLog,
+    manual: SQLiteManualWateringLog | None,
+    is_synthetic: bool,
+) -> list[Delivery]:
+    """Water bed B received (results, pours), plus requests still waiting for a result.
+
+    A request that may have watered but has no result yet (late, lost, or not
+    stored) is counted at its full target, so the window cannot be overrun;
+    its result, once stored, replaces it with the measured pulses. The rule and
+    the status command (app.plan_status) share this, so they show one budget.
+    """
+    def delivery(at: datetime, pulses: int) -> Delivery:
+        return Delivery(at=at, bed=BED, mm=hydraulics.pulses_to_mm(pulses),
+                        backup=False, is_synthetic=is_synthetic)
+
+    results = {
+        stored.result.req_id: stored
+        for stored in events.read_results(is_synthetic=is_synthetic)
+        if stored.result.bed == BED and stored.received_at <= now
+    }
+    # The budget counts backup water like any other (#34, 7 Dec 2026), so the
+    # backup flag does not change a decision; reports read it from the decision log.
+    water = [delivery(stored.received_at, stored.result.pulses) for stored in results.values()]
+    water += [
+        delivery(record.sent_at, record.target_pulses)
+        for record in _requests_that_may_have_watered(commands, now, BED, is_synthetic)
+        if record.req_id not in results
+    ]
+    if manual is not None:  # measured pours, in mm of this bed's area (B2, #103)
+        water += manual.history(BED, area_m2=hydraulics.area_m2, now=now).deliveries
+    return water
 
 
 class BedBRule:
@@ -277,7 +326,8 @@ class BedBRule:
         """When the advice still waiting for a pour was given, if there is one.
 
         Open: the latest rule decision is an advice, or a wait that kept one open,
-        and no bed B pour was recorded after it.
+        and since it was given no bed B pour was recorded and measurement-only mode
+        was not on, however briefly (Hilal's review of #111).
         """
         stored = [item.decision for item in self._decisions.read(
             bed=BED, is_synthetic=self._is_synthetic) if item.decision.policy == POLICY]
@@ -291,6 +341,8 @@ class BedBRule:
         else:
             return None
         if any(pour.at >= advised_at for pour in self._pours(now)):
+            return None
+        if self._modes.measurement_only_during(advised_at, now):
             return None
         return advised_at
 
@@ -395,41 +447,12 @@ class BedBRule:
     # --- water history -------------------------------------------------------
 
     def _deliveries(self, now: datetime) -> list[Delivery]:
-        """Water bed B received (results), plus requests still waiting for a result.
-
-        A request that may have watered but has no result yet (late, lost, or not
-        stored) is counted at its full target, so the window cannot be overrun;
-        its result, once stored, replaces it with the measured pulses.
-        """
-        results = {
-            stored.result.req_id: stored
-            for stored in self._events.read_results(is_synthetic=self._is_synthetic)
-            if stored.result.bed == BED and stored.received_at <= now
-        }
-        # The budget counts backup water like any other (#34, 7 Dec 2026), so the
-        # backup flag does not change a decision; reports read it from the decision log.
-        deliveries = [
-            self._delivery(stored.received_at, stored.result.pulses) for stored in results.values()
-        ]
-        deliveries += [
-            self._delivery(record.sent_at, record.target_pulses)
-            for record in self._may_have_watered(now, BED) if record.req_id not in results
-        ]
-        if self._manual is not None:  # measured pours, in mm of this bed's area (B2, #103)
-            deliveries += self._manual.history(
-                BED, area_m2=self._hydraulics.area_m2, now=now).deliveries
-        return deliveries
-
-    def _delivery(self, at: datetime, pulses: int) -> Delivery:
-        return Delivery(at=at, bed=BED, mm=self._hydraulics.pulses_to_mm(pulses),
-                        backup=False, is_synthetic=self._is_synthetic)
+        return bed_b_water(now, hydraulics=self._hydraulics, commands=self._commands,
+                           events=self._events, manual=self._manual,
+                           is_synthetic=self._is_synthetic)
 
     def _may_have_watered(self, now: datetime, bed: str) -> list[CommandRecord]:
-        """A bed's irrigate requests sent by now that were not rejected or left unsent."""
-        return [
-            record for record in self._commands.read(is_synthetic=self._is_synthetic)
-            if record.bed == bed and record.sent_at <= now and may_have_watered(record)
-        ]
+        return _requests_that_may_have_watered(self._commands, now, bed, self._is_synthetic)
 
     def _settling(self, now: datetime) -> str | None:
         """Why a new dose must wait for the soil to respond to the last water, if it must."""
