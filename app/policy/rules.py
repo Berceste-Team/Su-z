@@ -11,10 +11,12 @@ Every decision period:
    and is no sensor fault. Runs come from the command log and the MCU results,
    since pump_on shows only the reading's own bed.
    - One probe suspect: decide with the healthy one.
-   - Both suspect: Güvenli Bekleme, no irrigation. If no healthy reading came
-     for backup_after (24 h), the backup dose is given at bed A's timer slots
-     (#14, #34) if it fits the budget and the 72-hour window like any other
-     dose (team decision, 20 Dec 2026); if not, the slot is skipped with a warning.
+   - Both suspect: Güvenli Bekleme, no irrigation. Once more than backup_after
+     (24 h, #105) has passed since the first suspect reading, the backup dose is
+     given at bed A's timer slots (#14, #34) if it fits the budget and the
+     72-hour window like any other dose (team decision, 20 Dec 2026); if not,
+     the slot is skipped with a warning. Within settle of the last water it
+     waits and the slot stays open (Hilal's review of #110).
 2. Moisture: the mean relative moisture of the healthy probes, from their
    measured dry/wet calibration (E1).
 3. At or below the threshold, one dose part is asked if
@@ -31,6 +33,19 @@ goes out, so the trail survives a storage error; the MCU answer is in the
 command log. BUSY keeps the decision open: the next tick's request joins it.
 Any other answer, or none stored, is not resent; settle and the budget
 reservation hold back a new request.
+
+Measured manual pours (app.record_watering, B2, #103) are bed B's real water
+in both modes: they count in the budget, the 72-hour window and settle. They
+are never mixed into a synthetic run (AGENTS.md code rule 4).
+
+In advisory mode (B2, #103) there is no sender and no MCU limit to keep: where
+normal mode would ask, the rule records one advise decision with the dose in
+mm and mL, under #83's mode lock. Until a pour is recorded after it, later
+ticks record that the advice is still waiting instead of advising again; any
+other decision in between (wet soil, settle, budget) drops it. The backup dose
+is advised at the timer slots the same way. The two do not wait for each
+other: an advice holds no water until its pour is recorded, so only the
+latest open advice is to be poured.
 """
 
 from collections.abc import Mapping
@@ -55,6 +70,7 @@ from app.quality.checks import check_soil
 from app.storage.commands import CommandRecord, SQLiteCommandLog
 from app.storage.decisions import Decision, SQLiteDecisionLog
 from app.storage.events import SQLiteEventLog
+from app.storage.manual_watering import SQLiteManualWateringLog
 from app.storage.measurement import Measurement
 from app.storage.mode import MeasurementOnlyActive, SQLiteModeLog
 from app.storage.sqlite import SQLiteMeasurementStore
@@ -116,15 +132,31 @@ class BedBRule:
         commands: SQLiteCommandLog,
         decisions: SQLiteDecisionLog,
         modes: SQLiteModeLog,
-        sender: CommandSender,
+        sender: CommandSender | None,
         backup: BedTimer,
         is_synthetic: bool,
+        manual: SQLiteManualWateringLog | None = None,
+        advisory: bool = False,
     ) -> None:
-        if type(is_synthetic) is not bool or sender.is_synthetic is not is_synthetic:
+        if type(advisory) is not bool:
+            raise ValueError("advisory must be a boolean")
+        if advisory is not (sender is None):
+            raise ValueError("normal mode needs a sender; advisory mode must have no sender")
+        if type(is_synthetic) is not bool or (
+                sender is not None and sender.is_synthetic is not is_synthetic):
             raise ValueError("is_synthetic must be a boolean that matches the sender")
         if backup.bed != BED or backup.policy != "backup_dose":
             raise ValueError("backup must be bed B's backup_dose timer")
-        if not hydraulics.fits_part(config.dose_mm, DEFAULT_PART_S):
+        if backup.advisory is not advisory:
+            raise ValueError("the backup timer must be in the same mode as the rule")
+        if manual is not None and not isinstance(manual, SQLiteManualWateringLog):
+            raise ValueError("manual must be the manual watering log")
+        if advisory and manual is None:
+            raise ValueError("advisory mode needs the manual watering log")
+        if advisory and is_synthetic:
+            raise ValueError("advisory mode decides from real pours only")
+        # The dose fits the pump flow only where a pump gives it; B2 pours by hand.
+        if not advisory and not hydraulics.fits_part(config.dose_mm, DEFAULT_PART_S):
             raise ValueError("dose_mm must fit one dose part of the measured flow")
         self._config = config
         self._hydraulics = hydraulics
@@ -133,13 +165,17 @@ class BedBRule:
         self._commands = commands
         self._decisions = decisions
         self._modes = modes
-        self._limits = RunLimits(bed=BED, commands=commands, events=events,
-                                 is_synthetic=is_synthetic)
+        self._limits = None if advisory else RunLimits(
+            bed=BED, commands=commands, events=events, is_synthetic=is_synthetic)
         self._sender = sender
         self._backup = backup
         self._is_synthetic = is_synthetic
-        self._pulses = hydraulics.mm_to_pulses(config.dose_mm)
-        self._max_run_s = max_run_s_for(hydraulics, config.dose_mm)
+        # Pours are real water; a synthetic run never sees them (AGENTS.md code rule 4).
+        self._manual = None if is_synthetic else manual
+        self._advisory = advisory
+        self._ml = hydraulics.mm_to_ml(config.dose_mm)
+        self._pulses = None if advisory else hydraulics.mm_to_pulses(config.dose_mm)
+        self._max_run_s = None if advisory else max_run_s_for(hydraulics, config.dose_mm)
 
     def tick(self, now: datetime) -> CommandOutcome | None:
         if not isinstance(now, datetime) or now.utcoffset() is None:
@@ -187,16 +223,16 @@ class BedBRule:
 
         if moisture > self._config.threshold_pct:
             return self._wait(now, "normal", inputs, f"{level}: above the threshold")
-        last = self._last_accepted(now)
-        if last is not None and now - last < self._config.settle:
-            return self._wait(now, "izleme", inputs, (
-                f"{level}: last request at {last:%H:%M} UTC, waiting {self._config.settle} "
-                "for the soil to respond"))
+        settling = self._settling(now)
+        if settling is not None:
+            return self._wait(now, "izleme", inputs, f"{level}: {settling}")
         over_budget = self._over_budget(self._config.dose_mm, now, deliveries)
         if over_budget is not None:
             state = "kritik_su" if self._config.dose_mm > inputs["remaining_mm"] else None
             return self._wait(now, state, inputs, f"{level}: {over_budget}")
 
+        if self._advisory:
+            return self._advise(now, inputs, level)
         limited = self._limits.reason(now, self._pulses)
         if limited is not None:
             logger.warning("Bed %s dose held back: %s", BED, limited)
@@ -215,6 +251,48 @@ class BedBRule:
             )
         except MeasurementOnlyActive:  # maintenance since the check at the start
             return self._wait(now, None, inputs, MEASUREMENT_ONLY_REASON)
+
+    def _advise(self, now: datetime, inputs: dict, level: str) -> None:
+        """Advise one dose to pour by hand, unless an earlier advice still waits for it."""
+        advised_at = self._open_advice(now)
+        if advised_at is not None:
+            return self._wait(now, "sulama", {**inputs, "advised_at": advised_at.isoformat()}, (
+                f"{level}: the advice of {advised_at:%H:%M} UTC ({self._ml:.0f} mL) is "
+                "waiting for a recorded pour; not advised again"))
+        try:
+            with self._modes.sending(since=now):  # the mode cannot change meanwhile (#83)
+                self._record(now, "advise", "sulama", {**inputs, "ml": self._ml}, (
+                    f"{level}: {self._config.dose_mm} mm ({self._ml:.0f} mL) advised: "
+                    "advisory mode (B2), pour it by hand and record it with "
+                    "app.record_watering; nothing is asked from the MCU"))
+        except MeasurementOnlyActive:  # maintenance since the check at the start
+            return self._wait(now, None, inputs, MEASUREMENT_ONLY_REASON)
+        # A warning, so the advice stands out among the measurement lines of the log.
+        logger.warning("Bed %s advice: pour %.0f mL (%s mm) by hand, then record it with "
+                       "app.record_watering (moisture %.1f %%)", BED, self._ml,
+                       self._config.dose_mm, inputs["moisture_pct"])
+        return None
+
+    def _open_advice(self, now: datetime) -> datetime | None:
+        """When the advice still waiting for a pour was given, if there is one.
+
+        Open: the latest rule decision is an advice, or a wait that kept one open,
+        and no bed B pour was recorded after it.
+        """
+        stored = [item.decision for item in self._decisions.read(
+            bed=BED, is_synthetic=self._is_synthetic) if item.decision.policy == POLICY]
+        if not stored:
+            return None
+        latest = stored[-1]
+        if latest.action == "advise":
+            advised_at = latest.decided_at
+        elif latest.action == "wait" and isinstance(latest.inputs.get("advised_at"), str):
+            advised_at = datetime.fromisoformat(latest.inputs["advised_at"])
+        else:
+            return None
+        if any(pour.at >= advised_at for pour in self._pours(now)):
+            return None
+        return advised_at
 
     def _open_decision(self) -> int | None:
         """The latest rule decision, if it is an irrigate decision nothing has carried out yet.
@@ -269,23 +347,35 @@ class BedBRule:
         return not (health.shallow_suspect if probe == "soil_5cm" else health.deep_suspect)
 
     def _standby(self, now: datetime) -> CommandOutcome | None:
-        limit = now - self._config.backup_after
-        history = self._readings(limit - timedelta(hours=1), now)
-        observed = any(m.timestamp <= limit for m in history)
-        healthy_since = any(
-            m.timestamp > limit and any(self._ok(m, probe) for probe in PROBES)
-            for m in self._pump_off(history, now))
-        if observed and not healthy_since:
-            over_budget = self._over_budget(self._backup.dose_mm, now, self._deliveries(now))
-            outcome = self._backup.tick(now, held_back=over_budget)
-            if outcome is not None:
-                return outcome
+        since = self._suspect_since(now)
+        if since is None or now - since <= self._config.backup_after:
             return self._wait(now, "guvenli_bekleme", {}, (
-                f"both moisture probes suspect for over {self._config.backup_after}: "
-                "no irrigation by the rule; backup dose at the timer slots (#14, #34)"
-                + (f", held back now: {over_budget}" if over_budget else "")))
+                "both moisture probes suspect or without fresh readings: no irrigation (#14)"))
+        level = f"both moisture probes suspect for over {self._config.backup_after}"
+        settling = self._settling(now)
+        if settling is not None:  # the slot stays open; the timer is asked again next tick
+            return self._wait(now, "guvenli_bekleme", {}, f"{level}: {settling}")
+        over_budget = self._over_budget(self._backup.dose_mm, now, self._deliveries(now))
+        outcome = self._backup.tick(now, held_back=over_budget)
+        if outcome is not None:
+            return outcome
         return self._wait(now, "guvenli_bekleme", {}, (
-            "both moisture probes suspect or without fresh readings: no irrigation (#14)"))
+            f"{level}: no irrigation by the rule; backup dose at the timer slots (#14, #34)"
+            + (f", held back now: {over_budget}" if over_budget else "")))
+
+    def _suspect_since(self, now: datetime) -> datetime | None:
+        """The first reading since which both probes have been suspect, if they are now.
+
+        Looks back one hour more than backup_after, enough to tell whether it passed.
+        """
+        since = None
+        start = now - self._config.backup_after - timedelta(hours=1)
+        for reading in self._pump_off(self._readings(start, now), now):
+            if any(self._ok(reading, probe) for probe in PROBES):
+                since = None
+            elif since is None:
+                since = reading.timestamp
+        return since
 
     # --- water budget --------------------------------------------------------
 
@@ -325,6 +415,9 @@ class BedBRule:
             self._delivery(record.sent_at, record.target_pulses)
             for record in self._may_have_watered(now, BED) if record.req_id not in results
         ]
+        if self._manual is not None:  # measured pours, in mm of this bed's area (B2, #103)
+            deliveries += self._manual.history(
+                BED, area_m2=self._hydraulics.area_m2, now=now).deliveries
         return deliveries
 
     def _delivery(self, at: datetime, pulses: int) -> Delivery:
@@ -338,9 +431,24 @@ class BedBRule:
             if record.bed == bed and record.sent_at <= now and may_have_watered(record)
         ]
 
+    def _settling(self, now: datetime) -> str | None:
+        """Why a new dose must wait for the soil to respond to the last water, if it must."""
+        last = self._last_accepted(now)
+        if last is None or now - last >= self._config.settle:
+            return None
+        return (f"last water at {last:%H:%M} UTC, waiting {self._config.settle} "
+                "for the soil to respond")
+
     def _last_accepted(self, now: datetime) -> datetime | None:
-        """Latest bed B request that may have watered."""
-        return max((record.sent_at for record in self._may_have_watered(now, BED)), default=None)
+        """Latest bed B request that may have watered, or recorded pour."""
+        return max([record.sent_at for record in self._may_have_watered(now, BED)]
+                   + [pour.at for pour in self._pours(now)], default=None)
+
+    def _pours(self, now: datetime) -> list:
+        """Bed B's recorded pours up to now (none in a synthetic run)."""
+        if self._manual is None:
+            return []
+        return [pour for pour in self._manual.read(BED) if pour.at <= now]
 
     # --- decision log --------------------------------------------------------
 
@@ -357,7 +465,7 @@ class BedBRule:
             policy=POLICY,
             action=action,
             state=state,
-            dose_mm=self._config.dose_mm if action == "irrigate" else None,
+            dose_mm=self._config.dose_mm if action in ("irrigate", "advise") else None,
             reason=reason,
             inputs=inputs,
             confidence=None,

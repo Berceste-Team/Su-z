@@ -21,6 +21,11 @@ Python only asks; the MCU safety rules decide (§4.4):
   grace period; later, the slot is recorded as missed and not watered.
 - Measurement-only mode at any moment between the slot and its dose (#81):
   the slot is recorded as skipped and never made up.
+
+In advisory mode (B2, #103) there is no sender: each slot gets one advise
+decision with the dose in mm and mL, to pour by hand and record with
+app.record_watering. The same rules close the slot (missed, held back,
+measurement-only, under the same mode lock), and nothing reaches the MCU.
 """
 
 from dataclasses import dataclass
@@ -102,33 +107,42 @@ class BedTimer:
         bed: str,
         schedule: TimerSchedule,
         hydraulics: BedHydraulics,
-        sender: CommandSender,
+        sender: CommandSender | None,
         decisions: SQLiteDecisionLog,
         events: SQLiteEventLog,
         modes: SQLiteModeLog,
         policy: str = "timer",
         is_synthetic: bool,
         part_s: float = DEFAULT_PART_S,
+        advisory: bool = False,
     ) -> None:
         if bed not in BEDS:
             raise ValueError(f"bed must be one of {BEDS}")
         if not isinstance(policy, str) or policy not in TIMER_POLICIES:
             raise ValueError(f"policy must be one of {sorted(TIMER_POLICIES)}")
-        if type(is_synthetic) is not bool or sender.is_synthetic is not is_synthetic:
+        if type(advisory) is not bool:
+            raise ValueError("advisory must be a boolean")
+        if advisory is not (sender is None):
+            raise ValueError("normal mode needs a sender; advisory mode must have no sender")
+        if type(is_synthetic) is not bool or (
+                sender is not None and sender.is_synthetic is not is_synthetic):
             raise ValueError("is_synthetic must be a boolean that matches the sender")
-        if not hydraulics.fits_part(schedule.dose_mm, part_s):
+        # The dose fits the pump flow only where a pump gives it; B2 pours by hand.
+        if not advisory and not hydraulics.fits_part(schedule.dose_mm, part_s):
             raise ValueError("a timer dose must fit one dose part of the measured flow")
         self._bed = bed
         self._schedule = schedule
         self._sender = sender
         self._decisions = decisions
         self._modes = modes
-        self._limits = RunLimits(bed=bed, commands=sender.log, events=events,
-                                 is_synthetic=is_synthetic)
+        self._advisory = advisory
+        self._limits = None if advisory else RunLimits(
+            bed=bed, commands=sender.log, events=events, is_synthetic=is_synthetic)
         self._policy = policy
         self._is_synthetic = is_synthetic
-        self._pulses = hydraulics.mm_to_pulses(schedule.dose_mm)
-        self._max_run_s = max_run_s_for(hydraulics, schedule.dose_mm)
+        self._ml = hydraulics.mm_to_ml(schedule.dose_mm)
+        self._pulses = None if advisory else hydraulics.mm_to_pulses(schedule.dose_mm)
+        self._max_run_s = None if advisory else max_run_s_for(hydraulics, schedule.dose_mm)
 
     @property
     def bed(self) -> str:
@@ -141,6 +155,10 @@ class BedTimer:
     @property
     def dose_mm(self) -> float:
         return self._schedule.dose_mm
+
+    @property
+    def advisory(self) -> bool:
+        return self._advisory
 
     def tick(self, now: datetime, *, held_back: str | None = None) -> CommandOutcome | None:
         """Handle the latest slot if it is still open. Call every decision period.
@@ -170,7 +188,8 @@ class BedTimer:
             ))
             return None
 
-        held_back = held_back or self._limits.reason(now, self._pulses)
+        if held_back is None and self._limits is not None:
+            held_back = self._limits.reason(now, self._pulses)
         if held_back is not None:
             reason = (f"{self._policy} dose for slot {slot:%H:%M} held back: {held_back}; "
                       "not watered, not made up later")
@@ -178,6 +197,8 @@ class BedTimer:
             logger.warning("Bed %s: %s", self._bed, reason)
             return None
 
+        if self._advisory:
+            return self._advise(now, slot)
         if decision_id is None:
             decision_id = self._record(now, slot, action="irrigate", reason=(
                 f"{self._policy} dose for slot {slot:%H:%M} (≈ {self._schedule.dose_mm} mm) "
@@ -193,6 +214,23 @@ class BedTimer:
         except MeasurementOnlyActive:  # maintenance since the check above
             return self._skip_for_measurement_only(now, slot)
 
+    def _advise(self, now: datetime, slot: datetime) -> None:
+        """Record the dose to pour by hand; the mode cannot change meanwhile (#83's lock)."""
+        try:
+            with self._modes.sending(since=slot):
+                self._record(now, slot, action="advise", reason=(
+                    f"{self._policy} dose for slot {slot:%H:%M} (≈ {self._schedule.dose_mm} mm, "
+                    f"{self._ml:.0f} mL): advisory mode (B2), pour it by hand and record it "
+                    "with app.record_watering; nothing is asked from the MCU"
+                ))
+        except MeasurementOnlyActive:  # maintenance since the check in tick
+            return self._skip_for_measurement_only(now, slot)
+        # A warning, so the advice stands out among the measurement lines of the log.
+        logger.warning("Bed %s advice: pour %.0f mL (%s mm) by hand, then record it with "
+                       "app.record_watering (%s, slot %s)", self._bed, self._ml,
+                       self._schedule.dose_mm, self._policy, f"{slot:%H:%M}")
+        return None
+
     def _skip_for_measurement_only(self, now: datetime, slot: datetime) -> None:
         self._record(now, slot, action="wait", reason=(
             f"slot {slot:%H:%M} skipped: measurement-only mode; not watered, not made up later"
@@ -201,18 +239,22 @@ class BedTimer:
     def _slot_state(self, slot: datetime) -> tuple[bool, int | None, bool]:
         """Whether the slot is closed, its irrigate decision if any, and if a request went out.
 
-        Closed: a missed-slot record, or a linked command whose answer is not
-        BUSY (OK, a rejection, a Bridge failure, or no stored answer at all).
+        Closed: a missed-slot record, an advice (B2, also after a switch back to
+        normal mode), or a linked command whose answer is not BUSY (OK, a
+        rejection, a Bridge failure, or no stored answer at all). In advisory
+        mode any decision for the slot closes it: there is no request to retry.
         """
         key = slot.isoformat()
         stored = [
             item for item in self._decisions.read(bed=self._bed, is_synthetic=self._is_synthetic)
             if item.decision.policy == self._policy and item.decision.inputs.get("slot") == key
         ]
-        if any(item.decision.action == "wait" for item in stored):
+        if any(item.decision.action in ("wait", "advise") for item in stored):
             return True, None, False
         if not stored:
             return False, None, False
+        if self._sender is None:
+            return True, None, False
         decision = stored[0]
         answers = {
             record.req_id: record.answer
@@ -223,19 +265,23 @@ class BedTimer:
 
     def _record(self, now: datetime, slot: datetime, *, action: str, reason: str) -> int:
         irrigate = action == "irrigate"
+        if action == "advise":
+            inputs = {"slot": slot.isoformat(), "ml": self._ml}
+        else:
+            inputs = {
+                "slot": slot.isoformat(),
+                "target_pulses": self._pulses if irrigate else None,
+                "max_run_s": self._max_run_s if irrigate else None,
+            }
         return self._decisions.record(Decision(
             decided_at=now,
             bed=self._bed,
             policy=self._policy,
             action=action,
             state=None,
-            dose_mm=self._schedule.dose_mm if irrigate else None,
+            dose_mm=self._schedule.dose_mm if action in ("irrigate", "advise") else None,
             reason=reason,
-            inputs={
-                "slot": slot.isoformat(),
-                "target_pulses": self._pulses if irrigate else None,
-                "max_run_s": self._max_run_s if irrigate else None,
-            },
+            inputs=inputs,
             confidence=None,
             shadow=False,
             is_synthetic=self._is_synthetic,

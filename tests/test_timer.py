@@ -619,3 +619,131 @@ def test_nothing_is_sent_when_the_mode_cannot_be_read(logs):
     with pytest.raises(sqlite3.Error):
         tick(timer, clock, at(18, 8, 0))
     assert bridge.calls == []
+
+
+# --- B2 advisory mode (#103): the dose is advised, poured by hand and recorded --------
+
+SLOW = BedHydraulics(area_m2=0.17, pulses_per_liter=1971, flow_l_per_min=0.135)
+
+
+def make_advisor(logs, *, policy="timer", bed="A", synthetic=True, hydraulics=BED_A):
+    return BedTimer(
+        bed=bed, schedule=TimerSchedule(), hydraulics=hydraulics, sender=None,
+        decisions=logs[1], events=events_of(logs), modes=modes_of(logs),
+        policy=policy, is_synthetic=synthetic, advisory=True,
+    )
+
+
+def advice_of(logs, synthetic=True):
+    return [item.decision for item in logs[1].read(is_synthetic=synthetic)]
+
+
+def test_advisory_mode_advises_each_slot_once_and_sends_nothing(logs):
+    advisor = make_advisor(logs)
+    for minute in (5, 15, 55):
+        assert advisor.tick(at(18, 8, minute)) is None
+    assert advisor.tick(at(18, 9, 59)) is None
+    advice, = advice_of(logs)
+    assert (advice.policy, advice.action, advice.bed) == ("timer", "advise", "A")
+    assert advice.dose_mm == 1.0
+    assert advice.inputs["slot"] == at(18, 8).isoformat()
+    assert advice.inputs["ml"] == pytest.approx(170.0)  # 1 mm on 0.17 m²
+    assert "pour" in advice.reason and "record" in advice.reason
+    assert logs[0].read(is_synthetic=True) == []  # no command at all
+
+    advisor.tick(at(18, 18, 1))
+    assert [item.inputs["slot"] for item in advice_of(logs)] == [
+        at(18, 8).isoformat(), at(18, 18).isoformat()]
+
+
+def test_a_restart_in_the_same_slot_does_not_advise_again(logs):
+    make_advisor(logs).tick(at(18, 8, 5))
+    make_advisor(logs).tick(at(18, 8, 15))
+    assert len(advice_of(logs)) == 1
+
+
+def test_a_slot_missed_beyond_grace_is_recorded_not_advised(logs):
+    make_advisor(logs).tick(at(18, 10, 1))
+    missed, = advice_of(logs)
+    assert missed.action == "wait" and missed.dose_mm is None
+    assert "Python was not running" in missed.reason
+
+
+def test_measurement_only_mode_skips_the_advice(logs):
+    modes = modes_of(logs)
+    modes.set_measurement_only(True, at=at(18, 7, 55))
+    modes.set_measurement_only(False, at=at(18, 8, 30))
+    advisor = make_advisor(logs)
+    advisor.tick(at(18, 8, 40))
+    advisor.tick(at(18, 8, 50))
+    skipped, = advice_of(logs)
+    assert skipped.action == "wait" and "measurement-only" in skipped.reason
+
+
+def test_a_slot_in_measurement_only_mode_seen_late_is_recorded_as_skipped(logs):
+    """The record says why the slot was not advised: maintenance, not a stopped Python."""
+    modes = modes_of(logs)
+    modes.set_measurement_only(True, at=at(18, 7, 55))
+    modes.set_measurement_only(False, at=at(18, 8, 30))
+    make_advisor(logs).tick(at(18, 10, 30))
+    skipped, = advice_of(logs)
+    assert "measurement-only" in skipped.reason
+    assert "Python was not running" not in skipped.reason
+
+
+def test_a_mode_set_while_the_advice_is_prepared_skips_it(logs, monkeypatch):
+    """The mode cannot change between the check and the advice (#83's lock, second review)."""
+    modes = modes_of(logs)
+    advisor = make_advisor(logs)
+    modes.set_measurement_only(True, at=at(18, 8, 1))
+    monkeypatch.setattr(advisor._modes, "measurement_only_during", lambda *args: False)
+    advisor.tick(at(18, 8, 2))
+    skipped, = advice_of(logs)
+    assert skipped.action == "wait" and "measurement-only" in skipped.reason
+
+
+def test_advice_held_back_is_recorded_and_not_made_up(logs):
+    advisor = make_advisor(logs, policy="backup_dose", bed="B")
+    advisor.tick(at(18, 8, 5), held_back="1.0 mm exceeds the remaining budget")
+    advisor.tick(at(18, 8, 15))
+    held, = advice_of(logs)
+    assert held.action == "wait" and "remaining budget" in held.reason
+
+
+def test_advice_does_not_depend_on_the_removed_pumps_flow(logs):
+    make_advisor(logs, hydraulics=SLOW).tick(at(18, 8, 5))
+    assert advice_of(logs)[0].action == "advise"
+
+
+def test_a_slot_advised_before_a_switch_to_normal_mode_is_not_sent(logs):
+    make_advisor(logs).tick(at(18, 8, 5))
+    bridge = FakeBridge()
+    timer, clock = make_timer(logs, bridge)
+    tick(timer, clock, at(18, 8, 15))
+    assert bridge.calls == []
+    assert len(advice_of(logs)) == 1
+
+
+def test_a_slot_already_asked_from_the_mcu_is_not_advised_after_a_switch(logs):
+    """A slot asked in normal mode may have been watered: B2 does not advise it again."""
+    bridge = FakeBridge("OK")
+    timer, clock = make_timer(logs, bridge)
+    tick(timer, clock, at(18, 8, 5))
+    make_advisor(logs).tick(at(18, 8, 15))
+    asked, = advice_of(logs)
+    assert asked.action == "irrigate"
+    make_advisor(logs).tick(at(18, 18, 5))  # the next slot is advised as usual
+    assert [item.action for item in advice_of(logs)] == ["irrigate", "advise"]
+
+
+def test_advisory_and_normal_mode_each_need_their_own_sender(logs):
+    commands, decisions = logs
+    sender = CommandSender(FakeBridge(), commands, is_synthetic=True)
+    common = dict(bed="A", schedule=TimerSchedule(), hydraulics=BED_A, decisions=decisions,
+                  events=events_of(logs), modes=modes_of(logs), is_synthetic=True)
+    with pytest.raises(ValueError, match="sender"):
+        BedTimer(sender=sender, advisory=True, **common)
+    with pytest.raises(ValueError, match="sender"):
+        BedTimer(sender=None, **common)
+    with pytest.raises(ValueError, match="advisory must be a boolean"):
+        BedTimer(sender=None, advisory=1, **common)
