@@ -22,7 +22,9 @@ from app.storage.sqlite import BUSY_TIMEOUT_S
 # Who decided: bed A's timer, bed B's rule, the sensor-fault backup dose (#14, #34),
 # or the forecast model, which runs in shadow mode until the team decides otherwise.
 POLICIES = frozenset({"timer", "rules", "backup_dose", "model"})
-ACTIONS = frozenset({"irrigate", "wait"})
+# advise (B2, #103): a dose to pour by hand with a measuring cup; never sent to the MCU.
+ACTIONS = frozenset({"irrigate", "advise", "wait"})
+DOSE_ACTIONS = frozenset({"irrigate", "advise"})
 # README §7.5 decision states.
 STATES = frozenset({"normal", "izleme", "sulama", "kritik_su", "guvenli_bekleme", "kilit"})
 
@@ -45,7 +47,7 @@ def _check_inputs(inputs: object) -> dict:
 
 @dataclass(frozen=True)
 class Decision:
-    """One decision for one bed. dose_mm is set only when the action is irrigate."""
+    """One decision for one bed. dose_mm is set only when the action is irrigate or advise."""
 
     decided_at: datetime
     bed: str
@@ -70,11 +72,11 @@ class Decision:
             raise ValueError(f"action must be one of {sorted(ACTIONS)}")
         if self.state is not None and (not isinstance(self.state, str) or self.state not in STATES):
             raise ValueError(f"state must be None or one of {sorted(STATES)}")
-        if self.action == "irrigate":
+        if self.action in DOSE_ACTIONS:
             if not _is_number(self.dose_mm) or self.dose_mm <= 0:
-                raise ValueError("dose_mm must be a positive finite number for irrigate")
+                raise ValueError(f"dose_mm must be a positive finite number for {self.action}")
         elif self.dose_mm is not None:
-            raise ValueError("dose_mm must be None unless the action is irrigate")
+            raise ValueError("dose_mm must be None unless the action is irrigate or advise")
         if not isinstance(self.reason, str) or not self.reason.strip():
             raise ValueError("reason must be a nonempty text")
         if self.confidence is not None and not (
@@ -85,6 +87,8 @@ class Decision:
             raise ValueError("shadow must be a boolean")
         if self.policy == "model" and not self.shadow:
             raise ValueError("a model decision runs in shadow mode")
+        if self.action == "advise" and self.shadow:
+            raise ValueError("a shadow decision is never advised to the team")
         if type(self.is_synthetic) is not bool:
             raise ValueError("is_synthetic must be a boolean")
 

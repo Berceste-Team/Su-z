@@ -4,8 +4,8 @@ The runtime records real measurements and the MCU's irrigation results and
 safety events, sends the heartbeat, and runs the decision loop: bed A's
 timer and bed B's rule with its sensor-fault backup dose (#34). In
 measurement-only mode (app/mode.py, #81) the loop asks for no irrigation.
-In advisory mode (settings [control], B2, #103) the policies are not even
-built, so no irrigation request can reach the MCU.
+In advisory mode (settings [control], B2, #103) the policies get no sender,
+so no irrigation request can reach the MCU; bed A's slots are advised.
 """
 
 import argparse
@@ -118,8 +118,19 @@ def run(
     event_recorder = BridgeEventRecorder(bridge, events, utcnow=utcnow)
     heartbeat = HeartbeatSender(recorder, healthy=recorder.healthy)
     if settings.advisory:
-        # B2 (#103): there are no pumps, so nothing that could ask the MCU to water is built.
-        policies = ()
+        # B2 (#103): there are no pumps and no sender, so nothing can ask the MCU to water.
+        # Bed A's slots are advised; bed B's rule follows with its manual-watering history.
+        policies = (BedTimer(
+            bed=settings.timer_bed,
+            schedule=settings.timer,
+            hydraulics=settings.hydraulics[settings.timer_bed],
+            sender=None,
+            decisions=decisions,
+            events=events,
+            modes=modes,
+            is_synthetic=False,
+            advisory=True,
+        ),)
         logger.warning("Settings: advisory mode (B2, #103); no irrigation request is sent "
                        "to the MCU, water is poured by hand and recorded")
     else:

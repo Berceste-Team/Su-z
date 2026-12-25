@@ -68,9 +68,21 @@ def sent(commands, bed="B", *, is_synthetic=False, kind="irrigate"):
 
 def test_vocabularies():
     assert POLICIES == {"timer", "rules", "backup_dose", "model"}
-    assert ACTIONS == {"irrigate", "wait"}
+    assert ACTIONS == {"irrigate", "advise", "wait"}
     # README §7.5 decision states.
     assert STATES == {"normal", "izleme", "sulama", "kritik_su", "guvenli_bekleme", "kilit"}
+
+
+def test_advice_round_trips_with_its_dose(log):
+    """B2 (#103): a dose to pour by hand is kept like a decision, with its millimetres."""
+    advice = decision(policy="timer", action="advise", state=None, dose_mm=1.0,
+                      inputs={"slot": "2026-12-26T08:00:00+03:00", "ml": 170.0})
+    log.record(advice)
+    stored, = log.read()
+    assert stored.decision.action == "advise"
+    assert stored.decision.dose_mm == 1.0
+    assert stored.decision.inputs["ml"] == 170.0
+    assert stored.req_ids == ()
 
 
 def test_decision_round_trips_with_utc_time(log):
@@ -109,12 +121,15 @@ def test_a_command_belongs_to_at_most_one_decision(log, commands):
 def test_commands_attach_only_to_executed_irrigation_decisions(log, commands):
     shadow = log.record(decision(policy="model", shadow=True))
     wait = log.record(decision(action="wait", state="normal", dose_mm=None))
+    advice = log.record(decision(action="advise"))
     req_id = sent(commands)
 
     with pytest.raises(ValueError, match="shadow"):
         log.attach_command(shadow, req_id)
     with pytest.raises(ValueError, match="irrigate"):
         log.attach_command(wait, req_id)
+    with pytest.raises(ValueError, match="irrigate"):  # B2 advice is poured by hand (#103)
+        log.attach_command(advice, req_id)
     with pytest.raises(ValueError, match="decision 999"):
         log.attach_command(999, req_id)
     assert all(stored.req_ids == () for stored in log.read())
@@ -197,6 +212,9 @@ def test_read_can_filter_by_bed_in_time_order(log):
     ({"dose_mm": float("inf")}, "dose_mm"),
     ({"dose_mm": True}, "dose_mm"),
     ({"action": "wait", "dose_mm": 2.0}, "dose_mm"),
+    ({"action": "advise", "dose_mm": None}, "dose_mm"),
+    ({"action": "advise", "dose_mm": 0.0}, "dose_mm"),
+    ({"action": "advise", "policy": "model", "shadow": True}, "advise"),
     ({"reason": ""}, "reason"),
     ({"reason": "   "}, "reason"),
     ({"reason": None}, "reason"),
@@ -220,6 +238,7 @@ def test_valid_variants_are_accepted():
     decision(action="wait", state="izleme", dose_mm=None, confidence=None)
     decision(policy="timer", state=None, dose_mm=1, inputs={})
     decision(policy="model", shadow=True)
+    decision(policy="timer", action="advise", state=None, dose_mm=1.0, confidence=None)
     decision(inputs={"note": "tek sensör", "used_sensor": "soil_10cm", "gap": None, "n": 3})
 
 

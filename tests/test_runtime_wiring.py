@@ -286,6 +286,26 @@ def test_advisory_mode_records_everything_and_never_asks_the_mcu_to_water(
     assert len(SQLiteEventLog(database).read_safety()) == 2
 
 
+def test_advisory_mode_advises_bed_a_once_per_slot_across_a_restart(database):
+    """B2 (#103): bed A's 08:00 dose becomes one advice to pour, never a request."""
+    for _ in range(2):
+        bridge = FakeBridge()
+        stop, thread = run_in_background(database, bridge, AT_0805_TRT,
+                                         load_settings(DEFAULT_SETTINGS))
+        try:
+            wait_for(lambda: bridge.heartbeats and SQLiteDecisionLog(database).read(bed="A"))
+            assert not bridge.called.wait(0.3)
+        finally:
+            finish(stop, thread)
+        assert bridge.calls == []
+    advice, = SQLiteDecisionLog(database).read(bed="A")
+    assert (advice.decision.policy, advice.decision.action) == ("timer", "advise")
+    assert advice.decision.dose_mm == 1.0
+    assert advice.decision.inputs["ml"] == pytest.approx(170.0)
+    assert advice.req_ids == ()
+    assert SQLiteCommandLog(database).read() == []
+
+
 def test_return_to_normal_mode_does_not_send_the_skipped_slot(database):
     set_mode(database, True, AT_0805_TRT - timedelta(hours=1))
     set_mode(database, False, AT_0805_TRT - timedelta(minutes=1))
