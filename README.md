@@ -562,7 +562,7 @@ Tek ekim yapılır (karar: 23 Kasım 2026, [yazılım planı](docs/yazilim-plani
 - Toplam uygulanan su (L ve mm) ve sulama olayı sayısı
 - Hedef nem aralığında kalma oranı, su stresi süresi (saat)
 - Sulama olaylarının fiziksel doğrulanma oranı
-- Biyokütle artışı (hasatta taze ağırlık, mümkünse kuru ağırlık), çıkan fide sayısı ve **su kullanım verimliliği (WUE, g biyokütle / L su)**. Tohumlar sayılmadan serpildiği için (29 Kasım 2026) çimlenme oranı yalnızca yaklaşık verilir
+- Biyokütle artışı (hasatta taze ağırlık, yatak toplamı ve bitki başına; mümkünse kuru ağırlık), çıkan fide sayısı ve **su kullanım verimliliği (WUE, g biyokütle / L su)**. Tohumlar sayılmadan serpildiği için (29 Kasım 2026) çimlenme oranı yalnızca yaklaşık verilir
 
 ### 9.4 Hedef ölçütleri
 

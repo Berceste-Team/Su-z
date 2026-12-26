@@ -22,7 +22,8 @@ kaydedilir. Kurallar: [yazılım planı §3.6](yazilim-plani.md).
 
 1. ✅ 26 Aralık: ilk öneri → dökme (340 mL) → kayıt (08:12) → `plan_status` kartta uçtan uca çalıştı.
 2. Bitki sayımı yapıldı: A = 111, B = 129. Seyreltme yapılmayacak (26 Aralık kararı). Yatak B'nin sensörleri 08:05–08:20'de
-   yeniden konumlandırıldı (sapma, README §9.2); deney bitene kadar yerleri değiştirilmez. Yatak A'nın 10 cm sensörü %100'de (ölçek üst sınırı). Yatak B'nin
+   yeniden konumlandırıldı (sapma, README §9.2); deney bitene kadar yerleri değiştirilmez. Yatak A'nın 10 cm ve
+   Yatak B'nin 5 cm sensörü %100'de (ölçek üst sınırı). Yatak B'nin
    sensörü topraktan çıkarılırsa hemen ardından çıkan B önerisi uygulanmaz.
 3. Elektrik ve internet kesintisinden sonra su dökmeden önce kart saatine (`date`) bakılır; saat yanlışsa öneri de yanlış olabilir.
 4. Prova geçti; `v1.0-freeze` etiketi (`bf96b80`) atılacak.
