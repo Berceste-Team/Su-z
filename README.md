@@ -535,6 +535,8 @@ Tek ekim yapılır (karar: 23 Kasım 2026, [yazılım planı](docs/yazilim-plani
 
 > **İlk hafta sonu (26 Aralık 2026 kararı):** 26 Aralık öğleden sonra – 27 Aralık akşamı arasında sulayacak kimse olmadığı için Yatak A'nın bu iki günkü dört dozu (4 × 170 mL) iki doza toplanır: cumartesi 07:00 ve pazar 18:00'de 340'ar mL. Toplam su aynıdır; 28 Aralık'tan itibaren normal düzen sürer. Bu, sabit takvimden önceden planlanmış bir sapmadır ve sonuçlarda belirtilir. Aynı gün, E5 başlamadan Yatak A'nın sabah saati 08:00'den 07:00'ye alındı (akşam 18:00 aynı).
 
+> **E5 başlangıç kaydı (26 Aralık 2026):** Elle sayımda Yatak A'da **111** (sıralar 18, 30, 23, 40), Yatak B'de **129** (32, 43, 31, 23) bitki var; B'de yaklaşık %16 daha fazla. Plandaki son seyreltme (iki yatakta eşit bitki) E5'ten önce yapılmadı. **Karar (26 Aralık 2026):** deney başladığı için seyreltme yapılmaz, yataklar bu sayılarla sürer. Fark sonuçlarda belirtilir; hasat hem yatak toplamı hem bitki başına verilir ve hasatta bitkiler yeniden sayılır. **Sapma:** Yatak B'nin nem sensörleri (`S7` 5 cm, `S8` 10 cm) E5 başladıktan sonra, 08:05–08:20 arasında yeniden konumlandırıldı. Okumalar 5 cm'de ≈ %82'den %100'e (E1 ölçeğinin üst sınırı), 10 cm'de ≈ %71'den %69'a geçti; öncesi ve sonrası doğrudan karşılaştırılmaz.
+
 > **Takvim ve kapsam notu (25 Aralık 2026 — B2 sadeleştirmesi):** 23–24 Aralık saha testlerinde YF-S401 akış sensörlerinin düşük debide (`~0,14–0,21 L/dk`, alt sınır `0,30 L/dk`) ve `3,3 V`'ta tutarsız sayması (`NO_FLOW`), 5 V dönüşümü ve hidrolik yeniden kurulum için takvimde yeterli süre kalmaması nedeniyle E5 başlangıcı **26 Aralık – 5 Ocak (11 gün)** olarak güncellendi ve aktüasyon elle ölçülü sulamaya (**B2**) indirildi. 24→25 Aralık 9,8 saatlik gece izlemesi (1784 ölçüm, 0 kopma, 0 reset, otomatik CSV + SQLite yedeği) sensör ve yazılım hattının tam kararlı olduğunu gösterdi. 6 Ocak hasat, 7–10 Ocak sonuç yayını ve 17 Ocak yayın dönemi sonu sabit kaldı. Bu kapsam değişikliği ve nedenleri sonuçlarda açıkça raporlanacaktır.
 >
 > *Önceki takvim ve ara kararlar (iptal edildi):* 23 Kasım kararı (tek ekim, E5 17 Aralık – 5 Ocak, 20 gün); 14 Aralık revizyonu (v2.0→v1.2 sensör değişimiyle E5 21 Aralık – 5 Ocak, 16 gün); 21 Aralık taslağı (E5 24 Aralık – 5 Ocak, 13 gün, `1 kHz / N=4` akış filtresi adayı ve 23 Aralık 24 saat kararlılık testi); 23 Aralık revizyonu (`200 µs` seviye süresi filtresi `#88 / PR #93` ve 5 kısa kontrolle M2/E3, eski PR `#96`). 21–23 Aralık ara planları 23–24 Aralık saha testlerindeki akış sensörü tutarsızlığı nedeniyle 25 Aralık B2 kararıyla iptal edildi. Ödünleşimler: yedek ekim yoktur, A/B karşılaştırması bitkinin son 11 gününü kapsar ve bu sınırlılık sonuçlarda belirtilir.
@@ -560,7 +562,7 @@ Tek ekim yapılır (karar: 23 Kasım 2026, [yazılım planı](docs/yazilim-plani
 - Toplam uygulanan su (L ve mm) ve sulama olayı sayısı
 - Hedef nem aralığında kalma oranı, su stresi süresi (saat)
 - Sulama olaylarının fiziksel doğrulanma oranı
-- Biyokütle artışı (hasatta taze ağırlık, mümkünse kuru ağırlık), çıkan fide sayısı ve **su kullanım verimliliği (WUE, g biyokütle / L su)**. Tohumlar sayılmadan serpildiği için (29 Kasım 2026) çimlenme oranı yalnızca yaklaşık verilir
+- Biyokütle artışı (hasatta taze ağırlık, yatak toplamı ve bitki başına; mümkünse kuru ağırlık), çıkan fide sayısı ve **su kullanım verimliliği (WUE, g biyokütle / L su)**. Tohumlar sayılmadan serpildiği için (29 Kasım 2026) çimlenme oranı yalnızca yaklaşık verilir
 
 ### 9.4 Hedef ölçütleri
 
