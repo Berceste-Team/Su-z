@@ -350,18 +350,19 @@ footer p{max-width:80ch}
           <li><b>B2 sadeleştirme ve E5 parametre kararları alındı (25 Aralık 2026):</b> Sensör ve yazılım hattı tam kararlılık gösterdiğinden, takvimi riske atan akış sensörü/pompa/kova tesisatı deney dışı bırakıldı; karar-destek modu ve elle ölçülü sulama kaydı için yazılım görevi (#103; ilk parça <code>app.record_watering</code> PR #107 ile merge edildi) açıldı. 11 günlük E5 için Yatak B su bütçesi <b>23,4 mm (≈ 4,0 L)</b> (#104) ve nem eşiği <b>%40</b> (72 saat yalnızca üst sınır, yedek doz yalnızca iki sensör &gt;24 saat şüpheliyse; #105) 3/3 ekip onayıyla kesinleşti ve ayarlara işlendi (<a href="https://github.com/Berceste-Team/Su-z/issues/108">#108</a>)</li>
           <li><b>Karar-destek yazılımı yazıldı (25 Aralık 2026, <a href="https://github.com/Berceste-Team/Su-z/issues/103">#103</a>):</b> kart pompa istemek yerine dökülecek suyu önerir; Yatak A için 07.00 ve 18.00'de 170 mL, Yatak B için nem %40 veya altındaysa 340 mL. Yatak A’nın dozu en geç 2 saat gecikmeyle dökülür, sonrası atlanır. Elle dökülen su kaydedilir, yanlış kayıt düzeltilebilir; Yatak B’nin suyu bütçeden düşer. <code>app.plan_status</code> bekleyen öneriyi, nemi, havayı (VPD yalnızca bilgi) ve kalan bütçeyi gösterir (PR #107, #109, #110, #111)</li>
           <li><b>İlk hafta sonunun sulama düzeni (26 Aralık 2026):</b> cumartesi öğleden sonra – pazar akşamı arasında sulayacak kimse olmadığı için Yatak A'ya cumartesi 07.00 ve pazar 18.00'de 340'ar mL dökülür; aradaki iki saat için öneri çıkmaz. İki günün toplamı aynı kalır (680 mL), 28 Aralık'ta normal düzene (07.00 ve 18.00'de 170 mL) dönülür. Yatak B'nin kuralı ve bütçesi değişmez. Yatak A'nın önerileri 5 Ocak 18.00 dozundan sonra durur. Sabah önerisi E5 başlamadan 08.00'den 07.00'ye alındı</li>
-          <li><b>B2 kurulumu tamamlandı ve E5 başladı (25–26 Aralık 2026):</b> balkondaki 5 V adaptör, kovalar, pompalar, hortumlar ve akış sensörleri söküldü; öneri modlu yazılım (<code>bf96b80</code>) karta yüklendi, logda öneri modu doğrulandıktan sonra mod 26 Aralık 00.50'de <code>normal</code> yapıldı. Başlangıç notu: Yatak A'nın 10 cm sensörü %100'de (ölçek üst sınırında), sıraları Yatak B'den daha dolu</li>
+          <li><b>B2 kurulumu tamamlandı ve E5 başladı (25–26 Aralık 2026):</b> balkondaki 5 V adaptör, kovalar, pompalar, hortumlar ve akış sensörleri söküldü; öneri modlu yazılım (<code>bf96b80</code>) karta yüklendi, logda öneri modu doğrulandıktan sonra mod 26 Aralık 00.50'de <code>normal</code> yapıldı. Başlangıç notu: Yatak A'nın 10 cm sensörü %100'de (ölçek üst sınırında)</li>
+          <li><b>E5'in ilk günü (26 Aralık 2026):</b> 07.09'daki ilk öneriyle Yatak A'ya 340 mL döküldü ve 08.12'de kaydedildi; öneri → dökme → kayıt akışı kartta uçtan uca çalıştı. Elle sayım: <b>Yatak A 111 bitki</b> (sıralar 18, 30, 23, 40), <b>Yatak B 129 bitki</b> (32, 43, 31, 23). Sapma: Yatak B'nin sensörleri (<code>S7</code> 5 cm, <code>S8</code> 10 cm) 08.05–08.20 arasında yeniden konumlandırıldı; öncesi ve sonrası nem değerleri doğrudan karşılaştırılmaz</li>
         </ul>
         <h3 style="margin-top:22px">Sırada</h3>
         <ul class="check todo">
-          <li>26 Aralık sabahı ilk önerinin dökülüp kaydedilmesi (uçtan uca prova), bitki sayımı ve sensör derinliklerinin kontrolü</li>
+          <li>İki yataktaki bitki sayısı farkı (111 / 129) için seyreltme kararı</li>
           <li>E5 (26 Aralık – 5 Ocak) boyunca önerilen suyu mezürle döküp kaydetme; 6 Ocak'ta hasat</li>
         </ul>
       </div>
       <div>
         <h3>Henüz doğrulanmadı</h3>
         <ul class="check no">
-          <li>B2 karar-destek modu ve <code>record_watering</code> elle sulama akışının kart üzerinde uçtan uca provası (#103)</li>
+          <li>Yatak B'nin nem eşiğiyle verilen önerisinin kart üzerinde çalışması (Yatak A akışı 26 Aralık'ta doğrulandı, #103)</li>
           <li><code>DHT22</code> sera tavanında öğle güneşi etkisi (gece 16,6–18,2 °C kararlı; gündüz tepe değerleri E5 boyunca izlenecek)</li>
         </ul>
       </div>
