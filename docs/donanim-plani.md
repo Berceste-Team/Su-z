@@ -325,7 +325,7 @@ Bu bölüm, kartta ve tezgâhta yapılan kalıcı ayarların kaydıdır *(parola
 | Ekimden sonra su | 170 mL | 170 mL |
 
 - İki kasa özdeştir (iç ölçü ≈ 47 × 36 × 25 cm). **16 Aralık 2026 (Adım 4A):** **Yatak A (Kontrol) = Kasa 1 (Özçiçek)**, **Yatak B (Suİz) = Kasa 2 (Can Ticaret)** olarak kesinleştirilip etiketlendi; her iki kasada güncel toprak derinliği **`15 cm`** ölçüldü (29 Kasım'dan bu yana 1 cm doğal çökme; 10 cm alt sensör için ideal). İki kasanın ortası için koli bandıyla nem geçirmez kaplanmış karton **DHT22** gölgeliği hazırlandı.
-- Tohumlar sayılmadan serpildi; tohum sayısı yaklaşıktır, bu yüzden çimlenme oranı yalnızca yaklaşık verilir. Fideler iki aşamada seyreltilir; son seyreltmede iki kasada eşit sayıda bitki bırakılır (≈ 4 cm arayla), en geç A/B başlamadan (18 Aralık; A/B 21 Aralık'ta başlar). *(Son seyreltme yapılmadan E5 26 Aralık'ta başladı.)*
+- Tohumlar sayılmadan serpildi; tohum sayısı yaklaşıktır, bu yüzden çimlenme oranı yalnızca yaklaşık verilir. Fideler iki aşamada seyreltilir; son seyreltmede iki kasada eşit sayıda bitki bırakılır (≈ 4 cm arayla), en geç A/B başlamadan (18 Aralık; A/B 21 Aralık'ta başlar). *(Son seyreltme yapılmadan E5 26 Aralık'ta başladı; aynı gün seyreltme yapılmamasına karar verildi, README §9.2.)*
 - **26 Aralık 2026, E5 ilk gün sayımı (elle, soldan sağa):** Yatak A `18 + 30 + 23 + 40 = 111`, Yatak B `32 + 43 + 31 + 23 = 129`. Aynı sabah Yatak B'nin sensörleri yeniden konumlandırıldı (`S7` 5 cm, `S8` 10 cm; 08:05–08:20 TR).
 - Sistem kurulana kadar iki kasa ölçü kabıyla eşit miktarda elle sulanır: üstteki 1 cm kuruyunca kasa başına ≈ 170 mL (≈ 1 mm). Her sulamanın tarihi, saati ve kasa başına mL'si kaydedilir.
 
