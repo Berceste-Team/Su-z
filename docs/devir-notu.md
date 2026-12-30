@@ -9,7 +9,7 @@ README'ye ve donanım planına taşınır.
 
 ## Sulama takvimi (Yatak A)
 
-| | 07:00 (en geç 09:00) | 18:00 (en geç 20:00) |
+| | Sabah (07:00) | Akşam (18:00) |
 | --- | --- | --- |
 | Cumartesi 26 Aralık | **340 mL** | yok |
 | Pazar 27 Aralık | yok | **340 mL** |
@@ -32,10 +32,9 @@ kaydedilir. Kurallar: [yazılım planı §3.6](yazilim-plani.md).
 3. Elektrik ve internet kesintisinden sonra su dökmeden önce kart saatine (`date`) bakılır; saat yanlışsa öneri de yanlış olabilir.
 4. Prova geçti; `v1.0-freeze` etiketi (`bf96b80`) atılacak.
 5. 6 Ocak: hasat. Bitkiler yeniden sayılır; ağırlık hem yatak toplamı hem bitki başına verilir. README ve donanım planında kalan eski 16 günlük E5 ve akış sensörü ifadeleri temizlenir.
-
 6. **Nem sensörlerinde ortak sapma:** 30 Aralık 17:15'ten beri dört sensör birlikte fazla ıslak okuyor (önceki kısa sapmalar:
    29 Aralık 11:57–12:30, 30 Aralık 10:15–10:30). Buatın fotoğrafı istendi; sonra `NEM_VCC` ve `UNO_GND` ölçülecek. Sapma
-   sürerken Yatak B'nin nem değerine tek başına güvenilmez, toprak elle de kontrol edilir.
+   sürerken Yatak B'nin nem değerine tek başına güvenilmez, toprak elle de kontrol edilir. Toprak elle kuruysa öneri olmadan su dökülmez, önce ekibe sorulur.
 7. Seranın önü sürekli açık bırakılacak (30 Aralık'ta öğlen 33,9 °C ölçüldü). Buat ölçümünden sonra açılıp saati yazılacak.
 
 ## Komutlar

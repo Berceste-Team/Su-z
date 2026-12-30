@@ -122,6 +122,8 @@ Tüm ekip üyeleri verinin tamamına aynı yollardan erişir.
 
 Pompalar söküldüğü için kart MCU'ya sulama isteği göndermez; ne kadar su döküleceğini **önerir**, su mezürle elle dökülür ve kaydedilir. Mod `app/settings.toml` içindeki `[control] advisory = true` ayarıdır. Ekip `app.mode` komutuna üçüncü bir mod eklemek yerine bu dosyayı seçti (25 Aralık 2026): yeniden başlatma ya da mod değişikliği pompa isteklerini geri açamaz.
 
+> **30 Aralık 2026'dan itibaren aşağıdaki öneri adımları yalnızca Yatak B içindir.** Yatak A'ya, `plan_status` ne yazarsa yazsın, 18:00 ile gece yarısı arasında tek seferde 340 mL dökülür ve `--ml 340` ile kaydedilir. Son doz 5 Ocak akşamıdır.
+
 **Her sulamada:**
 
 1. `app.plan_status` ile bakın. `POUR 340 mL` gibi bir satır varsa dökülecek su odur; `Nothing to pour now` yazıyorsa su dökülmez.
@@ -133,7 +135,7 @@ Pompalar söküldüğü için kart MCU'ya sulama isteği göndermez; ne kadar su
 
 | Yatak | Öneri |
 | --- | --- |
-| A (sabit takvim) | Her gün 07:00 ve 18:00'den sonraki ilk kararda (en geç 10 dakika içinde) 170 mL (1 mm). Nem değerine bakmaz |
+| A (sabit takvim) | Her gün 07:00 ve 18:00'den sonraki ilk kararda (en geç 10 dakika içinde) 170 mL (1 mm). Nem değerine bakmaz. *30 Aralık'tan itibaren dikkate alınmaz* |
 | B (Suİz kuralı) | Nem ortalaması `%40` veya altındaysa 340 mL (2 mm); toplam bütçe ve 72 saatlik üst sınır izin veriyorsa |
 | B (yedek doz) | İki nem sensörü de **24 saatten uzun** süre şüpheliyse A'nın saatlerinde 170 mL (1 mm); aynı bütçeye tabi (#105) |
 
@@ -141,7 +143,7 @@ Pompalar söküldüğü için kart MCU'ya sulama isteği göndermez; ne kadar su
 
 - **Yalnızca en son öneri dökülür.** `plan_status` yatak başına en fazla bir öneri gösterir. Öneri, su kaydedilene kadar bütçeden düşmez.
 - Yatak B'de su kaydedildikten sonra 60 dakika (`settle_min`) yeni öneri çıkmaz; yedek doz da bekler (Hilal'in #110 incelemesi).
-- Yatak A'da öneri çıkmadan su dökülmez: 06:58'de dökülen su 07:00 önerisini kapatmaz. 07:00 ile önerinin çıkışı arasında kaydedilen su o saatin önerisini kapatır; kayıt 2 saatlik süre içinde iptal edilirse o karar da süre içindeyse öneri sonraki kararda (en geç 10 dakika) çıkar (#113).
+- *(29 Aralık'a kadar)* Yatak A'da öneri çıkmadan su dökülmez: 06:58'de dökülen su 07:00 önerisini kapatmaz. 07:00 ile önerinin çıkışı arasında kaydedilen su o saatin önerisini kapatır; kayıt 2 saatlik süre içinde iptal edilirse o karar da süre içindeyse öneri sonraki kararda (en geç 10 dakika) çıkar (#113).
 - Tek kayıt en fazla 1000 mL olabilir (`[control] max_manual_ml`, #113); fazlası hatalı giriş sayılıp reddedilir.
 - Kaydedilen miktar önerilenden az olsa da öneri kapanır. Suyun tamamını döktükten sonra tek kayıt girin.
 - **Yanlış kayıt düzeltilir, ikinci bir kayıtla dengelenmez.** Komutlar yalnızca o yatağın **son** kaydını değiştirir:
@@ -152,10 +154,10 @@ Pompalar söküldüğü için kart MCU'ya sulama isteği göndermez; ne kadar su
 - **Ölçüm modunda (`measurement-only`) öneri çıkmaz.** Mod 07:00 ya da 18:00'de ölçüm modundaysa, sonradan `normal`'e dönülse bile Yatak A'nın o saatteki dozu önerilmez.
 - **Öneri çıktıysa önce suyu döküp kaydedin, sonra bakıma geçin.** Su kaydedilmeden ölçüm moduna geçilirse, kısa süreli de olsa bekleyen öneri iptal olur (Hilal'in #111 incelemesi). Yatak A'nın o dozu yeniden önerilmez; Yatak B hâlâ kuruysa bir sonraki kararda yeni öneri çıkar.
 - **İlk hafta sonu (26–27 Aralık 2026) dozlar iki saatte toplanır.** Süleyman cumartesi öğleden sonra yola çıkıp pazar akşamı döndüğü için Yatak A yalnızca **cumartesi 07:00** ve **pazar 18:00**'de sulanır, her birinde 340 mL (2 mm). Cumartesi 18:00 ve pazar 07:00 için öneri çıkmaz. İki günün toplamı değişmez (680 mL = 4 mm); 28 Aralık'tan itibaren normal düzen (2 × 170 mL) sürer. Ayar: `[[timer.slot_doses]]`. Yatak B'nin kuralı ve bütçesi aynıdır; bu arada B için öneri çıkarsa pazar akşamı dökülür. Sonuçlarda "sabit takvimden önceden planlanmış sapma" olarak raporlanır.
-- **Deney bitince öneri durur:** Yatak A'nın son dozu 5 Ocak 18:00'dir; `[timer] end` (6 Ocak 00:00) sonrasında öneri çıkmaz, hasat sabahı su dökülmez. Yatak B'nin bütçe dönemi de aynı anda biter. Ölçüm ve kayıt sürer.
+- **Deney bitince öneri durur:** Yatak A'nın son önerisi 5 Ocak 18:00'dedir, son dozu o gün gece yarısına kadar dökülür; `[timer] end` (6 Ocak 00:00) sonrasında öneri çıkmaz, hasat sabahı su dökülmez. Yatak B'nin bütçe dönemi de aynı anda biter. Ölçüm ve kayıt sürer.
 - Uygulama sulama saatinden sonraki 2 saat (`grace_min`) boyunca kapalı kalırsa A'nın o dozu kaçırılmış sayılır, sonradan önerilmez.
-- **Yatak A'nın dozu en geç 2 saat gecikmeyle dökülür (25 Aralık 2026):** 07:00 dozu 09:00'a, 18:00 dozu 20:00'ye kadar. Sonrasında `plan_status` dozu göstermez, atlandığını yazar; o doz dökülmez ve sonraki dozla birleştirilmez. Gerekçe: kaçırılan sulama saatleri için kodda zaten aynı sınır var (`grace_min`, #55). Yatak B'nin önerisinde bu sınır yoktur; ölçülen neme dayanır ve kural değiştirene kadar geçerlidir.
-- **Yatak A günde tek seferde 340 mL alır (30 Aralık 2026 kararı; yukarıdaki 2 × 170 mL düzeninin ve 2 saatlik gecikme sınırının yerine geçer).** Su 18:00 ile gece yarısı arasında dökülür ve `--ml 340` ile kaydedilir; dökülemeyen günün suyu ertesi güne eklenmez. Karttaki ayarlar değiştirilmedi: `plan_status` 07:00 ve 18:00'de 170 mL önermeyi ya da dozun atlandığını yazmayı sürdürür, bu satırlar Yatak A için dikkate alınmaz. Analizde kart önerileri değil, `manual_waterings` kayıtları kullanılır. Gerekçe: README §9.2.
+- *(29 Aralık'a kadar)* **Yatak A'nın dozu en geç 2 saat gecikmeyle dökülür (25 Aralık 2026):** 07:00 dozu 09:00'a, 18:00 dozu 20:00'ye kadar. Sonrasında `plan_status` dozu göstermez, atlandığını yazar; o doz dökülmez ve sonraki dozla birleştirilmez. Gerekçe: kaçırılan sulama saatleri için kodda zaten aynı sınır var (`grace_min`, #55). Yatak B'nin önerisinde bu sınır yoktur; ölçülen neme dayanır ve kural değiştirene kadar geçerlidir.
+- **Yatak A günde tek seferde 340 mL alır (30 Aralık 2026 kararı; yukarıdaki 2 × 170 mL düzeninin, öneriyi bekleme kuralının ve 2 saatlik gecikme sınırının yerine geçer).** Su 18:00 ile gece yarısı arasında dökülür ve `--ml 340` ile kaydedilir; dökülemeyen günün suyu ertesi güne eklenmez. Karttaki ayarlar değiştirilmedi: `plan_status` 07:00 ve 18:00'de 170 mL önermeyi ya da dozun atlandığını yazmayı sürdürür, bu satırlar Yatak A için dikkate alınmaz. Analizde kart önerileri değil, iptal edilmemiş `manual_waterings` kayıtları kullanılır. Gerekçe: README §9.2.
 
 **Sağlık kontrolü.** Normal modda MCU'ya istek göndermeden önce taze veri ve heartbeat aranır (#68). Öneri modunda istek gönderilmediği için bu kontrol atlanır; yalnızca DHT22'nin susması önerileri durdurmaz. Yatak B'nin kuralı kendi nem verisinin tazeliğine yine bakar: hiç nem verisi gelmezse B için öneri çıkmaz. Karar 30 dakikadan uzun süre gelmezse `plan_status` uyarı yazar.
 

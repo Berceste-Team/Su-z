@@ -166,7 +166,7 @@ Prototipte bütçe **A/B tam veri döneminin (E5) 16 günü** için tanımlanır
 | %20 kısıtlı | 27 mm | 4,6 L | ≈ 1,7 mm/gün |
 | %40 kısıtlı | 21 mm | 3,6 L | ≈ 1,3 mm/gün |
 
-Yaklaşık 0,17 m²'lik yatakta 1 mm su yaklaşık 170 mL'dir. 10 Aralık 2026'da çekvalf, hortum ve akış sensörü takılıyken ölçülen gerçek pompa debisi **0,40–0,41 L/dk**'dır; bu nedenle 1 mm'lik zamanlayıcı dozu yaklaşık **25 saniye** (~322–335 darbe) sürer. Yatak A'nın günde iki kez uygulanan yaklaşık 1 mm'lik dozu, bitkiyi strese sokmayacak şekilde **normal bütçeye yakın** ayarlanır.
+Yaklaşık 0,17 m²'lik yatakta 1 mm su yaklaşık 170 mL'dir. 10 Aralık 2026'da çekvalf, hortum ve akış sensörü takılıyken ölçülen gerçek pompa debisi **0,40–0,41 L/dk**'dır; bu nedenle 1 mm'lik zamanlayıcı dozu yaklaşık **25 saniye** (~322–335 darbe) sürer. Yatak A'nın günlük yaklaşık 2 mm'lik suyu (29 Aralık'a kadar 2 × 1 mm, 30 Aralık'tan itibaren tek seferde), bitkiyi strese sokmayacak şekilde **normal bütçeye yakın** ayarlanır.
 
 Suİz, gerçek tüketime göre daha seyrek ve daha büyük dozlarla sulama yapabilir. MCU her pompa çalışmasını en çok 60 saniye ile sınırlar. Python büyük dozları, ölçülen debiyle yaklaşık 50 saniyeye sığacak parçalara (**≈ 335 mL**, **≈ 2,0 mm**) böler. Aynı yatakta parçalar arasında en az 20 dakika bekler ve parçaları tek karar olarak kaydeder. [Yazılım planı §4.7](docs/yazilim-plani.md#47-donanım-tarafının-kararını-bekleyenler)
 
@@ -174,7 +174,7 @@ Suİz, gerçek tüketime göre daha seyrek ve daha büyük dozlarla sulama yapab
 
 | Grup | Sulama yöntemi | Amaç |
 | :--- | :--- | :--- |
-| **Yatak A (kontrol)** | Ayarlanmış zamanlayıcı: günde iki kez sabit doz | Yaygın uygulamayı temsil eder |
+| **Yatak A (kontrol)** | Ayarlanmış sabit takvim: günde 340 mL (29 Aralık'a kadar iki doz, 30 Aralık'tan itibaren tek doz) | Yaygın uygulamayı temsil eder |
 | **Yatak B (Suİz)** | Bütçe tavanı 34 mm; kararlar model + politika ile | Suİz'in su kullanımı ve bitki gelişimi üzerindeki etkisi |
 | **Yatak C (opsiyonel)** | Suİz, bütçe tavanı 27 mm | Kısıtlı bütçede karar davranışı |
 
@@ -258,7 +258,7 @@ flowchart TD
     B -->|"İki sensör de sağlıklı"| C["Toprak nemi tahmini - 1, 3, 6 saat"]
     B -->|"Tek sensör şüpheli: karar sağlam sensöre göre"| C
     B -->|"İki sensör de şüpheli: sulama yok"| G["Güvenli Bekleme: model askıda, uyarı"]
-    G -->|"İki sensör de 24 saatten uzun şüpheli"| Y["Yedek doz (Python isteği): Yatak A'nın zamanlayıcı dozu, kayıtta işaretli"]
+    G -->|"İki sensör de 24 saatten uzun şüpheli"| Y["Yedek doz (Python isteği): 170 mL (1 mm), kayıtta işaretli"]
     C --> D["Politika: tahmin, ürün eşiği, bütçe hızı"]
     D -->|"Eşiğe uzak"| N["Normal / İzleme"]
     D -->|"Sulama gerekli"| E["Doz hesabı - bütçe tavanı içinde"]
@@ -503,7 +503,7 @@ Prototipin başarısı yalnızca model doğruluğuyla değil, **kararın fizikse
 **Model bitki seçimi.** Dar takvim aralığında (3–4 hafta; bu deneyde 29 Kasım – 6 Ocak, 38 gün, kış koşulları) tohumdan hasada tüm vejetatif ve yaprak gelişim evrelerini tamamlayabilen hızlı döngülü bir bitki seçilmiştir: roka (*Eruca vesicaria*). Turp seçeneği 23 Kasım 2026'da düşürüldü; tohum alındı.
 
 **Karşılaştırmalı A/B düzeneği.**
-- **Kontrol grubu (Yatak A):** Geleneksel tarımda yaygın kullanılan, sabit zaman aralıklı (günde iki kez sabit doz) zamanlayıcı kontrolü.
+- **Kontrol grubu (Yatak A):** Geleneksel tarımda yaygın kullanılan, sabit zaman aralıklı sulama (günde 340 mL; 29 Aralık'a kadar iki doz, 30 Aralık'tan itibaren tek doz).
 - **Deney grubu (Yatak B):** Suİz dinamik bütçe optimizasyonu ve çift derinlikli tahminleme kontrolü.
 
 **Fiziksel doğrulama zinciri.** Her sulama döngüsü üç aşamalı olarak teyit edilir:
