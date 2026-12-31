@@ -37,7 +37,9 @@ Python kodu (`app/`, `simulation/`, `tests/`) için. Dal, PR, bitti tanımı ve 
 8. **Bağımlılık:** önce standart kütüphane. Yeni çalışma bağımlılığı gerekçesiyle ve sabit sürümle `requirements.txt`'e, test araçları `requirements-dev.txt`'e eklenir.
 9. **Deterministik testler:** sahte veri sabit seed ile üretilir; aynı test her çalıştırmada aynı sonucu verir.
 
-## Güncel durum (26 Aralık 2026)
+## Güncel durum (30 Aralık 2026)
+
+- **30 Aralık 2026 — Yatak A günde tek doz:** 30 Aralık'tan itibaren günlük 340 mL tek seferde, 18:00 ile gece yarısı arasında dökülür (son doz 5 Ocak akşamı); aşağıdaki 07:00/18:00 düzeninin yerine geçer. Gerekçe README §9.2. Karttaki ayarlar değişmedi, 170 mL önerileri dikkate alınmaz. Dört nem sensöründeki ortak sapma inceleniyor (`docs/devir-notu.md`).
 
 - **26 Aralık 2026 — E5 başladı:** 25 Aralık akşamı balkondaki pompa, kova, akış sensörü ve 5 V tesisatı söküldü. PR `#114`–`#119` merge edildi, `bf96b80` karta yüklendi ve mod 00:50 TR'de `normal` yapıldı (öneri modu, pompa isteği yok). Yatak A önerileri **07:00 ve 18:00**'de (170 mL); ilk hafta sonu yalnızca cumartesi 07:00 ve pazar 18:00'de 340'ar mL. Öneriler 5 Ocak 18:00 dozundan sonra durur. Günlük kullanım: `docs/yazilim-plani.md` §3.6. E5 sürerken karta yükleme ve mod değişikliği yalnızca kullanıcı isteyince yapılır.
 

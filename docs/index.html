@@ -136,7 +136,7 @@ footer p{max-width:80ch}
     <p class="kicker">Arduino UNO Q Türkiye İnovasyon Proje Yarışması · Yapay Zekâ kategorisi</p>
     <h1>Toprak kuru mu diye değil, <em>su yetecek mi</em> diye sorar.</h1>
     <p class="lead">Suİz, Arduino UNO Q üzerinde çalışan, su bütçesi kısıtlı akıllı sulama karar sistemidir. Tam mimarisi kapalı döngülü otomatik pompa kontrolü için tasarlandı; 25 Aralık 2026 B2 sadeleştirme kararıyla balkon E5 deneyinde kart 7/24 ölçüm ve karar motorunu çalıştırır, önerilen dozlar mezürle elle uygulanıp sisteme kaydedilir.</p>
-    <div class="status"><b>Durum</b><span id="durum-ozet">25 Aralık 2026: B2 sadeleştirme kararı alındı. 9,8 saatlik gece izlemesinde 4 nem sensörü, DHT22 ve UNO Q 0 hatayla çalıştı (1784 ölçüm). Akış sensörü tutarsızlığı nedeniyle kovalar, pompalar ve akış sensörleri deney dışı bırakıldı; karar-destek yazılımı (#103) karta yüklendi. 26 Aralık 2026 gece yarısından sonra öneri modu açıldı ve 11 günlük E5 (26 Aralık – 5 Ocak) başladı; ilk öneri 26 Aralık 07.00'de.</span></div>
+    <div class="status"><b>Durum</b><span id="durum-ozet">25 Aralık 2026: B2 sadeleştirme kararı alındı. 9,8 saatlik gece izlemesinde 4 nem sensörü, DHT22 ve UNO Q 0 hatayla çalıştı (1784 ölçüm). Akış sensörü tutarsızlığı nedeniyle kovalar, pompalar ve akış sensörleri deney dışı bırakıldı; karar-destek yazılımı (#103) karta yüklendi. 26 Aralık 2026 gece yarısından sonra öneri modu açıldı ve 11 günlük E5 (26 Aralık – 5 Ocak) başladı; ilk öneri 26 Aralık 07.00'de. 30 Aralık'tan itibaren Yatak A'nın günlük 340 mL'si tek seferde, akşam dökülüyor.</span></div>
   </div>
 </header>
 
@@ -195,7 +195,7 @@ footer p{max-width:80ch}
       <div class="card a">
         <span class="tag">YATAK A · KONTROL</span>
         <h3>Zamanlayıcı</h3>
-        <p>Günde iki kez sabit doz. Bitkiyi strese sokmayacak şekilde ayarlanmış, adil bir karşılaştırma; kasıtlı kötü bir baz çizgisi değil.</p>
+        <p>Sabit günlük miktar (340 mL): 29 Aralık'a kadar günde iki doz, 30 Aralık'tan itibaren tek seferde. Bitkiyi strese sokmayacak şekilde ayarlanmış, adil bir karşılaştırma; kasıtlı kötü bir baz çizgisi değil.</p>
       </div>
       <div class="card b">
         <span class="tag">YATAK B · SUİZ</span>
@@ -262,7 +262,7 @@ footer p{max-width:80ch}
         <tr><td>Aşırı sulama</td><td>MCU her pompa çalışmasını en çok 60 saniye ile sınırlar ve aynı yatakta sulamalar arasında en az 20 dakika bekler. Yatak başına son 24 saatin kayan penceresinde tavan <strong>3000 akış darbesi</strong> (≈ 1,5 L; 10 Aralık kalibrasyonuyla geçici 9000'den güncellendi). Bu tavanı aşacak istek reddedilir.</td></tr>
         <tr><td>Linux tarafı donar</td><td>60 saniye sinyal gelmezse pompa kapanır; Linux yeniden haber verene kadar sulama yapılmaz</td></tr>
         <tr><td>Elektrik gidip gelir</td><td>Pompa kapalı başlar; bütçe durumu kayıttan geri yüklenir</td></tr>
-        <tr><td>Sensör saçmalar</td><td>Şüpheli sensör karara alınmaz; Yatak B'de karar diğer sensöre göre verilir. İki sensör birden şüpheliyse sulama yapılmaz ve uyarı verilir; bu 24 saatten uzun sürerse Yatak A'nın zamanlayıcı dozu uygulanır ve sonuçlarda işaretlenir</td></tr>
+        <tr><td>Sensör saçmalar</td><td>Şüpheli sensör karara alınmaz; Yatak B'de karar diğer sensöre göre verilir. İki sensör birden şüpheliyse sulama yapılmaz ve uyarı verilir; bu 24 saatten uzun sürerse A'nın saatlerinde 170 mL (1 mm) yedek doz uygulanır ve sonuçlarda işaretlenir</td></tr>
       </tbody>
     </table></div>
     <p style="margin-top:16px"><b>25 Aralık 2026 B2 notu:</b> Yukarıdaki MCU pompa güvenlikleri (<code>MAX_RUNTIME</code> 60 sn, <code>NO_FLOW</code> 3 sn, <code>TANK_LOW</code>, parazit süzgeci, watchdog) koda işlendi ve 20–24 Aralık'ta sahada sınandı. B2 sadeleştirmesiyle 5 V adaptör ve pompalar fiziksel olarak ayrıldığı için otomatik pompa komutu gönderilmez; Python tarafındaki sensör kalite elemesi, su bütçesi ve 72 saatlik pencere koruması (yedek doz dahil, PR #85), günlük CSV dışa aktarma, günlük SQLite yedeği (PR #92) ve <code>keepalive</code> (PR #101) aktif olarak çalışmaya devam eder.</p>
@@ -321,7 +321,7 @@ footer p{max-width:80ch}
 <section id="durum">
   <div class="wrap">
     <h2><small>09 · DURUM</small>Şu an neredeyiz</h2>
-    <p class="sub">Son güncelleme: 25 Aralık 2026.</p>
+    <p class="sub">Son güncelleme: 30 Aralık 2026.</p>
     <div class="grid2">
       <div>
         <h3>Tamam</h3>
@@ -352,10 +352,12 @@ footer p{max-width:80ch}
           <li><b>İlk hafta sonunun sulama düzeni (26 Aralık 2026):</b> cumartesi öğleden sonra – pazar akşamı arasında sulayacak kimse olmadığı için Yatak A'ya cumartesi 07.00 ve pazar 18.00'de 340'ar mL dökülür; aradaki iki saat için öneri çıkmaz. İki günün toplamı aynı kalır (680 mL), 28 Aralık'ta normal düzene (07.00 ve 18.00'de 170 mL) dönülür. Yatak B'nin kuralı ve bütçesi değişmez. Yatak A'nın önerileri 5 Ocak 18.00 dozundan sonra durur. Sabah önerisi E5 başlamadan 08.00'den 07.00'ye alındı</li>
           <li><b>B2 kurulumu tamamlandı ve E5 başladı (25–26 Aralık 2026):</b> balkondaki 5 V adaptör, kovalar, pompalar, hortumlar ve akış sensörleri söküldü; öneri modlu yazılım (<code>bf96b80</code>) karta yüklendi, logda öneri modu doğrulandıktan sonra mod 26 Aralık 00.50'de <code>normal</code> yapıldı. Başlangıç notu: Yatak A'nın 10 cm sensörü %100'de (ölçek üst sınırında)</li>
           <li><b>E5'in ilk günü (26 Aralık 2026):</b> 07.09'daki ilk öneriyle Yatak A'ya 340 mL döküldü ve 08.12'de kaydedildi; öneri → dökme → kayıt akışı kartta uçtan uca çalıştı. Elle sayım: <b>Yatak A 111 bitki</b> (sıralar 18, 30, 23, 40), <b>Yatak B 129 bitki</b> (32, 43, 31, 23). Karar: seyreltme yapılmaz; fark sonuçlarda belirtilir, hasat hem yatak toplamı hem bitki başına verilir. Sapma: Yatak B'nin sensörleri (<code>S7</code> 5 cm, <code>S8</code> 10 cm) 08.05–08.20 arasında yeniden konumlandırıldı; öncesi ve sonrası nem değerleri doğrudan karşılaştırılmaz</li>
+          <li><b>Yatak A günde tek doza geçti (30 Aralık 2026 kararı):</b> 30 Aralık'tan itibaren Yatak A'nın günlük 340 mL'si tek seferde, 18.00'den gece yarısına kadar dökülür; son doz 5 Ocak akşamı. Gerekçe: 30 Aralık'ta sabah ve akşam dozları 2 saatlik sınır içinde dökülemedi; günlük toplamı korumak, saat sınırını korumaktan önemli görüldü. O günün 340 mL'si tek seferde döküldü, 22.43'te kaydedildi. Dökülemeyen günün suyu ertesi güne eklenmez. Günlük miktar ve Yatak B'nin kuralı değişmez; bu, deney sırasında yapılmış bir değişiklik olarak sonuçlarda belirtilir</li>
+          <li><b>Nem sensörlerinde ortak sapma (29–30 Aralık 2026):</b> dört sensör iki kez kısa süreyle, 30 Aralık 17.15'ten itibaren de saatlerce birlikte daha ıslak okudu. Neden henüz bilinmiyor; ortak 3,3 V beslemesi ya da GND bağlantısı incelenecek. Sapma süresindeki değerler gerçek ıslanma sayılmaz</li>
         </ul>
         <h3 style="margin-top:22px">Sırada</h3>
         <ul class="check todo">
-          <li>E5 (26 Aralık – 5 Ocak) boyunca önerilen suyu mezürle döküp kaydetme; 6 Ocak'ta hasat</li>
+          <li>E5 (26 Aralık – 5 Ocak) boyunca Yatak A'ya her akşam tek seferde 340 mL, Yatak B'ye önerilen suyu mezürle döküp kaydetme; 6 Ocak'ta hasat</li>
         </ul>
       </div>
       <div>

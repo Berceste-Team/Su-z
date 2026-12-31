@@ -166,7 +166,7 @@ Prototipte bütçe **A/B tam veri döneminin (E5) 16 günü** için tanımlanır
 | %20 kısıtlı | 27 mm | 4,6 L | ≈ 1,7 mm/gün |
 | %40 kısıtlı | 21 mm | 3,6 L | ≈ 1,3 mm/gün |
 
-Yaklaşık 0,17 m²'lik yatakta 1 mm su yaklaşık 170 mL'dir. 10 Aralık 2026'da çekvalf, hortum ve akış sensörü takılıyken ölçülen gerçek pompa debisi **0,40–0,41 L/dk**'dır; bu nedenle 1 mm'lik zamanlayıcı dozu yaklaşık **25 saniye** (~322–335 darbe) sürer. Yatak A'nın günde iki kez uygulanan yaklaşık 1 mm'lik dozu, bitkiyi strese sokmayacak şekilde **normal bütçeye yakın** ayarlanır.
+Yaklaşık 0,17 m²'lik yatakta 1 mm su yaklaşık 170 mL'dir. 10 Aralık 2026'da çekvalf, hortum ve akış sensörü takılıyken ölçülen gerçek pompa debisi **0,40–0,41 L/dk**'dır; bu nedenle 1 mm'lik zamanlayıcı dozu yaklaşık **25 saniye** (~322–335 darbe) sürer. Yatak A'nın günlük yaklaşık 2 mm'lik suyu (29 Aralık'a kadar 2 × 1 mm, 30 Aralık'tan itibaren tek seferde), bitkiyi strese sokmayacak şekilde **normal bütçeye yakın** ayarlanır.
 
 Suİz, gerçek tüketime göre daha seyrek ve daha büyük dozlarla sulama yapabilir. MCU her pompa çalışmasını en çok 60 saniye ile sınırlar. Python büyük dozları, ölçülen debiyle yaklaşık 50 saniyeye sığacak parçalara (**≈ 335 mL**, **≈ 2,0 mm**) böler. Aynı yatakta parçalar arasında en az 20 dakika bekler ve parçaları tek karar olarak kaydeder. [Yazılım planı §4.7](docs/yazilim-plani.md#47-donanım-tarafının-kararını-bekleyenler)
 
@@ -174,7 +174,7 @@ Suİz, gerçek tüketime göre daha seyrek ve daha büyük dozlarla sulama yapab
 
 | Grup | Sulama yöntemi | Amaç |
 | :--- | :--- | :--- |
-| **Yatak A (kontrol)** | Ayarlanmış zamanlayıcı: günde iki kez sabit doz | Yaygın uygulamayı temsil eder |
+| **Yatak A (kontrol)** | Ayarlanmış sabit takvim: günde 340 mL (29 Aralık'a kadar iki doz, 30 Aralık'tan itibaren tek doz) | Yaygın uygulamayı temsil eder |
 | **Yatak B (Suİz)** | Bütçe tavanı 34 mm; kararlar model + politika ile | Suİz'in su kullanımı ve bitki gelişimi üzerindeki etkisi |
 | **Yatak C (opsiyonel)** | Suİz, bütçe tavanı 27 mm | Kısıtlı bütçede karar davranışı |
 
@@ -258,7 +258,7 @@ flowchart TD
     B -->|"İki sensör de sağlıklı"| C["Toprak nemi tahmini - 1, 3, 6 saat"]
     B -->|"Tek sensör şüpheli: karar sağlam sensöre göre"| C
     B -->|"İki sensör de şüpheli: sulama yok"| G["Güvenli Bekleme: model askıda, uyarı"]
-    G -->|"İki sensör de 24 saatten uzun şüpheli"| Y["Yedek doz (Python isteği): Yatak A'nın zamanlayıcı dozu, kayıtta işaretli"]
+    G -->|"İki sensör de 24 saatten uzun şüpheli"| Y["Yedek doz (Python isteği): 170 mL (1 mm), kayıtta işaretli"]
     C --> D["Politika: tahmin, ürün eşiği, bütçe hızı"]
     D -->|"Eşiğe uzak"| N["Normal / İzleme"]
     D -->|"Sulama gerekli"| E["Doz hesabı - bütçe tavanı içinde"]
@@ -503,7 +503,7 @@ Prototipin başarısı yalnızca model doğruluğuyla değil, **kararın fizikse
 **Model bitki seçimi.** Dar takvim aralığında (3–4 hafta; bu deneyde 29 Kasım – 6 Ocak, 38 gün, kış koşulları) tohumdan hasada tüm vejetatif ve yaprak gelişim evrelerini tamamlayabilen hızlı döngülü bir bitki seçilmiştir: roka (*Eruca vesicaria*). Turp seçeneği 23 Kasım 2026'da düşürüldü; tohum alındı.
 
 **Karşılaştırmalı A/B düzeneği.**
-- **Kontrol grubu (Yatak A):** Geleneksel tarımda yaygın kullanılan, sabit zaman aralıklı (günde iki kez sabit doz) zamanlayıcı kontrolü.
+- **Kontrol grubu (Yatak A):** Geleneksel tarımda yaygın kullanılan, sabit zaman aralıklı sulama (günde 340 mL; 29 Aralık'a kadar iki doz, 30 Aralık'tan itibaren tek doz).
 - **Deney grubu (Yatak B):** Suİz dinamik bütçe optimizasyonu ve çift derinlikli tahminleme kontrolü.
 
 **Fiziksel doğrulama zinciri.** Her sulama döngüsü üç aşamalı olarak teyit edilir:
@@ -536,6 +536,10 @@ Tek ekim yapılır (karar: 23 Kasım 2026, [yazılım planı](docs/yazilim-plani
 > **İlk hafta sonu (26 Aralık 2026 kararı):** 26 Aralık öğleden sonra – 27 Aralık akşamı arasında sulayacak kimse olmadığı için Yatak A'nın bu iki günkü dört dozu (4 × 170 mL) iki doza toplanır: cumartesi 07:00 ve pazar 18:00'de 340'ar mL. Toplam su aynıdır; 28 Aralık'tan itibaren normal düzen sürer. Bu, sabit takvimden önceden planlanmış bir sapmadır ve sonuçlarda belirtilir. Aynı gün, E5 başlamadan Yatak A'nın sabah saati 08:00'den 07:00'ye alındı (akşam 18:00 aynı).
 
 > **E5 başlangıç kaydı (26 Aralık 2026):** Elle sayımda Yatak A'da **111** (sıralar 18, 30, 23, 40), Yatak B'de **129** (32, 43, 31, 23) bitki var; B'de yaklaşık %16 daha fazla. Plandaki son seyreltme (iki yatakta eşit bitki) E5'ten önce yapılmadı. **Karar (26 Aralık 2026):** deney başladığı için seyreltme yapılmaz, yataklar bu sayılarla sürer. Fark sonuçlarda belirtilir; hasat hem yatak toplamı hem bitki başına verilir ve hasatta bitkiler yeniden sayılır. **Sapma:** Yatak B'nin nem sensörleri (`S7` 5 cm, `S8` 10 cm) E5 başladıktan sonra, 08:05–08:20 arasında yeniden konumlandırıldı. Okumalar 5 cm'de ≈ %82'den %100'e (E1 ölçeğinin üst sınırı), 10 cm'de ≈ %71'den %69'a geçti; öncesi ve sonrası doğrudan karşılaştırılmaz.
+>
+> **Yatak A'da günde tek doz (30 Aralık 2026 kararı):** 30 Aralık'tan itibaren Yatak A'nın günlük 340 mL'si (2 mm) iki doz yerine tek seferde, 18:00 ile gece yarısı arasında dökülür; son doz 5 Ocak akşamıdır. Gerekçe: 30 Aralık'ın 07:00 ve 18:00 dozları 2 saatlik gecikme sınırı içinde dökülemedi. Sınır bitkinin ihtiyacından değil yazılımdaki `grace_min` ayarından geliyordu; günlük toplamı korumak daha önemli görüldü. O günün 340 mL'si tek seferde döküldü ve 22:43'te kaydedildi. Dökülemeyen günün suyu ertesi güne eklenmez. Günlük miktar ve Yatak B'nin kuralı aynıdır. **Sapma:** bu değişiklik deney sürerken yapıldı ve sonuçlarda belirtilir.
+>
+> **Nem sensörlerinde ortak sapma (29–30 Aralık 2026):** Dört sensör 29 Aralık 11:57–12:30 ve 30 Aralık 10:15–10:30 civarında birlikte daha ıslak yöne saptı; 30 Aralık 17:15 civarında başlayan üçüncü sapma (yaklaşık 150–250 ham birim) saatlerce sürdü. İki yatakta aynı anda görüldüğü için gerçek ıslanma sayılmaz. Neden henüz bilinmiyor; ortak 3,3 V beslemesi ya da GND bağlantısı incelenecek. Bu süredeki nem değerleri ve Yatak B kararları sonuçlarda bu notla birlikte değerlendirilir.
 
 > **Takvim ve kapsam notu (25 Aralık 2026 — B2 sadeleştirmesi):** 23–24 Aralık saha testlerinde YF-S401 akış sensörlerinin düşük debide (`~0,14–0,21 L/dk`, alt sınır `0,30 L/dk`) ve `3,3 V`'ta tutarsız sayması (`NO_FLOW`), 5 V dönüşümü ve hidrolik yeniden kurulum için takvimde yeterli süre kalmaması nedeniyle E5 başlangıcı **26 Aralık – 5 Ocak (11 gün)** olarak güncellendi ve aktüasyon elle ölçülü sulamaya (**B2**) indirildi. 24→25 Aralık 9,8 saatlik gece izlemesi (1784 ölçüm, 0 kopma, 0 reset, otomatik CSV + SQLite yedeği) sensör ve yazılım hattının tam kararlı olduğunu gösterdi. 6 Ocak hasat, 7–10 Ocak sonuç yayını ve 17 Ocak yayın dönemi sonu sabit kaldı. Bu kapsam değişikliği ve nedenleri sonuçlarda açıkça raporlanacaktır.
 >

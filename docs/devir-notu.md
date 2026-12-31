@@ -1,4 +1,4 @@
-# Devir notu (26 Aralık 2026 — E5 sürüyor)
+# Devir notu (30 Aralık 2026 — E5 sürüyor)
 
 Kullanıcı "devam edelim" dediğinde buradan başlanır. E5 bitince silinir ve kalıcı bilgiler siteye,
 README'ye ve donanım planına taşınır.
@@ -9,11 +9,15 @@ README'ye ve donanım planına taşınır.
 
 ## Sulama takvimi (Yatak A)
 
-| | 07:00 (en geç 09:00) | 18:00 (en geç 20:00) |
+| | Sabah (07:00) | Akşam (18:00) |
 | --- | --- | --- |
 | Cumartesi 26 Aralık | **340 mL** | yok |
 | Pazar 27 Aralık | yok | **340 mL** |
-| 28 Aralık – 5 Ocak | 170 mL | 170 mL |
+| 28–29 Aralık | 170 mL | 170 mL |
+| 30 Aralık – 5 Ocak | yok | **340 mL** (tek seferde, gece yarısına kadar) |
+
+30 Aralık kararı: Yatak A'nın günlük suyu tek seferde dökülür (gerekçe README §9.2). Kart hâlâ 07:00 ve 18:00'de 170 mL
+önerir ya da dozun atlandığını yazar; Yatak A için bu satırlara bakılmaz. Kayıt `--ml 340` ile girilir.
 
 Yatak B yalnızca `plan_status` önerirse, yazdığı miktarla sulanır (normalde 340 mL). Su, öneri **çıktıktan sonra** dökülür ve hemen
 kaydedilir. Kurallar: [yazılım planı §3.6](yazilim-plani.md).
@@ -28,6 +32,10 @@ kaydedilir. Kurallar: [yazılım planı §3.6](yazilim-plani.md).
 3. Elektrik ve internet kesintisinden sonra su dökmeden önce kart saatine (`date`) bakılır; saat yanlışsa öneri de yanlış olabilir.
 4. Prova geçti; `v1.0-freeze` etiketi (`bf96b80`) atılacak.
 5. 6 Ocak: hasat. Bitkiler yeniden sayılır; ağırlık hem yatak toplamı hem bitki başına verilir. README ve donanım planında kalan eski 16 günlük E5 ve akış sensörü ifadeleri temizlenir.
+6. **Nem sensörlerinde ortak sapma:** 30 Aralık 17:15'ten beri dört sensör birlikte fazla ıslak okuyor (önceki kısa sapmalar:
+   29 Aralık 11:57–12:30, 30 Aralık 10:15–10:30). Buatın fotoğrafı istendi; sonra `NEM_VCC` ve `UNO_GND` ölçülecek. Sapma
+   sürerken Yatak B'nin nem değerine tek başına güvenilmez, toprak elle de kontrol edilir. Toprak elle kuruysa öneri olmadan su dökülmez, önce ekibe sorulur.
+7. Seranın önü sürekli açık bırakılacak (30 Aralık'ta öğlen 33,9 °C ölçüldü). Buat ölçümünden sonra açılıp saati yazılacak.
 
 ## Komutlar
 
@@ -51,10 +59,10 @@ python3 -m app.mode normal --database ~/ArduinoApps/suiz/data/suiz.sqlite
 
 # Kartta: ne dökülecek? / dökülen suyu kaydet
 docker exec -w /app/python suiz-main-1 python -m app.plan_status
-docker exec -w /app/python suiz-main-1 python -m app.record_watering --bed A --ml 170
+docker exec -w /app/python suiz-main-1 python -m app.record_watering --bed A --ml 340
 
 # Kartta: o yatağın son kaydı yanlışsa: miktarı düzelt / kaydı iptal et
-docker exec -w /app/python suiz-main-1 python -m app.record_watering --bed A --ml 170 --correct-last
+docker exec -w /app/python suiz-main-1 python -m app.record_watering --bed A --ml 340 --correct-last
 docker exec -w /app/python suiz-main-1 python -m app.record_watering --bed A --cancel-last
 
 # Kartta: uygulama yeniden başlat / durdur
