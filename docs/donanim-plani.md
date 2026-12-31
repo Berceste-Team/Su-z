@@ -294,6 +294,7 @@ Bu bölüm, kartta ve tezgâhta yapılan kalıcı ayarların kaydıdır *(parola
 - **26 Aralık 2026 — ilk hafta sonunun sulaması:** Yatak A cumartesi 07:00 ve pazar 18:00'de 340'ar mL alır, aradaki iki doz bunlara katılmıştır (toplam 680 mL aynı); 28 Aralık'ta 07:00 ve 18:00'de 170 mL düzenine dönülür. Sabah saati E5 başlamadan 08:00'den 07:00'ye alındı. Ayrıntı: [yazılım planı §3.6](yazilim-plani.md).
 - **30 Aralık 2026 — Yatak A'da günde tek doz:** 340 mL tek seferde, 18:00 ile gece yarısı arasında dökülür (son doz 5 Ocak); günlük miktar aynıdır. Gerekçe: README §9.2.
 - **29–30 Aralık 2026 — nem sensörlerinde ortak sapma:** dört sensör birlikte daha ıslak okudu; 30 Aralık 17:15 civarında başlayan sapma saatlerce sürdü. Neden bilinmiyor; buattaki ortak `NEM_VCC` (3,3 V) ve `UNO_GND` bağlantıları gerilim ölçülerek kontrol edilecek.
+- **31 Aralık 2026 — seranın önü açıldı:** yaklaşık 20:10'da açıldı ve sürekli açık kalacak (yağmur ya da don beklentisinde kapatılır). Gerekçe: öğlen sera içi iki gün üst üste 33,9 °C'ye çıktı (README §9.2). Aynı akşam buatın içine bakıldı, kuruydu; ortak nem sensörü sapması 31 Aralık'ta da görüldü, gerilim ölçümü henüz yapılmadı.
 
 ## 7. Kasa (test yatağı) temini
 
