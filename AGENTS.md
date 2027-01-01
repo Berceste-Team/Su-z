@@ -37,7 +37,9 @@ Python kodu (`app/`, `simulation/`, `tests/`) için. Dal, PR, bitti tanımı ve 
 8. **Bağımlılık:** önce standart kütüphane. Yeni çalışma bağımlılığı gerekçesiyle ve sabit sürümle `requirements.txt`'e, test araçları `requirements-dev.txt`'e eklenir.
 9. **Deterministik testler:** sahte veri sabit seed ile üretilir; aynı test her çalıştırmada aynı sonucu verir.
 
-## Güncel durum (30 Aralık 2026)
+## Güncel durum (31 Aralık 2026)
+
+- **31 Aralık 2026 — seranın önü açıldı:** yaklaşık 20:10'da; sürekli açık kalacak (yağmur ya da don beklentisinde kapatılır). Gerekçe ve sapma notu README §9.2.
 
 - **30 Aralık 2026 — Yatak A günde tek doz:** 30 Aralık'tan itibaren günlük 340 mL tek seferde, 18:00 ile gece yarısı arasında dökülür (son doz 5 Ocak akşamı); aşağıdaki 07:00/18:00 düzeninin yerine geçer. Gerekçe README §9.2. Karttaki ayarlar değişmedi, 170 mL önerileri dikkate alınmaz. Dört nem sensöründeki ortak sapma inceleniyor (`docs/devir-notu.md`).
 
